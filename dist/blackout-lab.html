@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-w7T1SLi4qg2MoRwbum78OmmUPQdvoWb/hS/sLl5AOh4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-/SywSgV3WICB/ki2jcMSTej8nOfZZqXKr4mtfZYSPaM='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -292,6 +292,10 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
 .circuit-fixed { flex: none; }
 .circuit-svg { display: block; font-family: var(--mono); }
 .circuit-svg text { dominant-baseline: middle; }
+.circuit-svg tspan.sub { font-size: 0.7em; } /* R with a subscript y */
+.op-gate sub, .gate-chip sub, .log sub, .concept sub, #complete-takeaway sub, .term-status sub { font-size: 0.7em; line-height: 0; }
+.op-gate { grid-auto-flow: column; } /* keeps R and its subscript y side by side */
+.op-gate sub { transform: translateY(0.35em); margin-left: 1px; }
 .wire { stroke: var(--line); stroke-width: 1.5; fill: none; }
 .wire-superposed { stroke: var(--qubit); stroke-dasharray: 4 3; }
 .wire-entangled { stroke: var(--link); stroke-dasharray: 2 4; }
@@ -791,7 +795,8 @@ const module_game_levels = (() => {
 //              (Ry, `rate` radians a second): 0, +, 1, - and round again. Watched platforms
 //              (lit, or stood on) hold still. All or nothing: a solid or a steady platform
 //              spanning the band's whole width shuts it off; it reloads when cleared.
-//   lights     backup lights: { x, y, angle, spread, range, kind }, a lamp shining a cone
+//   lights     backup lights: { x, y, angle, spread, range, kind, dwell? }, a lamp shining a cone (dwell: its own
+//              time to measure, in seconds, instead of its kind's)
 //              (angle and spread in radians). Like the flashlight, a light resting on a
 //              superposed platform measures it: 'normal' as fast as the flashlight, 'weak'
 //              (faulty, sparking) five times slower, and 'emergency' (red) damps it to 0,
@@ -814,6 +819,16 @@ const module_game_levels = (() => {
 const WORLD = { w: 960, h: 540 };
 const PLATFORM_H = 14;
 const LIVES_PER_FLOOR = 3;
+
+// Text as HTML, with "R_y" written R with a subscript y.
+function richHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`).replace(/R_y|\bRY\b/g, 'R<sub>y</sub>');
+}
+
+// A gate's symbol as HTML: the Y rotation is written R with a subscript y.
+function gateSymbolHtml(symbol) {
+  return symbol === 'RY' ? 'R<sub>y</sub>' : String(symbol).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
 
 const GATE_INFO = {
   i: {
@@ -1527,6 +1542,79 @@ const STORY_LEVELS = [
     hints: [],
     takeaway: 'Two superpositions with the same odds can differ in phase: H shows the difference. Z changes only the phase, so H, Z, H flips a platform with certainty.',
   },
+  {
+    // Rotation: the R_y gate (written R with a subscript y), a reminder of SWAP, and a light.
+    id: 'story-rotation',
+    name: 'Rotation',
+    tag: 'Level 3',
+    title: ['LEVEL THREE', 'ROTATION'],
+    story: true,
+    gates: ['ry', 'swap'],
+    qubits: [
+      { id: 'A', init: '0', role: 'platform' },
+      { id: 'B', init: '0', role: 'platform' },
+      { id: 'C', init: '0', role: 'platform' },
+      { id: 'D', init: '0', role: 'platform' },
+    ],
+    spawn: { x: 16, y: 480 },
+    solids: [
+      { kind: 'ground', x: 0, y: 480, w: 140, h: 60 },
+      { kind: 'stand', x: 270, y: 340, w: 140, h: 14 }, // T2's platform
+      { kind: 'stand', x: 660, y: 200, w: 110, h: 14 }, // T3's platform
+      { kind: 'ground', x: 905, y: 110, w: 55, h: 430 }, // the stairs
+    ],
+    platforms: [
+      // A: eight R_y(pi/8) turns take it from 0 to 1, with certainty.
+      { q: 'A', x: 165, w: 80, y0: 500, y1: 400, need: 1 },
+      // B and C start |00> and must be |01>: B lowered (a step up from T2's platform), then C
+      // raised. T2 has R_y on B and SWAP: eight R_y on B, then SWAP. B raised is in reach from
+      // T2's platform too, but no use on its own (T3's platform is too far from it): ride it
+      // across in the SWAP instead, for the Qubit Rider star.
+      { q: 'B', x: 430, w: 80, y0: 320, y1: 280, need: 0 },
+      { q: 'C', x: 540, w: 90, y0: 360, y1: 240, need: 1 },
+      // D: under the light, which measures it 5.5 s into any superposition: eight R_y, quickly.
+      { q: 'D', x: 800, w: 80, y0: 270, y1: 150, need: 1 },
+    ],
+    lights: [{ x: 840, y: 40, angle: Math.PI / 2, spread: 0.2, range: 300, kind: 'normal', dwell: 5.5 }],
+    terminals: [
+      { id: 'T1', x: 92, y: 480, ops: [{ gate: 'ry', q: ['A'], angle: Math.PI / 8 }] },
+      { id: 'T2', x: 340, y: 340, ops: [{ gate: 'ry', q: ['B'], angle: Math.PI / 8 }, { gate: 'swap', q: ['B', 'C'] }] },
+      { id: 'T3', x: 728, y: 200, ops: [{ gate: 'ry', q: ['D'], angle: Math.PI / 8 }] },
+    ],
+    intercoms: [
+      {
+        id: 'I1',
+        x: 40,
+        y: 480,
+        zone: [0, 140],
+        lines: ['There’s more than just a 50/50 superposition to worry about. These platforms use the R_y operation, and you’ll need 8 of them if you want to be sure you’ve changed the platform.'],
+      },
+      {
+        id: 'I2',
+        x: 290,
+        y: 340,
+        zone: [270, 410],
+        lines: ['You’ll need to change the further platform, but can only use R_y on the closest one. Maybe the SWAP can help here?'],
+      },
+      {
+        id: 'I3',
+        x: 680,
+        y: 200,
+        zone: [660, 770],
+        lines: ['The emergency lights stayed on here. They’ll collapse your platform mid-operation if you aren’t careful. You’d better work fast!'],
+      },
+    ],
+    door: { x: 935, y: 110, key: null, lock: [] },
+    deterministic: true, // eight R_y on A; eight on B and SWAP; eight on D, quickly
+    shortest: 0, // no fewest-gates star: the stars are the exit, no falls, no luck, and Qubit Rider
+    noLuck: true,
+    riderStar: true,
+    goal: 'Cross the three areas to the stairs.',
+    concept:
+      'R_y turns a qubit part of the way round, from 0 towards 1, without measuring it. Each R_y(pi/8) here is a sixteenth of a full turn, so eight of them take 0 to 1 with certainty. A light watching a superposition measures it, so work fast under one.',
+    hints: [],
+    takeaway: 'Eight small R_y turns add up to a flip. SWAP moved a state to the platform you could not reach, and the light showed why a qubit should be left unwatched until it is done.',
+  },
 ];
 
 // Bonus levels: only in "Skip to floor", after the climb's floors and the terrace.
@@ -1833,7 +1921,7 @@ const ROLE_WORDS = {
   beast: ['cute', 'monster'],
 };
 
-return { WORLD, PLATFORM_H, LIVES_PER_FLOOR, GATE_INFO, LEVELS, TERRACE, BEAST, STORY_LEVELS, BONUS_LEVELS, roomsOf, ROLE_NAME, ROLE_WORDS };
+return { WORLD, PLATFORM_H, LIVES_PER_FLOOR, richHtml, gateSymbolHtml, GATE_INFO, LEVELS, TERRACE, BEAST, STORY_LEVELS, BONUS_LEVELS, roomsOf, ROLE_NAME, ROLE_WORDS };
 })();
 
 // ============================================================================
@@ -3324,7 +3412,12 @@ function paintGate(ctx, x, y, part, pop, size) {
     ctx.font = `700 ${Math.round(size * 0.46)}px 'JetBrains Mono', ui-monospace, monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(part.symbol, 0, size * 0.03);
+    if (part.symbol === 'RY') {
+      // R with a subscript y.
+      ctx.fillText('R', -size * 0.08, size * 0.01);
+      ctx.font = `700 ${Math.round(size * 0.3)}px 'JetBrains Mono', ui-monospace, monospace`;
+      ctx.fillText('y', size * 0.17, size * 0.17);
+    } else ctx.fillText(part.symbol, 0, size * 0.03);
   } else if (part.role === 'swap') {
     // A swap's end: a cross, as in a circuit diagram.
     const r = size * 0.28;
@@ -4353,7 +4446,7 @@ function createRenderer(canvas) {
   }
 
   function drawPlatformGlow(G, p) {
-    const lightPart = p.lightKind ? p.lightExposure / LIGHT_KINDS[p.lightKind].dwell : 0;
+    const lightPart = p.lightKind ? p.lightExposure / (p.lightDwell || LIGHT_KINDS[p.lightKind].dwell) : 0;
     if (p.state === null) {
       const p1 = p.p1;
       const one = Math.round(p1 * 100);
@@ -6332,7 +6425,22 @@ function createRenderer(canvas) {
     ctx.fillText('PROFESSOR', bx + 16, by + 9);
     ctx.font = `600 14px ${BODY_FONT}`;
     ctx.fillStyle = '#101826';
-    lines.forEach((l, k) => ctx.fillText(l, bx + 16, by + 26 + k * lineH));
+    // "R_y" is written R with a subscript y.
+    const richLine = (l, x, y) => {
+      const parts = l.split('R_y');
+      parts.forEach((part, n) => {
+        ctx.fillText(part, x, y);
+        x += ctx.measureText(part).width;
+        if (n === parts.length - 1) return;
+        ctx.fillText('R', x, y);
+        x += ctx.measureText('R').width;
+        ctx.font = `600 10px ${BODY_FONT}`;
+        ctx.fillText('y', x, y + 6);
+        x += ctx.measureText('y').width + 1;
+        ctx.font = `600 14px ${BODY_FONT}`;
+      });
+    };
+    lines.forEach((l, k) => richLine(l, bx + 16, by + 26 + k * lineH));
     if (pic) {
       // Two phase dials as on the platforms: the hand up for +, down for -.
       const cy = by + h / 2 + 4;
@@ -6465,7 +6573,7 @@ return { entangledHalf, paintCanister, GATE_COLORS, gatePop, paintGate, paintGat
 // game/panel.js
 // ============================================================================
 const module_game_panel = (() => {
-const { GATE_INFO, ROLE_NAME, ROLE_WORDS, roomsOf } = module_game_levels;
+const { GATE_INFO, ROLE_NAME, ROLE_WORDS, roomsOf, gateSymbolHtml, richHtml } = module_game_levels;
 const { paintCanister, paintCat, paintGate, paintGateLink, gatePop, entangledHalf } = module_game_render;
 
 // The instrument rack on the right: circuit trace, probability meters, lab notes.
@@ -6535,7 +6643,8 @@ function layoutColumns(ops, n, sequential) {
 }
 
 function gateBox(x, y, text, cls) {
-  return `<g class="gate ${cls}"><rect x="${x - 13}" y="${y - 13}" width="26" height="26" rx="5"/><text x="${x}" y="${y + 0.5}">${esc(text)}</text></g>`;
+  const label = text === 'RY' ? 'R<tspan class="sub" dy="3">y</tspan>' : esc(text); // R with a subscript y
+  return `<g class="gate ${cls}"><rect x="${x - 13}" y="${y - 13}" width="26" height="26" rx="5"/><text x="${x}" y="${y + 0.5}">${label}</text></g>`;
 }
 
 function opSvg(op, x, yOf) {
@@ -6624,9 +6733,9 @@ function createPanel(dom) {
     });
     dom.floorTag.textContent = level.tag || `Floor ${index + 1} of ${total}`;
     dom.goal.textContent = level.goal;
-    dom.concept.textContent = level.concept;
+    dom.concept.innerHTML = richHtml(level.concept);
     dom.gateList.innerHTML = level.gates
-      .map((g) => `<li><span class="gate-chip">${esc(GATE_INFO[g].symbol)}</span><span><b>${esc(GATE_INFO[g].name)}.</b> ${esc(GATE_INFO[g].text)}</span></li>`)
+      .map((g) => `<li><span class="gate-chip">${gateSymbolHtml(GATE_INFO[g].symbol)}</span><span><b>${esc(GATE_INFO[g].name)}.</b> ${esc(GATE_INFO[g].text)}</span></li>`)
       .join('');
     setHints(0);
     renderLog();
@@ -6925,7 +7034,7 @@ function createPanel(dom) {
 
   function renderLog() {
     dom.log.innerHTML = log.length
-      ? log.map((e) => `<li class="log-${e.kind}">${esc(e.text)}</li>`).join('')
+      ? log.map((e) => `<li class="log-${e.kind}">${esc(e.text).replace(/R_y|\bRY\b/g, 'R<sub>y</sub>')}</li>`).join('')
       : '<li class="log-quiet">Nothing has happened yet.</li>';
   }
 
@@ -6966,7 +7075,7 @@ return { describe, layoutColumns, createPanel };
 // game/ui.js
 // ============================================================================
 const module_game_ui = (() => {
-const { GATE_INFO } = module_game_levels;
+const { GATE_INFO, gateSymbolHtml, richHtml } = module_game_levels;
 
 // Everything on the page that is not the canvas or the instrument rack:
 // overlay screens, the console strip (prompt and terminal), status bar, toasts.
@@ -7117,7 +7226,12 @@ function createUI(dom, handlers) {
     if (op.gate === 'cx') return `${op.q[0]} → ${op.q[1]}`;
     if (op.gate === 'cz') return `${op.q[0]} · ${op.q[1]}`;
     if (op.gate === 'swap') return `${op.q[0]} ↔ ${op.q[1]}`;
-    if (op.gate === 'ry') return `${op.q[0]}, ${Math.round((op.angle / Math.PI) * 100) / 100 === 0.5 ? 'π/2' : `${(op.angle / Math.PI).toFixed(2)}π`}`;
+    if (op.gate === 'ry') {
+      // The angle as a fraction of pi where it is one (pi/2, pi/8), else in hundredths of pi.
+      const n = Math.PI / op.angle;
+      const angle = Math.abs(n - Math.round(n)) < 1e-6 ? (Math.round(n) === 1 ? 'π' : `π/${Math.round(n)}`) : `${(op.angle / Math.PI).toFixed(2)}π`;
+      return `${op.q[0]}, ${angle}`;
+    }
     return op.q.join(', ');
   }
 
@@ -7142,7 +7256,7 @@ function createUI(dom, handlers) {
         const on = op.gate === 'cx' ? `from ${op.q[0]} to ${op.q[1]}` : `on ${op.q.join(' and ')}`;
         return (
           `<button type="button" class="op-btn" data-op="${i}" data-locked="${locked ? 1 : 0}" title="${esc(info.text)}" aria-label="${esc(`${info.name} ${on}. ${locked ? 'Needs the canister. ' : ''}${info.text}`)}"${locked ? ' disabled' : ''}>` +
-          `<span class="op-gate">${esc(info.symbol)}</span><span class="op-target">${esc(opLabel(op))}</span><span class="op-hint">${esc(what)}</span>` +
+          `<span class="op-gate">${gateSymbolHtml(info.symbol)}</span><span class="op-target">${esc(opLabel(op))}</span><span class="op-hint">${esc(what)}</span>` +
           `${numbers && i < 9 ? `<kbd class="op-key" aria-hidden="true">${i + 1}</kbd>` : ''}</button>`
         );
       })
@@ -7183,7 +7297,7 @@ function createUI(dom, handlers) {
   }
 
   function setTerminalStatus(text, kind) {
-    dom.termStatus.textContent = text;
+    dom.termStatus.innerHTML = richHtml(text); // R_y (or RY) written R with a subscript y
     dom.termStatus.className = `term-status${kind ? ` is-${kind}` : ''}`;
   }
 
@@ -7207,7 +7321,7 @@ function createUI(dom, handlers) {
     dom.completeStars.innerHTML = starsHtml(stars, of);
     dom.completeStars.setAttribute('aria-label', `${stars} of ${of} stars`);
     dom.completeStarList.innerHTML = earned.map((e) => `<li class="${e.got ? '' : 'missed'}">${esc(e.text)}</li>`).join('');
-    dom.completeTakeaway.textContent = takeaway;
+    dom.completeTakeaway.innerHTML = richHtml(takeaway);
     dom.completeStats.textContent = stats;
     dom.btnNext.textContent = bonus ? (bonus.more ? bonus.next || 'Next bonus level' : 'Back to title') : last ? 'Up to the terrace' : 'Next floor';
     showScreen('complete');
@@ -7612,11 +7726,13 @@ function starsOf(level) {
     { key: 'noFalls', text: 'No falls' },
   ];
   if (!level.deterministic) return stars;
+  // `riderStar`: a star for riding a raised platform across in a SWAP.
   // `luckFree`: nothing on the level is random, so "no luck" would say nothing.
   if (level.shortest > 0) stars.push({ key: 'fewest', text: `Fewest gates (${level.shortest})${level.luckFree ? '' : ', no luck'}` });
   if (level.beast) stars.push({ key: 'sure', text: level.beast.sureStar });
   else if (level.bonus && level.bonus.sequences) stars.push({ key: 'sequence', text: level.bonus.text });
   else if (level.noLuck) stars.push({ key: 'noLuck', text: 'Solved without luck' });
+  if (level.riderStar) stars.push({ key: 'rider', text: 'Qubit Rider' });
   return stars;
 }
 
@@ -7688,6 +7804,7 @@ function startGame() {
     busy: false,
     terminal: null,
     passive: null, // the terminal shown passively (developer option), if any
+    opQueue: [], // gates tapped while one was landing, applied in turn
     passiveCarrying: false,
     fallT: 0,
     started: false,
@@ -8082,6 +8199,7 @@ function startGame() {
     G.titleCard = null; // a story level's name, over the screen until the player first moves
     G.blackout = null; // a story level's blackout, once its exit unlocks
     G.sel = 0;
+    G.opQueue = [];
   }
 
   async function loadLevel(index, opts) {
@@ -8486,7 +8604,14 @@ function startGame() {
       if (term.ops[i]) quickTerminal(term);
       return;
     }
-    if (!term || G.busy || !term.ops[i]) return;
+    if (!term || !term.ops[i]) return;
+    // A one-qubit gate asked for while the last is still landing waits its turn (up to 8), so
+    // tapping 1 quickly (eight R_y gates under a light, say) counts every press.
+    if (G.busy) {
+      const gate = term.ops[i].gate;
+      if (gate !== 'swap' && gate !== 'measure' && G.opQueue.length < 8) G.opQueue.push({ term, i });
+      return;
+    }
     const op = term.ops[i];
     if (op.needsCanister && !carrying()) {
       ui.setTerminalStatus('That gate acts on the canister qubit. Bring the canister here first.', 'bad');
@@ -8910,23 +9035,30 @@ function startGame() {
       if (p.pending) continue;
       // What a light acts on: a superposed platform, and for an emergency light anything not certainly 0.
       let kind = null;
+      let dwell = Infinity;
       for (const light of room.lights) {
         const acts = light.kind === 'emergency' ? p.state !== 0 : p.state === null;
         if (!acts) continue;
         // A certain platform does not shade itself.
         const own = p.state === null ? light.poly : lightPolygon(light, [...solids, ...certain.filter((c) => c.p !== p).map((c) => c.r)]);
         const seen = p.state === null ? rectInLight(slotRect(p, 0), own) || rectInLight(slotRect(p, 1), own) : rectInLight({ x: p.x, y: p.y, w: p.w, h: PLATFORM_H }, own);
-        if (seen && (!kind || LIGHT_KINDS[light.kind].dwell < LIGHT_KINDS[kind].dwell || light.kind === 'emergency')) kind = light.kind;
+        // A light can set its own time to measure (`dwell`, in seconds); the quickest one acts.
+        const lightDwell = light.dwell || LIGHT_KINDS[light.kind].dwell;
+        if (seen && (!kind || lightDwell < dwell || light.kind === 'emergency')) {
+          kind = light.kind;
+          dwell = lightDwell;
+        }
       }
       if (!kind) {
         p.lightExposure = 0;
         p.lightKind = null;
         continue;
       }
-      if (kind !== p.lightKind) p.lightExposure = 0;
+      if (kind !== p.lightKind || dwell !== p.lightDwell) p.lightExposure = 0;
       p.lightKind = kind;
+      p.lightDwell = dwell;
       p.lightExposure += dt;
-      if (p.lightExposure >= LIGHT_KINDS[kind].dwell) {
+      if (p.lightExposure >= dwell) {
         p.lightExposure = 0;
         if (kind === 'emergency') dampToZero(p);
         else observe([p], 'light');
@@ -9177,7 +9309,7 @@ function startGame() {
     const ic = G.intercom;
     const line = ic.lines[ic.index];
     panel.log(`Professor: ${line}`, 'info');
-    ui.announce(`The Professor, on the intercom: ${line}`);
+    ui.announce(`The Professor, on the intercom: ${line.replace(/R_y/g, 'R y')}`);
   }
 
   function speak(box, lines, done) {
@@ -10046,6 +10178,7 @@ function startGame() {
       sure: !!(G.beast && G.beast.deterministic),
       sequence: G.bonusDone,
       noLuck: s.chance === 0,
+      rider: !!s.rode,
     };
     const earned = starsOf(level).map((star) => ({ key: star.key, got: got[star.key], text: star.text }));
     const stars = earned.filter((e) => e.got).length;
@@ -10559,6 +10692,15 @@ function startGame() {
     pickUps();
     const hit = findInteract();
     updatePassive(hit);
+    // Gates tapped while one was landing: the next, once it has (only at the same terminal).
+    if (G.opQueue.length && !G.busy) {
+      const next = G.opQueue.shift();
+      if (G.passive === next.term) applyOp(next.i);
+      else G.opQueue.length = 0;
+    }
+    // Qubit Rider (a story level's star): carried across by a raised platform in a SWAP.
+    const riding = G.player.standing;
+    if (G.swap && G.swap.travel && riding && (riding === G.swap.a || riding === G.swap.b) && riding.state === 1) G.stats.rode = true;
     for (let k = 1; k <= 9; k += 1) if (input.take(`op${k}`) && G.passive) applyOp(k - 1);
     // Enter right in front of an intercom calls the Professor (or moves his bubble on), before a terminal.
     const front = intercomFront();

@@ -130,11 +130,13 @@ function starsOf(level) {
     { key: 'noFalls', text: 'No falls' },
   ];
   if (!level.deterministic) return stars;
+  // `riderStar`: a star for riding a raised platform across in a SWAP.
   // `luckFree`: nothing on the level is random, so "no luck" would say nothing.
   if (level.shortest > 0) stars.push({ key: 'fewest', text: `Fewest gates (${level.shortest})${level.luckFree ? '' : ', no luck'}` });
   if (level.beast) stars.push({ key: 'sure', text: level.beast.sureStar });
   else if (level.bonus && level.bonus.sequences) stars.push({ key: 'sequence', text: level.bonus.text });
   else if (level.noLuck) stars.push({ key: 'noLuck', text: 'Solved without luck' });
+  if (level.riderStar) stars.push({ key: 'rider', text: 'Qubit Rider' });
   return stars;
 }
 
@@ -206,6 +208,7 @@ export function startGame() {
     busy: false,
     terminal: null,
     passive: null, // the terminal shown passively (developer option), if any
+    opQueue: [], // gates tapped while one was landing, applied in turn
     passiveCarrying: false,
     fallT: 0,
     started: false,
@@ -600,6 +603,7 @@ export function startGame() {
     G.titleCard = null; // a story level's name, over the screen until the player first moves
     G.blackout = null; // a story level's blackout, once its exit unlocks
     G.sel = 0;
+    G.opQueue = [];
   }
 
   async function loadLevel(index, opts) {
@@ -1004,7 +1008,14 @@ export function startGame() {
       if (term.ops[i]) quickTerminal(term);
       return;
     }
-    if (!term || G.busy || !term.ops[i]) return;
+    if (!term || !term.ops[i]) return;
+    // A one-qubit gate asked for while the last is still landing waits its turn (up to 8), so
+    // tapping 1 quickly (eight R_y gates under a light, say) counts every press.
+    if (G.busy) {
+      const gate = term.ops[i].gate;
+      if (gate !== 'swap' && gate !== 'measure' && G.opQueue.length < 8) G.opQueue.push({ term, i });
+      return;
+    }
     const op = term.ops[i];
     if (op.needsCanister && !carrying()) {
       ui.setTerminalStatus('That gate acts on the canister qubit. Bring the canister here first.', 'bad');
@@ -1428,23 +1439,30 @@ export function startGame() {
       if (p.pending) continue;
       // What a light acts on: a superposed platform, and for an emergency light anything not certainly 0.
       let kind = null;
+      let dwell = Infinity;
       for (const light of room.lights) {
         const acts = light.kind === 'emergency' ? p.state !== 0 : p.state === null;
         if (!acts) continue;
         // A certain platform does not shade itself.
         const own = p.state === null ? light.poly : lightPolygon(light, [...solids, ...certain.filter((c) => c.p !== p).map((c) => c.r)]);
         const seen = p.state === null ? rectInLight(slotRect(p, 0), own) || rectInLight(slotRect(p, 1), own) : rectInLight({ x: p.x, y: p.y, w: p.w, h: PLATFORM_H }, own);
-        if (seen && (!kind || LIGHT_KINDS[light.kind].dwell < LIGHT_KINDS[kind].dwell || light.kind === 'emergency')) kind = light.kind;
+        // A light can set its own time to measure (`dwell`, in seconds); the quickest one acts.
+        const lightDwell = light.dwell || LIGHT_KINDS[light.kind].dwell;
+        if (seen && (!kind || lightDwell < dwell || light.kind === 'emergency')) {
+          kind = light.kind;
+          dwell = lightDwell;
+        }
       }
       if (!kind) {
         p.lightExposure = 0;
         p.lightKind = null;
         continue;
       }
-      if (kind !== p.lightKind) p.lightExposure = 0;
+      if (kind !== p.lightKind || dwell !== p.lightDwell) p.lightExposure = 0;
       p.lightKind = kind;
+      p.lightDwell = dwell;
       p.lightExposure += dt;
-      if (p.lightExposure >= LIGHT_KINDS[kind].dwell) {
+      if (p.lightExposure >= dwell) {
         p.lightExposure = 0;
         if (kind === 'emergency') dampToZero(p);
         else observe([p], 'light');
@@ -1695,7 +1713,7 @@ export function startGame() {
     const ic = G.intercom;
     const line = ic.lines[ic.index];
     panel.log(`Professor: ${line}`, 'info');
-    ui.announce(`The Professor, on the intercom: ${line}`);
+    ui.announce(`The Professor, on the intercom: ${line.replace(/R_y/g, 'R y')}`);
   }
 
   function speak(box, lines, done) {
@@ -2564,6 +2582,7 @@ export function startGame() {
       sure: !!(G.beast && G.beast.deterministic),
       sequence: G.bonusDone,
       noLuck: s.chance === 0,
+      rider: !!s.rode,
     };
     const earned = starsOf(level).map((star) => ({ key: star.key, got: got[star.key], text: star.text }));
     const stars = earned.filter((e) => e.got).length;
@@ -3077,6 +3096,15 @@ export function startGame() {
     pickUps();
     const hit = findInteract();
     updatePassive(hit);
+    // Gates tapped while one was landing: the next, once it has (only at the same terminal).
+    if (G.opQueue.length && !G.busy) {
+      const next = G.opQueue.shift();
+      if (G.passive === next.term) applyOp(next.i);
+      else G.opQueue.length = 0;
+    }
+    // Qubit Rider (a story level's star): carried across by a raised platform in a SWAP.
+    const riding = G.player.standing;
+    if (G.swap && G.swap.travel && riding && (riding === G.swap.a || riding === G.swap.b) && riding.state === 1) G.stats.rode = true;
     for (let k = 1; k <= 9; k += 1) if (input.take(`op${k}`) && G.passive) applyOp(k - 1);
     // Enter right in front of an intercom calls the Professor (or moves his bubble on), before a terminal.
     const front = intercomFront();

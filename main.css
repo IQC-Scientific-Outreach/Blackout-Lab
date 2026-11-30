@@ -276,6 +276,10 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
 .circuit-fixed { flex: none; }
 .circuit-svg { display: block; font-family: var(--mono); }
 .circuit-svg text { dominant-baseline: middle; }
+.circuit-svg tspan.sub { font-size: 0.7em; } /* R with a subscript y */
+.op-gate sub, .gate-chip sub, .log sub, .concept sub, #complete-takeaway sub, .term-status sub { font-size: 0.7em; line-height: 0; }
+.op-gate { grid-auto-flow: column; } /* keeps R and its subscript y side by side */
+.op-gate sub { transform: translateY(0.35em); margin-left: 1px; }
 .wire { stroke: var(--line); stroke-width: 1.5; fill: none; }
 .wire-superposed { stroke: var(--qubit); stroke-dasharray: 4 3; }
 .wire-entangled { stroke: var(--link); stroke-dasharray: 2 4; }

@@ -1,7 +1,7 @@
 // Everything on the page that is not the canvas or the instrument rack:
 // overlay screens, the console strip (prompt and terminal), status bar, toasts.
 
-import { GATE_INFO } from './levels.js';
+import { GATE_INFO, gateSymbolHtml, richHtml } from './levels.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 const SCREENS = ['title', 'pause', 'complete', 'over', 'win', 'error'];
@@ -148,7 +148,12 @@ export function createUI(dom, handlers) {
     if (op.gate === 'cx') return `${op.q[0]} → ${op.q[1]}`;
     if (op.gate === 'cz') return `${op.q[0]} · ${op.q[1]}`;
     if (op.gate === 'swap') return `${op.q[0]} ↔ ${op.q[1]}`;
-    if (op.gate === 'ry') return `${op.q[0]}, ${Math.round((op.angle / Math.PI) * 100) / 100 === 0.5 ? 'π/2' : `${(op.angle / Math.PI).toFixed(2)}π`}`;
+    if (op.gate === 'ry') {
+      // The angle as a fraction of pi where it is one (pi/2, pi/8), else in hundredths of pi.
+      const n = Math.PI / op.angle;
+      const angle = Math.abs(n - Math.round(n)) < 1e-6 ? (Math.round(n) === 1 ? 'π' : `π/${Math.round(n)}`) : `${(op.angle / Math.PI).toFixed(2)}π`;
+      return `${op.q[0]}, ${angle}`;
+    }
     return op.q.join(', ');
   }
 
@@ -173,7 +178,7 @@ export function createUI(dom, handlers) {
         const on = op.gate === 'cx' ? `from ${op.q[0]} to ${op.q[1]}` : `on ${op.q.join(' and ')}`;
         return (
           `<button type="button" class="op-btn" data-op="${i}" data-locked="${locked ? 1 : 0}" title="${esc(info.text)}" aria-label="${esc(`${info.name} ${on}. ${locked ? 'Needs the canister. ' : ''}${info.text}`)}"${locked ? ' disabled' : ''}>` +
-          `<span class="op-gate">${esc(info.symbol)}</span><span class="op-target">${esc(opLabel(op))}</span><span class="op-hint">${esc(what)}</span>` +
+          `<span class="op-gate">${gateSymbolHtml(info.symbol)}</span><span class="op-target">${esc(opLabel(op))}</span><span class="op-hint">${esc(what)}</span>` +
           `${numbers && i < 9 ? `<kbd class="op-key" aria-hidden="true">${i + 1}</kbd>` : ''}</button>`
         );
       })
@@ -214,7 +219,7 @@ export function createUI(dom, handlers) {
   }
 
   function setTerminalStatus(text, kind) {
-    dom.termStatus.textContent = text;
+    dom.termStatus.innerHTML = richHtml(text); // R_y (or RY) written R with a subscript y
     dom.termStatus.className = `term-status${kind ? ` is-${kind}` : ''}`;
   }
 
@@ -238,7 +243,7 @@ export function createUI(dom, handlers) {
     dom.completeStars.innerHTML = starsHtml(stars, of);
     dom.completeStars.setAttribute('aria-label', `${stars} of ${of} stars`);
     dom.completeStarList.innerHTML = earned.map((e) => `<li class="${e.got ? '' : 'missed'}">${esc(e.text)}</li>`).join('');
-    dom.completeTakeaway.textContent = takeaway;
+    dom.completeTakeaway.innerHTML = richHtml(takeaway);
     dom.completeStats.textContent = stats;
     dom.btnNext.textContent = bonus ? (bonus.more ? bonus.next || 'Next bonus level' : 'Back to title') : last ? 'Up to the terrace' : 'Next floor';
     showScreen('complete');

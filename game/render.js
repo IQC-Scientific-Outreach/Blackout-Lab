@@ -166,7 +166,12 @@ export function paintGate(ctx, x, y, part, pop, size) {
     ctx.font = `700 ${Math.round(size * 0.46)}px 'JetBrains Mono', ui-monospace, monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(part.symbol, 0, size * 0.03);
+    if (part.symbol === 'RY') {
+      // R with a subscript y.
+      ctx.fillText('R', -size * 0.08, size * 0.01);
+      ctx.font = `700 ${Math.round(size * 0.3)}px 'JetBrains Mono', ui-monospace, monospace`;
+      ctx.fillText('y', size * 0.17, size * 0.17);
+    } else ctx.fillText(part.symbol, 0, size * 0.03);
   } else if (part.role === 'swap') {
     // A swap's end: a cross, as in a circuit diagram.
     const r = size * 0.28;
@@ -1195,7 +1200,7 @@ export function createRenderer(canvas) {
   }
 
   function drawPlatformGlow(G, p) {
-    const lightPart = p.lightKind ? p.lightExposure / LIGHT_KINDS[p.lightKind].dwell : 0;
+    const lightPart = p.lightKind ? p.lightExposure / (p.lightDwell || LIGHT_KINDS[p.lightKind].dwell) : 0;
     if (p.state === null) {
       const p1 = p.p1;
       const one = Math.round(p1 * 100);
@@ -3174,7 +3179,22 @@ export function createRenderer(canvas) {
     ctx.fillText('PROFESSOR', bx + 16, by + 9);
     ctx.font = `600 14px ${BODY_FONT}`;
     ctx.fillStyle = '#101826';
-    lines.forEach((l, k) => ctx.fillText(l, bx + 16, by + 26 + k * lineH));
+    // "R_y" is written R with a subscript y.
+    const richLine = (l, x, y) => {
+      const parts = l.split('R_y');
+      parts.forEach((part, n) => {
+        ctx.fillText(part, x, y);
+        x += ctx.measureText(part).width;
+        if (n === parts.length - 1) return;
+        ctx.fillText('R', x, y);
+        x += ctx.measureText('R').width;
+        ctx.font = `600 10px ${BODY_FONT}`;
+        ctx.fillText('y', x, y + 6);
+        x += ctx.measureText('y').width + 1;
+        ctx.font = `600 14px ${BODY_FONT}`;
+      });
+    };
+    lines.forEach((l, k) => richLine(l, bx + 16, by + 26 + k * lineH));
     if (pic) {
       // Two phase dials as on the platforms: the hand up for +, down for -.
       const cy = by + h / 2 + 4;

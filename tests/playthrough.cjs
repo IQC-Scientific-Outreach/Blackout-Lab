@@ -290,7 +290,7 @@ async function main() {
   // Each level shows its stars (none earned yet) and the title shows the total.
   // A locked story level shows a lock instead (it opens once the level before it is cleared).
   const locked = await page.$$eval('#title-floors button.locked', (els) => els.map((el) => [el.dataset.floor, el.disabled, !!el.querySelector('.floor-lock')]));
-  if (JSON.stringify(locked) !== JSON.stringify([['16', true, true], ['17', true, true]])) throw new Error(`story levels 1 and 2 should start locked, showing a lock: ${JSON.stringify(locked)}`);
+  if (JSON.stringify(locked) !== JSON.stringify([['16', true, true], ['17', true, true], ['18', true, true]])) throw new Error(`story levels 1 to 3 should start locked, showing a lock: ${JSON.stringify(locked)}`);
   const shown = await page.$$eval('#title-floors button:not(.locked)', (els) => els.map((el) => { const all = el.querySelector('.floor-stars'); const off = all.querySelector('.off'); return all.textContent.length > 0 && !!off && off.textContent.length === all.textContent.length; }));
   if (!shown.length || !shown.every(Boolean)) throw new Error('every level should show its stars, all blank to start');
   if (!/^★ 0 of \d+ stars$/.test((await page.textContent('#star-total')).trim())) throw new Error(`the title should show the star total: ${await page.textContent('#star-total')}`);
@@ -1915,6 +1915,62 @@ async function main() {
   if (twoStars !== '3 of 3 stars') throw new Error(`Level 2 solved with no luck and no falls earns all three stars: ${twoStars}`);
   report.push(`story level 2: ${twoStars}`);
   await page.evaluate(() => { window.blackoutLab.state.dev.autoHints = false; }); // back to the default
+  // Story mode, Level 3: Rotation. "Next level" from Level 2. Eight R_y on A; eight on B, then SWAP,
+  // riding B across (Qubit Rider); eight on D quickly, before the light measures it.
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 2 should lead on to Level 3');
+  await page.click('#btn-next');
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 18);
+  await step('story level 3', async () => {
+    const g = bot.G();
+    g.dev.autoHints = true;
+    const pl = g.player;
+    const said = () => (g.intercom ? g.intercom.lines[g.intercom.index] : '');
+    const out = [];
+    const eight = [1, 1, 1, 1, 1, 1, 1, 1];
+    await new Promise((r) => setTimeout(r, 300));
+    bot.key('ArrowRight', true);
+    await bot.until(() => !g.titleCard, 1000, 'the title card to go');
+    bot.key('ArrowRight', false);
+    await bot.until(() => /These platforms use the R_y operation/.test(said()), 2000, 'the first intercom');
+    await bot.terminal('T1', eight);
+    const A = bot.platform('A');
+    if (A.state !== 1) throw new Error(`eight R_y(pi/8) should raise A: ${A.state}`);
+    await bot.until(() => Math.abs(A.y - A.y1) < 1, 3000, 'A to rise');
+    await bot.hop(bot.slab('A'));
+    await bot.hop(g.room.solids[1]);
+    await bot.until(() => /can only use R_y on the closest one/.test(said()), 2000, 'the second intercom');
+    await bot.terminal('T2', eight);
+    const B = bot.platform('B');
+    if (B.state !== 1) throw new Error(`eight R_y should raise B: ${B.state}`);
+    await bot.until(() => Math.abs(B.y - B.y1) < 1, 3000, 'B to rise');
+    // SWAP (the second gate: E moves the highlight, Enter applies), then onto B during the countdown.
+    await bot.tap('KeyE');
+    await bot.tap('Enter');
+    await bot.until(() => g.swap, 2000, 'the swap countdown');
+    await bot.hop(bot.slab('B'));
+    if (pl.standing !== B || g.swap.travel) throw new Error('the player should be on raised B before the swap sets off');
+    await bot.until(() => !g.swap, 10000, 'the swap to finish');
+    if (pl.standing !== B || Math.abs(B.x - 540) > 1 || !g.stats.rode) throw new Error(`B should have carried the player across: ${JSON.stringify({ x: B.x, rode: g.stats.rode })}`);
+    out.push('eight R_y raised A and then B; riding B across in the SWAP (Qubit Rider)');
+    await bot.hop(g.room.solids[2]);
+    await bot.until(() => /The emergency lights stayed on here/.test(said()), 2000, 'the third intercom');
+    const D = bot.platform('D');
+    const t0 = performance.now();
+    await bot.terminal('T3', eight);
+    if (D.state !== 1) throw new Error(`eight quick R_y should raise D before the light catches it: ${D.state}`);
+    out.push(`eight R_y on D in ${((performance.now() - t0) / 1000).toFixed(1)} s, before the light (5.5 s) caught it`);
+    await bot.until(() => Math.abs(D.y - D.y1) < 1, 3000, 'D to rise');
+    await bot.hop(bot.slab('D'));
+    await bot.hop(g.room.solids[3]);
+    await bot.exit();
+    if (g.stats.chance !== 0) throw new Error(`nothing should have been left to chance: ${g.stats.chance}`);
+    g.dev.autoHints = false;
+    return `story level 3: ${out.join('; ')}`;
+  });
+  const threeStars = await page.getAttribute('#complete-stars', 'aria-label');
+  if (threeStars !== '4 of 4 stars') throw new Error(`Level 3 with no falls, no luck and a ride earns all four stars: ${threeStars}`);
+  report.push(`story level 3: ${threeStars}`);
+
 
   // Options: Automatic Hints (off by default) and the unlock code.
   await page.click('#btn-menu');

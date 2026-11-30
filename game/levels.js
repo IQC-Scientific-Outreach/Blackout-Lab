@@ -35,7 +35,8 @@
 //              (Ry, `rate` radians a second): 0, +, 1, - and round again. Watched platforms
 //              (lit, or stood on) hold still. All or nothing: a solid or a steady platform
 //              spanning the band's whole width shuts it off; it reloads when cleared.
-//   lights     backup lights: { x, y, angle, spread, range, kind }, a lamp shining a cone
+//   lights     backup lights: { x, y, angle, spread, range, kind, dwell? }, a lamp shining a cone (dwell: its own
+//              time to measure, in seconds, instead of its kind's)
 //              (angle and spread in radians). Like the flashlight, a light resting on a
 //              superposed platform measures it: 'normal' as fast as the flashlight, 'weak'
 //              (faulty, sparking) five times slower, and 'emergency' (red) damps it to 0,
@@ -58,6 +59,16 @@
 export const WORLD = { w: 960, h: 540 };
 export const PLATFORM_H = 14;
 export const LIVES_PER_FLOOR = 3;
+
+// Text as HTML, with "R_y" written R with a subscript y.
+export function richHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`).replace(/R_y|\bRY\b/g, 'R<sub>y</sub>');
+}
+
+// A gate's symbol as HTML: the Y rotation is written R with a subscript y.
+export function gateSymbolHtml(symbol) {
+  return symbol === 'RY' ? 'R<sub>y</sub>' : String(symbol).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
 
 export const GATE_INFO = {
   i: {
@@ -770,6 +781,79 @@ export const STORY_LEVELS = [
       'Phase. |+> and |-> look the same, 50/50, but H turns |+> into 0 and |-> into 1. Z flips the phase (|+> to |->) without changing the odds, so H, then Z, then H adds up to an X.',
     hints: [],
     takeaway: 'Two superpositions with the same odds can differ in phase: H shows the difference. Z changes only the phase, so H, Z, H flips a platform with certainty.',
+  },
+  {
+    // Rotation: the R_y gate (written R with a subscript y), a reminder of SWAP, and a light.
+    id: 'story-rotation',
+    name: 'Rotation',
+    tag: 'Level 3',
+    title: ['LEVEL THREE', 'ROTATION'],
+    story: true,
+    gates: ['ry', 'swap'],
+    qubits: [
+      { id: 'A', init: '0', role: 'platform' },
+      { id: 'B', init: '0', role: 'platform' },
+      { id: 'C', init: '0', role: 'platform' },
+      { id: 'D', init: '0', role: 'platform' },
+    ],
+    spawn: { x: 16, y: 480 },
+    solids: [
+      { kind: 'ground', x: 0, y: 480, w: 140, h: 60 },
+      { kind: 'stand', x: 270, y: 340, w: 140, h: 14 }, // T2's platform
+      { kind: 'stand', x: 660, y: 200, w: 110, h: 14 }, // T3's platform
+      { kind: 'ground', x: 905, y: 110, w: 55, h: 430 }, // the stairs
+    ],
+    platforms: [
+      // A: eight R_y(pi/8) turns take it from 0 to 1, with certainty.
+      { q: 'A', x: 165, w: 80, y0: 500, y1: 400, need: 1 },
+      // B and C start |00> and must be |01>: B lowered (a step up from T2's platform), then C
+      // raised. T2 has R_y on B and SWAP: eight R_y on B, then SWAP. B raised is in reach from
+      // T2's platform too, but no use on its own (T3's platform is too far from it): ride it
+      // across in the SWAP instead, for the Qubit Rider star.
+      { q: 'B', x: 430, w: 80, y0: 320, y1: 280, need: 0 },
+      { q: 'C', x: 540, w: 90, y0: 360, y1: 240, need: 1 },
+      // D: under the light, which measures it 5.5 s into any superposition: eight R_y, quickly.
+      { q: 'D', x: 800, w: 80, y0: 270, y1: 150, need: 1 },
+    ],
+    lights: [{ x: 840, y: 40, angle: Math.PI / 2, spread: 0.2, range: 300, kind: 'normal', dwell: 5.5 }],
+    terminals: [
+      { id: 'T1', x: 92, y: 480, ops: [{ gate: 'ry', q: ['A'], angle: Math.PI / 8 }] },
+      { id: 'T2', x: 340, y: 340, ops: [{ gate: 'ry', q: ['B'], angle: Math.PI / 8 }, { gate: 'swap', q: ['B', 'C'] }] },
+      { id: 'T3', x: 728, y: 200, ops: [{ gate: 'ry', q: ['D'], angle: Math.PI / 8 }] },
+    ],
+    intercoms: [
+      {
+        id: 'I1',
+        x: 40,
+        y: 480,
+        zone: [0, 140],
+        lines: ['There’s more than just a 50/50 superposition to worry about. These platforms use the R_y operation, and you’ll need 8 of them if you want to be sure you’ve changed the platform.'],
+      },
+      {
+        id: 'I2',
+        x: 290,
+        y: 340,
+        zone: [270, 410],
+        lines: ['You’ll need to change the further platform, but can only use R_y on the closest one. Maybe the SWAP can help here?'],
+      },
+      {
+        id: 'I3',
+        x: 680,
+        y: 200,
+        zone: [660, 770],
+        lines: ['The emergency lights stayed on here. They’ll collapse your platform mid-operation if you aren’t careful. You’d better work fast!'],
+      },
+    ],
+    door: { x: 935, y: 110, key: null, lock: [] },
+    deterministic: true, // eight R_y on A; eight on B and SWAP; eight on D, quickly
+    shortest: 0, // no fewest-gates star: the stars are the exit, no falls, no luck, and Qubit Rider
+    noLuck: true,
+    riderStar: true,
+    goal: 'Cross the three areas to the stairs.',
+    concept:
+      'R_y turns a qubit part of the way round, from 0 towards 1, without measuring it. Each R_y(pi/8) here is a sixteenth of a full turn, so eight of them take 0 to 1 with certainty. A light watching a superposition measures it, so work fast under one.',
+    hints: [],
+    takeaway: 'Eight small R_y turns add up to a flip. SWAP moved a state to the platform you could not reach, and the light showed why a qubit should be left unwatched until it is done.',
   },
 ];
 

@@ -1,7 +1,7 @@
 // The instrument rack on the right: circuit trace, probability meters, lab notes.
 // Redrawn from the engine's snapshot.
 
-import { GATE_INFO, ROLE_NAME, ROLE_WORDS, roomsOf } from './levels.js';
+import { GATE_INFO, ROLE_NAME, ROLE_WORDS, roomsOf, gateSymbolHtml, richHtml } from './levels.js';
 import { paintCanister, paintCat, paintGate, paintGateLink, gatePop, entangledHalf } from './render.js';
 
 const ROW = 36;
@@ -66,7 +66,8 @@ export function layoutColumns(ops, n, sequential) {
 }
 
 function gateBox(x, y, text, cls) {
-  return `<g class="gate ${cls}"><rect x="${x - 13}" y="${y - 13}" width="26" height="26" rx="5"/><text x="${x}" y="${y + 0.5}">${esc(text)}</text></g>`;
+  const label = text === 'RY' ? 'R<tspan class="sub" dy="3">y</tspan>' : esc(text); // R with a subscript y
+  return `<g class="gate ${cls}"><rect x="${x - 13}" y="${y - 13}" width="26" height="26" rx="5"/><text x="${x}" y="${y + 0.5}">${label}</text></g>`;
 }
 
 function opSvg(op, x, yOf) {
@@ -155,9 +156,9 @@ export function createPanel(dom) {
     });
     dom.floorTag.textContent = level.tag || `Floor ${index + 1} of ${total}`;
     dom.goal.textContent = level.goal;
-    dom.concept.textContent = level.concept;
+    dom.concept.innerHTML = richHtml(level.concept);
     dom.gateList.innerHTML = level.gates
-      .map((g) => `<li><span class="gate-chip">${esc(GATE_INFO[g].symbol)}</span><span><b>${esc(GATE_INFO[g].name)}.</b> ${esc(GATE_INFO[g].text)}</span></li>`)
+      .map((g) => `<li><span class="gate-chip">${gateSymbolHtml(GATE_INFO[g].symbol)}</span><span><b>${esc(GATE_INFO[g].name)}.</b> ${esc(GATE_INFO[g].text)}</span></li>`)
       .join('');
     setHints(0);
     renderLog();
@@ -456,7 +457,7 @@ export function createPanel(dom) {
 
   function renderLog() {
     dom.log.innerHTML = log.length
-      ? log.map((e) => `<li class="log-${e.kind}">${esc(e.text)}</li>`).join('')
+      ? log.map((e) => `<li class="log-${e.kind}">${esc(e.text).replace(/R_y|\bRY\b/g, 'R<sub>y</sub>')}</li>`).join('')
       : '<li class="log-quiet">Nothing has happened yet.</li>';
   }
 

@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-OAa1tVGisZSQ7Ld5kOTOm+7NveVHyX25o30KgExUOhk='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-j/JFocBCIxbnP9VVZzGIc8q0pE8EETEU7gOpoWz/ATM='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -3735,7 +3735,9 @@ function createRenderer(canvas) {
   }
 
   // The rails again over the darkness, so a platform's path shows about as clearly as the platform.
-  function drawRailsGlow(p) {
+  // A platform in a certain state is then drawn again on top, solid (as dim as the dark makes it,
+  // so the rails do not show through), with an outline as bright as the rails.
+  function drawRailsGlow(G, p) {
     ctx.save();
     ctx.strokeStyle = 'rgba(129,149,184,0.6)';
     ctx.fillStyle = 'rgba(129,149,184,0.75)';
@@ -3757,6 +3759,19 @@ function createRenderer(canvas) {
         ctx.fillRect(p.x + 4, y + PLATFORM_H, 10, 3);
         ctx.fillRect(p.x + p.w - 14, y + PLATFORM_H, 10, 3);
       }
+    }
+    if (p.state !== null) {
+      drawPlatformBody(p);
+      const b = G.blackout;
+      if (!G.level.lit || (b && (b.dark || b.flickerOff))) {
+        platformPath(p, p.x, p.y);
+        ctx.fillStyle = 'rgba(3,6,12,0.55)'; // as dim as the dark leaves it
+        ctx.fill();
+      }
+      platformPath(p, p.x, p.y);
+      ctx.strokeStyle = 'rgba(129,149,184,0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
     }
     ctx.restore();
   }
@@ -6268,7 +6283,7 @@ function createRenderer(canvas) {
     drawWindows(G, true);
     for (const s of room.solids) drawStandGlow(s);
     drawLinksAway(G);
-    for (const p of room.platforms) drawRailsGlow(p);
+    for (const p of room.platforms) drawRailsGlow(G, p);
     for (const p of room.platforms) drawPlatformGlow(G, p);
     drawEntangleCues(G);
     for (const term of room.terminals) drawTerminalGlow(G, term);

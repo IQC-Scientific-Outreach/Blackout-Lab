@@ -487,7 +487,9 @@ export function createRenderer(canvas) {
   }
 
   // The rails again over the darkness, so a platform's path shows about as clearly as the platform.
-  function drawRailsGlow(p) {
+  // A platform in a certain state is then drawn again on top, solid (as dim as the dark makes it,
+  // so the rails do not show through), with an outline as bright as the rails.
+  function drawRailsGlow(G, p) {
     ctx.save();
     ctx.strokeStyle = 'rgba(129,149,184,0.6)';
     ctx.fillStyle = 'rgba(129,149,184,0.75)';
@@ -509,6 +511,19 @@ export function createRenderer(canvas) {
         ctx.fillRect(p.x + 4, y + PLATFORM_H, 10, 3);
         ctx.fillRect(p.x + p.w - 14, y + PLATFORM_H, 10, 3);
       }
+    }
+    if (p.state !== null) {
+      drawPlatformBody(p);
+      const b = G.blackout;
+      if (!G.level.lit || (b && (b.dark || b.flickerOff))) {
+        platformPath(p, p.x, p.y);
+        ctx.fillStyle = 'rgba(3,6,12,0.55)'; // as dim as the dark leaves it
+        ctx.fill();
+      }
+      platformPath(p, p.x, p.y);
+      ctx.strokeStyle = 'rgba(129,149,184,0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
     }
     ctx.restore();
   }
@@ -3020,7 +3035,7 @@ export function createRenderer(canvas) {
     drawWindows(G, true);
     for (const s of room.solids) drawStandGlow(s);
     drawLinksAway(G);
-    for (const p of room.platforms) drawRailsGlow(p);
+    for (const p of room.platforms) drawRailsGlow(G, p);
     for (const p of room.platforms) drawPlatformGlow(G, p);
     drawEntangleCues(G);
     for (const term of room.terminals) drawTerminalGlow(G, term);

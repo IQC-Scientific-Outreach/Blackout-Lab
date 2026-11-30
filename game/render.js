@@ -1745,10 +1745,17 @@ export function createRenderer(canvas) {
 
   // Where a gate pops up over a qubit: halfway between a platform's two heights (the
   // middle of its state), or over the qubit's machine, lamp or carried canister.
-  // A canister held in the canister view shows its part in that tile instead.
+  // With phase dials on the platforms, a platform's gate sits just right of its dial, so the
+  // two never cover each other (whether or not the dial shows at that moment, so the gate
+  // never jumps as a superposition appears). A canister held in the canister view shows its
+  // part in that tile instead.
+  const GATE_SIZE = 26;
   function gateAnchor(G, qi) {
     const p = G.room.platforms.find((pl) => pl.qi === qi);
-    if (p) return slotMid(p);
+    if (p) {
+      const mid = slotMid(p);
+      return phaseOn(G, 'platform') ? { x: mid.x + dialR(G) + 6 + GATE_SIZE / 2, y: mid.y } : mid;
+    }
     return anchorOf(G, qi);
   }
 

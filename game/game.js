@@ -53,7 +53,11 @@ const DEV_DEFAULTS = {
   swapDelay: 3, // whole seconds between choosing SWAP and the platforms setting off (1 to 5), counted down
   panel: 'right',
   circuitRight: false,
+  phaseView: 'on', // the phase dial: 'on' (platforms and panel), 'off', 'platform' or 'panel'
+  entangleView: 'link', // entanglement: 'link' (dotted line), 'threads', 'marks' or 'off'
 };
+const PHASE_VIEWS = ['on', 'off', 'platform', 'panel'];
+const ENTANGLE_VIEWS = ['link', 'threads', 'marks', 'off'];
 
 function loadDev() {
   try {
@@ -63,6 +67,8 @@ function loadDev() {
     dev.swapDelay = Math.min(5, Math.max(1, Math.round(Number(dev.swapDelay) || 3)));
     if (dev.torchMode !== 'switch') dev.torchMode = 'hold';
     if (dev.panel !== 'bottom') dev.panel = 'right';
+    if (!PHASE_VIEWS.includes(dev.phaseView)) dev.phaseView = DEV_DEFAULTS.phaseView;
+    if (!ENTANGLE_VIEWS.includes(dev.entangleView)) dev.entangleView = DEV_DEFAULTS.entangleView;
     return { ...dev, ...ALWAYS_ON };
   } catch (err) {
     return { ...DEV_DEFAULTS, ...ALWAYS_ON };
@@ -764,6 +770,17 @@ export function startGame() {
 
   // Developer option: standing at a terminal shows its gates, and 1 to 9 apply them,
   // without entering the terminal (so the player can still move and look).
+  // A platform's phase dial shows while it is superposed. A driven platform (a cavity) passes
+  // through exactly 0 or 1 for an instant: its dial is held a moment, so it does not blink out.
+  const DIAL_HOLD = 0.35;
+  function updateDials(dt) {
+    for (const p of G.room ? G.room.platforms : []) {
+      if (p.state === null) p.dialHold = DIAL_HOLD;
+      else if (p.driven === true && p.dialHold > 0) p.dialHold -= dt;
+      else p.dialHold = 0;
+    }
+  }
+
   function updatePassive(hit) {
     // Quick terminals (bonus level 7) always show their gate this way, with its number key.
     const near = hit && hit.type === 'terminal' ? hit.obj : null;
@@ -2846,6 +2863,7 @@ export function startGame() {
 
   function applyDev() {
     ui.setDev(G.dev);
+    panel.setPhaseDial(G.dev.phaseView === 'on' || G.dev.phaseView === 'panel');
     panel.setSequential(G.dev.circuitRight);
     requestAnimationFrame(() => panel.refresh()); // the rack may have changed size
   }
@@ -2984,6 +3002,7 @@ export function startGame() {
       countDown(dt);
       updateLights(dt); // backup lights stand for decoherence, which does not wait while you are at a terminal
       updateCavities(dt); // nor does a cavity's drive
+      updateDials(dt);
       updateBroken(dt); // nor a broken terminal
       updateTorch(dt);
       return;
@@ -3026,6 +3045,7 @@ export function startGame() {
 
     updateLights(dt);
     updateCavities(dt);
+    updateDials(dt);
     updateBroken(dt);
     if (G.level.story) {
       updateIntercoms(dt);

@@ -412,3 +412,25 @@ test('bonus level 7: RY(pi/8) turns monster (1) towards cute (0) with P(cute) = 
   }
   assert.deepEqual(r.snapshot().definite, [1]);
 });
+
+test('pairs: each Bell state has its own correlations, in Z and round the dial', () => {
+  const bell = (gates) => {
+    const lab = new Lab([{ id: 'A', init: '0' }, { id: 'B', init: '0' }]);
+    for (const [g, q] of gates) lab.apply(g, q);
+    const [pair] = lab.snapshot().pairs;
+    return [pair.zz, pair.xx, pair.yy, pair.xy, pair.yx];
+  };
+  assert.deepEqual(bell([['h', [0]], ['cx', [0, 1]]]), [1, 1, -1, 0, 0]); // (|00> + |11>)/√2
+  assert.deepEqual(bell([['h', [0]], ['z', [0]], ['cx', [0, 1]]]), [1, -1, 1, 0, 0]); // (|00> - |11>)/√2
+  assert.deepEqual(bell([['h', [0]], ['x', [1]], ['cx', [0, 1]]]), [-1, 1, 1, 0, 0]); // (|01> + |10>)/√2
+  assert.deepEqual(bell([['x', [0]], ['h', [0]], ['x', [1]], ['cx', [0, 1]]]), [-1, -1, -1, 0, 0]); // (|01> - |10>)/√2
+});
+
+test('pairs: qubits with states of their own are not paired, and the dial reads the Bloch vector', () => {
+  const lab = new Lab([{ id: 'A', init: '0' }, { id: 'B', init: '0' }]);
+  lab.apply('h', [0]);
+  lab.apply('z', [0]);
+  const snap = lab.snapshot();
+  assert.deepEqual(snap.pairs, []);
+  assert.deepEqual(snap.bloch[0], [-1, 0, 0]); // |->: the hand points down (6 o'clock)
+});

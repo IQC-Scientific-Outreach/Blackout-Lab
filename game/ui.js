@@ -14,7 +14,7 @@ export function grabDom() {
     'btn-restart-2', 'btn-quit', 'complete-eyebrow', 'complete-h', 'complete-stars', 'complete-star-list', 'complete-takeaway',
     'complete-stats', 'btn-next', 'btn-replay', 'btn-retry', 'btn-over-quit', 'win-stars', 'win-stats', 'win-floors', 'btn-home', 'error-text',
     'btn-error-retry', 'circuit-labels', 'circuit-gates', 'circuit-readout', 'circuit-desc', 'stats', 'code', 'copy-code', 'probs', 'joint', 'floor-tag', 'goal', 'concept',
-    'gate-list', 'hints', 'hint-button', 'log', 'live', 'about', 'circuit-expand', 'dev', 'dev-circuit-right', 'dev-swap-delay', 'dev-swap-delay-text', 'pause-dev-slot', 'pause-keys',
+    'gate-list', 'hints', 'hint-button', 'log', 'live', 'about', 'circuit-expand', 'dev', 'dev-circuit-right', 'dev-phase', 'dev-entangle', 'dev-swap-delay', 'dev-swap-delay-text', 'pause-dev-slot', 'pause-keys',
   ];
   const dom = {};
   for (const id of ids) {
@@ -318,6 +318,8 @@ export function createUI(dom, handlers) {
   const mouseRadios = Array.from(document.querySelectorAll('input[name="opt-mouse"]'));
   for (const radio of mouseRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('mouseAim', radio.value === 'on'));
   dom.devSwapDelay.addEventListener('input', () => handlers.dev('swapDelay', Number(dom.devSwapDelay.value)));
+  dom.devPhase.addEventListener('change', () => handlers.dev('phaseView', dom.devPhase.value));
+  dom.devEntangle.addEventListener('change', () => handlers.dev('entangleView', dom.devEntangle.value));
   // Reset Progress: a second press within a few seconds confirms it.
   let resetArmed = null;
   dom.btnReset.addEventListener('click', () => {
@@ -419,6 +421,8 @@ export function createUI(dom, handlers) {
       for (const radio of torchRadios) radio.checked = radio.value === dev.torchMode;
       for (const radio of mouseRadios) radio.checked = (radio.value === 'on') === !!dev.mouseAim;
       for (const radio of hintRadios) radio.checked = (radio.value === 'on') === !!dev.autoHints;
+      dom.devPhase.value = dev.phaseView;
+      dom.devEntangle.value = dev.entangleView;
       dom.devSwapDelay.value = String(dev.swapDelay);
       dom.devSwapDelayText.textContent = `${dev.swapDelay} s`;
       dom.devSwapDelay.setAttribute('aria-valuetext', `${dev.swapDelay} seconds`);

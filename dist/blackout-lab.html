@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-YWoCdxQlfff7vqCE2LH2XJULO6qq40RseHUiTTwYU7A='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-kndpg0X70Jf+qNn1XxFu4NpvRjBRvjhtGoa0XvKC04A='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -186,6 +186,7 @@ kbd {
 .dev[open] summary { margin-bottom: 2px; }
 .dev-opt { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; white-space: nowrap; cursor: pointer; }
 .dev-opt b { font-weight: 700; }
+.dev-opt select { font: inherit; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; max-width: 100%; }
 .dev-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dim); font-size: 12px; }
 .dev-opt[role="radiogroup"] { gap: 14px; padding-left: 42px; cursor: default; }
 .dev-range { padding-left: 42px; }
@@ -327,6 +328,16 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
 
 #probs { display: grid; gap: 6px; }
 .prob-row, .joint-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 122px; gap: 8px; align-items: center; }
+.prob-row { grid-template-columns: 36px 22px minmax(0, 1fr) 122px; }
+#probs.no-phase .prob-row { grid-template-columns: 36px minmax(0, 1fr) 122px; }
+#probs.no-phase .phase-dial { display: none; }
+.phase-dial { width: 22px; height: 22px; display: block; }
+.phase-dial circle { fill: var(--panel-2); stroke: var(--line); stroke-width: 1.5; }
+.phase-dial .ticks { stroke: var(--dim); stroke-width: 1.2; fill: none; }
+.phase-dial .hand { stroke: var(--torch); stroke-width: 1.8; }
+.phase-dial .tip { fill: var(--torch); stroke: none; }
+.prob-row.is-superposed .phase-dial circle:first-child { stroke: var(--qubit); }
+.prob-row.is-entangled .phase-dial circle:first-child { stroke: var(--link); }
 .q-chip { font: 700 12px var(--mono); text-align: center; padding: 2px 0; border-radius: 4px; border: 1px solid var(--line); }
 .q-chip.q-sealed { color: var(--dim); border-style: dashed; }
 .q-chip.q-canister, .q-chip.q-box, .q-chip.q-beast { color: var(--qubit); border-color: var(--qubit); }
@@ -480,6 +491,20 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
                   <label><input type="radio" name="dev-panel" id="dev-panel-right" value="right" checked> Right</label>
                   <label><input type="radio" name="dev-panel" id="dev-panel-bottom" value="bottom"> Bottom</label>
                 </div>
+                <label class="dev-opt"><b>Phase indicator</b>
+                  <select id="dev-phase">
+                    <option value="on">On</option>
+                    <option value="off">Off</option>
+                    <option value="platform">Platform only</option>
+                    <option value="panel">Panel only</option>
+                  </select></label>
+                <label class="dev-opt"><b>Entanglement view</b>
+                  <select id="dev-entangle">
+                    <option value="link">Link line</option>
+                    <option value="threads">Threads and paired ticks</option>
+                    <option value="marks">Marks and if-then hand</option>
+                    <option value="off">Off</option>
+                  </select></label>
                 <label class="dev-opt" title="Every new step in the circuit gets its own column, after everything before it.">
                   <input type="checkbox" role="switch" id="dev-circuit-right"> <b>Circuit always adds to the right</b></label>
               </details>
@@ -2439,6 +2464,57 @@ class Lab {
     return groups.sort((a, b) => a[0] - b[0]);
   }
 
+  // <P_a (x) P_b>: the correlation of Pauli `pa` on qubit a with `pb` on qubit b ('x', 'y' or 'z').
+  _corr(a, pa, b, pb) {
+    let sum = 0;
+    const flip = (pa !== 'z' ? 1 << a : 0) | (pb !== 'z' ? 1 << b : 0);
+    for (let k = 0; k < 1 << this.n; k += 1) {
+      // (P|k>) = c |k ^ flip>, with c from each Pauli's action on its bit.
+      let cr = 1;
+      let ci = 0;
+      for (const [q, pauli] of [[a, pa], [b, pb]]) {
+        const bit = (k >> q) & 1;
+        let fr = 1;
+        let fi = 0;
+        if (pauli === 'z') fr = bit ? -1 : 1;
+        else if (pauli === 'y') {
+          fr = 0;
+          fi = bit ? -1 : 1; // Y|0> = i|1>, Y|1> = -i|0>
+        }
+        [cr, ci] = [cr * fr - ci * fi, cr * fi + ci * fr];
+      }
+      const t = k ^ flip;
+      // conj(psi_t) * c * psi_k
+      const vr = cr * this.re[k] - ci * this.im[k];
+      const vi = cr * this.im[k] + ci * this.re[k];
+      sum += this.re[t] * vr + this.im[t] * vi;
+    }
+    return sum;
+  }
+
+  // Each pair of qubits within an entangled group: the joint outcome probabilities [p00, p01,
+  // p10, p11] (first bit qubit a), and the correlations <ZZ> and, round the dial, <XX> <XY> <YX> <YY>.
+  _pairs(groups) {
+    const out = [];
+    const r6 = (v) => Math.round(v * 1e6) / 1e6 + 0;
+    for (const g of groups) {
+      for (const [a, b] of combinations(g, 2)) {
+        const p = [0, 0, 0, 0];
+        for (let k = 0; k < 1 << this.n; k += 1) p[(((k >> a) & 1) << 1) | ((k >> b) & 1)] += this.re[k] * this.re[k] + this.im[k] * this.im[k];
+        out.push({
+          qubits: [a, b],
+          p: p.map(r6),
+          zz: r6(this._corr(a, 'z', b, 'z')),
+          xx: r6(this._corr(a, 'x', b, 'x')),
+          xy: r6(this._corr(a, 'x', b, 'y')),
+          yx: r6(this._corr(a, 'y', b, 'x')),
+          yy: r6(this._corr(a, 'y', b, 'y')),
+        });
+      }
+    }
+    return out;
+  }
+
   // Outcome probabilities of a group. bits[k] is the value of group[k].
   _joint(group) {
     const probs = new Array(1 << group.length).fill(0);
@@ -2519,6 +2595,7 @@ class Lab {
       purity: reduced.map((r) => round6(r.purity)),
       groups,
       joint: groups.map((g) => ({ qubits: g, dist: this._joint(g) })),
+      pairs: this._pairs(groups),
       ops: this.ops(),
       code: this.code(),
       stats: {
@@ -3985,6 +4062,194 @@ function createRenderer(canvas) {
 
   const LIGHT_RING = { normal: '#ffe9b0', weak: '#ffe9b0', emergency: '#ff6b6b' };
 
+  // -- phase and entanglement ------------------------------------------------------------
+  //
+  // The phase dial: the qubit's Bloch vector seen from above, drawn as a hand on a small dial
+  // between the platform's two outlines. Its angle is the relative phase (12 o'clock +,
+  // 6 o'clock -, turning clockwise), its length how far out towards the equator the state is.
+  // It changes only when the state does, so nothing moves while nothing acts on the qubit.
+  const DIAL_HOLD = 0.35; // seconds; matches game.js
+  const DIAL_R = 9;
+  const phaseOn = (G, where) => G.dev && (G.dev.phaseView === 'on' || G.dev.phaseView === where);
+  const dialPoint = (mid, bx, by, len) => ({ x: mid.x + by * len, y: mid.y - bx * len });
+
+  function drawPhaseDial(G, p, mid, alpha) {
+    if (!G.q || !phaseOn(G, 'platform') || alpha <= 0) return false;
+    const [bx, by] = G.q.bloch[p.qi];
+    const entangled = G.q.groups.some((g) => g.includes(p.qi));
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, alpha);
+    ctx.fillStyle = '#0d1a2e';
+    ctx.strokeStyle = entangled ? C.link : C.qubit;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(mid.x, mid.y, DIAL_R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = C.dim;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+      ctx.moveTo(mid.x + dx * (DIAL_R - 2.5), mid.y + dy * (DIAL_R - 2.5));
+      ctx.lineTo(mid.x + dx * DIAL_R, mid.y + dy * DIAL_R);
+    }
+    ctx.stroke();
+    // The hand: a line out from the centre, with a dot at its tip (a hand of no length is a dot).
+    const tip = dialPoint(mid, bx, by, DIAL_R - 3);
+    ctx.strokeStyle = C.torch;
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = 'butt';
+    ctx.beginPath();
+    ctx.moveTo(mid.x, mid.y);
+    ctx.lineTo(tip.x, tip.y);
+    ctx.stroke();
+    ctx.fillStyle = C.torch;
+    ctx.beginPath();
+    ctx.arc(tip.x, tip.y, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return true;
+  }
+
+  // Entangled pairs of platforms in this room (developer option: entanglement view).
+  function platformPairs(G) {
+    if (!G.q || !G.q.pairs) return [];
+    const out = [];
+    for (const pair of G.q.pairs) {
+      const a = G.room.platforms.find((p) => p.qi === pair.qubits[0] && p.state === null);
+      const b = G.room.platforms.find((p) => p.qi === pair.qubits[1] && p.state === null);
+      if (a && b) out.push({ pair, a, b });
+    }
+    return out;
+  }
+
+  // How much more often outcome i of A comes with outcome j of B than if they were independent,
+  // scaled so a perfectly correlated pair (a Bell state) gives 1.
+  function excess(pair, i, j) {
+    const [p00, p01, p10, p11] = pair.p;
+    const pa = [p00 + p01, p10 + p11];
+    const pb = [p00 + p10, p01 + p11];
+    return Math.max(0, Math.min(1, 4 * (pair.p[i * 2 + j] - pa[i] * pb[j])));
+  }
+
+  // A small mark beside an outline: 0 a dot, 1 a triangle (marks view).
+  function mark(x, y, shape, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = C.link;
+    ctx.beginPath();
+    if (shape === 0) ctx.arc(x, y, 3.6, 0, Math.PI * 2);
+    else {
+      ctx.moveTo(x, y - 4.4);
+      ctx.lineTo(x + 4.2, y + 3.2);
+      ctx.lineTo(x - 4.2, y + 3.2);
+      ctx.closePath();
+    }
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // A tick just outside a platform's dial at a phase angle (threads view): a dot for the X axis,
+  // a square for the Y axis.
+  function dialTick(mid, angle, square, alpha) {
+    const x = mid.x + Math.sin(angle) * (DIAL_R + 4);
+    const y = mid.y - Math.cos(angle) * (DIAL_R + 4);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = C.link;
+    ctx.beginPath();
+    if (square) ctx.rect(x - 2.4, y - 2.4, 4.8, 4.8);
+    else ctx.arc(x, y, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // A dashed pink hand on a dial (marks view): "if" on the first platform, "then" on the second.
+  function ifHand(mid, bx, by) {
+    const tip = dialPoint(mid, bx, by, DIAL_R - 2);
+    ctx.save();
+    ctx.strokeStyle = C.link;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([2, 2]);
+    ctx.beginPath();
+    ctx.moveTo(mid.x, mid.y);
+    ctx.lineTo(tip.x, tip.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(tip.x, tip.y, 2.2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Threads: on the platforms, a line joins the middles of each pair of outlines that turn up together more
+  // often than chance (correlation in Z: parallel lines for same, crossed for opposite). On the
+  // dials, paired ticks: a dot where A's dial reads + along X and where B's would then read,
+  // a square the same for Y (correlation in X and Y).
+  // Marks: matching marks on outlines that go together (a dot with A's lowered, a triangle
+  // with A's raised), and an if-then hand: if A's dial were found pointing up (+), B's hand
+  // would point where the dashed pink hand does.
+  function drawEntangleCues(G) {
+    const view = G.dev && G.dev.entangleView;
+    if (view !== 'threads' && view !== 'marks') return;
+    for (const { pair, a, b } of platformPairs(G)) {
+      const ma = slotMid(a);
+      const mb = slotMid(b);
+      if (view === 'threads') {
+        ctx.save();
+        ctx.strokeStyle = C.link;
+        ctx.lineWidth = 2;
+        for (const i of [0, 1]) {
+          for (const j of [0, 1]) {
+            const w = excess(pair, i, j);
+            if (w < 0.05) continue;
+            const ra = slotRect(a, i);
+            const rb = slotRect(b, j);
+            const from = { x: ra.x + ra.w / 2, y: ra.y + PLATFORM_H / 2 };
+            const to = { x: rb.x + rb.w / 2, y: rb.y + PLATFORM_H / 2 };
+            ctx.globalAlpha = 0.85 * w;
+            ctx.beginPath();
+            ctx.moveTo(from.x, from.y);
+            ctx.lineTo(to.x, to.y);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+        if (Math.abs(pair.xx) > 0.05) {
+          dialTick(ma, 0, false, Math.abs(pair.xx));
+          dialTick(mb, pair.xx > 0 ? 0 : Math.PI, false, Math.abs(pair.xx));
+        }
+        if (Math.abs(pair.yy) > 0.05) {
+          dialTick(ma, Math.PI / 2, true, Math.abs(pair.yy));
+          dialTick(mb, pair.yy > 0 ? Math.PI / 2 : -Math.PI / 2, true, Math.abs(pair.yy));
+        }
+      } else {
+        for (const i of [0, 1]) {
+          const r = slotRect(a, i);
+          mark(r.x - 9, r.y + PLATFORM_H / 2, i, 1);
+        }
+        for (const j of [0, 1]) {
+          const best = [0, 1].map((i) => excess(pair, i, j));
+          const i = best[1] > best[0] ? 1 : 0;
+          if (best[i] < 0.05) continue;
+          const r = slotRect(b, j);
+          mark(r.x - 9, r.y + PLATFORM_H / 2, i, best[i]);
+        }
+        // B's state if A were found at + (pointing up): its Bloch vector, given that outcome.
+        const [ax] = G.q.bloch[pair.qubits[0]];
+        const [bx, by] = G.q.bloch[pair.qubits[1]];
+        if (1 + ax > 1e-6) {
+          const cx = (bx + pair.xx) / (1 + ax);
+          const cy = (by + pair.xy) / (1 + ax);
+          if (Math.hypot(cx, cy) > 0.05) {
+            ifHand(ma, 1, 0);
+            ifHand(mb, cx, cy);
+          }
+        }
+      }
+    }
+  }
+
   function drawPlatformGlow(G, p) {
     const lightPart = p.lightKind ? p.lightExposure / LIGHT_KINDS[p.lightKind].dwell : 0;
     if (p.state === null) {
@@ -4006,11 +4271,13 @@ function createRenderer(canvas) {
       drawGhost(G, p, 0, near > 0.02 ? 0.5 : 1 - p1, seen, 100 - one, fade);
       drawGhost(G, p, 1, near > 0.02 ? 0.5 : p1, seen, one, fade);
       const mid = slotMid(p);
+      const dial = drawPhaseDial(G, p, mid, 1);
       if (p.exposure > 0) exposureRing(mid.x, mid.y, p.exposure / TORCH.dwell, C.torch);
       else if (lightPart > 0) exposureRing(mid.x, mid.y, lightPart, LIGHT_RING[p.lightKind]);
-      tag(p.q, mid.x - (seen ? 30 : 0), mid.y, C.qubit); // beside the ring while a light works on it
+      tag(p.q, mid.x - (seen || dial ? 30 : 0), mid.y, C.qubit); // beside the ring or the dial
       return;
     }
+    if (p.dialHold > 0) drawPhaseDial(G, p, slotMid(p), p.dialHold / DIAL_HOLD); // a driven platform passing through 0 or 1
     if (lightPart > 0) exposureRing(p.x + p.w / 2, p.y - 16, lightPart, LIGHT_RING[p.lightKind]); // an emergency light at work
     const flash = Math.max(0, p.flash);
     ctx.fillStyle = flash > 0 ? `rgba(255,255,255,${0.35 + 0.65 * flash})` : p.state ? 'rgba(255,217,138,0.75)' : 'rgba(143,179,255,0.75)';
@@ -5768,8 +6035,9 @@ function createRenderer(canvas) {
 
     drawWindows(G, true);
     for (const s of room.solids) drawStandGlow(s);
-    drawLinks(G);
+    if (!G.dev || G.dev.entangleView === 'link') drawLinks(G);
     for (const p of room.platforms) drawPlatformGlow(G, p);
+    drawEntangleCues(G);
     for (const term of room.terminals) drawTerminalGlow(G, term);
     drawPickupGlow(G);
     drawDoorGlow(G);
@@ -6197,6 +6465,7 @@ function createPanel(dom) {
       const what = lamps.has(q.id) && q.role !== 'door' ? `${ROLE_NAME[q.role]}, read by the exit lock` : ROLE_NAME[q.role];
       row.innerHTML =
         `<span class="q-chip q-${look(q)}" title="${esc(what)}">${esc(q.id)}</span>` +
+        `<svg class="phase-dial" viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10"/><path class="ticks" d="M0 -10V-7.5M10 0H7.5M0 10V7.5M-10 0H-7.5"/><line class="hand" x1="0" y1="0" x2="0" y2="0"/><circle class="tip" r="2.2"/></svg>` +
         `<span class="track" aria-hidden="true"><span class="seg seg0"></span><span class="seg seg1"></span></span>` +
         `<span class="prob-text"></span>`;
       dom.probs.appendChild(row);
@@ -6205,6 +6474,8 @@ function createPanel(dom) {
         seg0: row.querySelector('.seg0'),
         seg1: row.querySelector('.seg1'),
         text: row.querySelector('.prob-text'),
+        hand: row.querySelector('.hand'),
+        tip: row.querySelector('.tip'),
         role: q.role,
       };
     });
@@ -6216,6 +6487,10 @@ function createPanel(dom) {
       .join('');
     setHints(0);
     renderLog();
+  }
+
+  function setPhaseDial(on) {
+    dom.probs.classList.toggle('no-phase', !on);
   }
 
   function setHints(shown) {
@@ -6299,6 +6574,15 @@ function createPanel(dom) {
       r.seg0.style.width = `${(1 - p1) * 100}%`;
       r.seg1.style.width = `${p1 * 100}%`;
       r.row.className = `prob-row is-${d.kind}`;
+      // The phase dial: the hand is the qubit's Bloch vector seen from above (x up, y right),
+      // so its angle is the phase and its length how far round the equator the state is.
+      const [bx, by] = snap.bloch[q];
+      const hx = (by * 7.5).toFixed(2);
+      const hy = (-bx * 7.5).toFixed(2);
+      r.hand.setAttribute('x2', hx);
+      r.hand.setAttribute('y2', hy);
+      r.tip.setAttribute('cx', hx);
+      r.tip.setAttribute('cy', hy);
       const names = ROLE_WORDS[r.role];
       const [zero, one] = shares([1 - p1, p1]);
       if (d.kind === 'definite') {
@@ -6496,6 +6780,7 @@ function createPanel(dom) {
   setExpanded(true);
 
   return {
+    setPhaseDial,
     setLevel,
     setHints,
     setTile,
@@ -6546,7 +6831,7 @@ function grabDom() {
     'btn-restart-2', 'btn-quit', 'complete-eyebrow', 'complete-h', 'complete-stars', 'complete-star-list', 'complete-takeaway',
     'complete-stats', 'btn-next', 'btn-replay', 'btn-retry', 'btn-over-quit', 'win-stars', 'win-stats', 'win-floors', 'btn-home', 'error-text',
     'btn-error-retry', 'circuit-labels', 'circuit-gates', 'circuit-readout', 'circuit-desc', 'stats', 'code', 'copy-code', 'probs', 'joint', 'floor-tag', 'goal', 'concept',
-    'gate-list', 'hints', 'hint-button', 'log', 'live', 'about', 'circuit-expand', 'dev', 'dev-circuit-right', 'dev-swap-delay', 'dev-swap-delay-text', 'pause-dev-slot', 'pause-keys',
+    'gate-list', 'hints', 'hint-button', 'log', 'live', 'about', 'circuit-expand', 'dev', 'dev-circuit-right', 'dev-phase', 'dev-entangle', 'dev-swap-delay', 'dev-swap-delay-text', 'pause-dev-slot', 'pause-keys',
   ];
   const dom = {};
   for (const id of ids) {
@@ -6850,6 +7135,8 @@ function createUI(dom, handlers) {
   const mouseRadios = Array.from(document.querySelectorAll('input[name="opt-mouse"]'));
   for (const radio of mouseRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('mouseAim', radio.value === 'on'));
   dom.devSwapDelay.addEventListener('input', () => handlers.dev('swapDelay', Number(dom.devSwapDelay.value)));
+  dom.devPhase.addEventListener('change', () => handlers.dev('phaseView', dom.devPhase.value));
+  dom.devEntangle.addEventListener('change', () => handlers.dev('entangleView', dom.devEntangle.value));
   // Reset Progress: a second press within a few seconds confirms it.
   let resetArmed = null;
   dom.btnReset.addEventListener('click', () => {
@@ -6951,6 +7238,8 @@ function createUI(dom, handlers) {
       for (const radio of torchRadios) radio.checked = radio.value === dev.torchMode;
       for (const radio of mouseRadios) radio.checked = (radio.value === 'on') === !!dev.mouseAim;
       for (const radio of hintRadios) radio.checked = (radio.value === 'on') === !!dev.autoHints;
+      dom.devPhase.value = dev.phaseView;
+      dom.devEntangle.value = dev.entangleView;
       dom.devSwapDelay.value = String(dev.swapDelay);
       dom.devSwapDelayText.textContent = `${dev.swapDelay} s`;
       dom.devSwapDelay.setAttribute('aria-valuetext', `${dev.swapDelay} seconds`);
@@ -7085,7 +7374,11 @@ const DEV_DEFAULTS = {
   swapDelay: 3, // whole seconds between choosing SWAP and the platforms setting off (1 to 5), counted down
   panel: 'right',
   circuitRight: false,
+  phaseView: 'on', // the phase dial: 'on' (platforms and panel), 'off', 'platform' or 'panel'
+  entangleView: 'link', // entanglement: 'link' (dotted line), 'threads', 'marks' or 'off'
 };
+const PHASE_VIEWS = ['on', 'off', 'platform', 'panel'];
+const ENTANGLE_VIEWS = ['link', 'threads', 'marks', 'off'];
 
 function loadDev() {
   try {
@@ -7095,6 +7388,8 @@ function loadDev() {
     dev.swapDelay = Math.min(5, Math.max(1, Math.round(Number(dev.swapDelay) || 3)));
     if (dev.torchMode !== 'switch') dev.torchMode = 'hold';
     if (dev.panel !== 'bottom') dev.panel = 'right';
+    if (!PHASE_VIEWS.includes(dev.phaseView)) dev.phaseView = DEV_DEFAULTS.phaseView;
+    if (!ENTANGLE_VIEWS.includes(dev.entangleView)) dev.entangleView = DEV_DEFAULTS.entangleView;
     return { ...dev, ...ALWAYS_ON };
   } catch (err) {
     return { ...DEV_DEFAULTS, ...ALWAYS_ON };
@@ -7796,6 +8091,17 @@ function startGame() {
 
   // Developer option: standing at a terminal shows its gates, and 1 to 9 apply them,
   // without entering the terminal (so the player can still move and look).
+  // A platform's phase dial shows while it is superposed. A driven platform (a cavity) passes
+  // through exactly 0 or 1 for an instant: its dial is held a moment, so it does not blink out.
+  const DIAL_HOLD = 0.35;
+  function updateDials(dt) {
+    for (const p of G.room ? G.room.platforms : []) {
+      if (p.state === null) p.dialHold = DIAL_HOLD;
+      else if (p.driven === true && p.dialHold > 0) p.dialHold -= dt;
+      else p.dialHold = 0;
+    }
+  }
+
   function updatePassive(hit) {
     // Quick terminals (bonus level 7) always show their gate this way, with its number key.
     const near = hit && hit.type === 'terminal' ? hit.obj : null;
@@ -9878,6 +10184,7 @@ function startGame() {
 
   function applyDev() {
     ui.setDev(G.dev);
+    panel.setPhaseDial(G.dev.phaseView === 'on' || G.dev.phaseView === 'panel');
     panel.setSequential(G.dev.circuitRight);
     requestAnimationFrame(() => panel.refresh()); // the rack may have changed size
   }
@@ -10016,6 +10323,7 @@ function startGame() {
       countDown(dt);
       updateLights(dt); // backup lights stand for decoherence, which does not wait while you are at a terminal
       updateCavities(dt); // nor does a cavity's drive
+      updateDials(dt);
       updateBroken(dt); // nor a broken terminal
       updateTorch(dt);
       return;
@@ -10058,6 +10366,7 @@ function startGame() {
 
     updateLights(dt);
     updateCavities(dt);
+    updateDials(dt);
     updateBroken(dt);
     if (G.level.story) {
       updateIntercoms(dt);

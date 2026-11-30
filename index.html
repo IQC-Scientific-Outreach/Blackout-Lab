@@ -102,6 +102,20 @@
                   <label><input type="radio" name="dev-panel" id="dev-panel-right" value="right" checked> Right</label>
                   <label><input type="radio" name="dev-panel" id="dev-panel-bottom" value="bottom"> Bottom</label>
                 </div>
+                <label class="dev-opt"><b>Phase indicator</b>
+                  <select id="dev-phase">
+                    <option value="on">On</option>
+                    <option value="off">Off</option>
+                    <option value="platform">Platform only</option>
+                    <option value="panel">Panel only</option>
+                  </select></label>
+                <label class="dev-opt"><b>Entanglement view</b>
+                  <select id="dev-entangle">
+                    <option value="link">Link line</option>
+                    <option value="threads">Threads and paired ticks</option>
+                    <option value="marks">Marks and if-then hand</option>
+                    <option value="off">Off</option>
+                  </select></label>
                 <label class="dev-opt" title="Every new step in the circuit gets its own column, after everything before it.">
                   <input type="checkbox" role="switch" id="dev-circuit-right"> <b>Circuit always adds to the right</b></label>
               </details>

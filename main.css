@@ -170,6 +170,7 @@ kbd {
 .dev[open] summary { margin-bottom: 2px; }
 .dev-opt { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; white-space: nowrap; cursor: pointer; }
 .dev-opt b { font-weight: 700; }
+.dev-opt select { font: inherit; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; max-width: 100%; }
 .dev-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dim); font-size: 12px; }
 .dev-opt[role="radiogroup"] { gap: 14px; padding-left: 42px; cursor: default; }
 .dev-range { padding-left: 42px; }
@@ -311,6 +312,16 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
 
 #probs { display: grid; gap: 6px; }
 .prob-row, .joint-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 122px; gap: 8px; align-items: center; }
+.prob-row { grid-template-columns: 36px 22px minmax(0, 1fr) 122px; }
+#probs.no-phase .prob-row { grid-template-columns: 36px minmax(0, 1fr) 122px; }
+#probs.no-phase .phase-dial { display: none; }
+.phase-dial { width: 22px; height: 22px; display: block; }
+.phase-dial circle { fill: var(--panel-2); stroke: var(--line); stroke-width: 1.5; }
+.phase-dial .ticks { stroke: var(--dim); stroke-width: 1.2; fill: none; }
+.phase-dial .hand { stroke: var(--torch); stroke-width: 1.8; }
+.phase-dial .tip { fill: var(--torch); stroke: none; }
+.prob-row.is-superposed .phase-dial circle:first-child { stroke: var(--qubit); }
+.prob-row.is-entangled .phase-dial circle:first-child { stroke: var(--link); }
 .q-chip { font: 700 12px var(--mono); text-align: center; padding: 2px 0; border-radius: 4px; border: 1px solid var(--line); }
 .q-chip.q-sealed { color: var(--dim); border-style: dashed; }
 .q-chip.q-canister, .q-chip.q-box, .q-chip.q-beast { color: var(--qubit); border-color: var(--qubit); }

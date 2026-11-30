@@ -346,6 +346,57 @@ export class Lab {
     return groups.sort((a, b) => a[0] - b[0]);
   }
 
+  // <P_a (x) P_b>: the correlation of Pauli `pa` on qubit a with `pb` on qubit b ('x', 'y' or 'z').
+  _corr(a, pa, b, pb) {
+    let sum = 0;
+    const flip = (pa !== 'z' ? 1 << a : 0) | (pb !== 'z' ? 1 << b : 0);
+    for (let k = 0; k < 1 << this.n; k += 1) {
+      // (P|k>) = c |k ^ flip>, with c from each Pauli's action on its bit.
+      let cr = 1;
+      let ci = 0;
+      for (const [q, pauli] of [[a, pa], [b, pb]]) {
+        const bit = (k >> q) & 1;
+        let fr = 1;
+        let fi = 0;
+        if (pauli === 'z') fr = bit ? -1 : 1;
+        else if (pauli === 'y') {
+          fr = 0;
+          fi = bit ? -1 : 1; // Y|0> = i|1>, Y|1> = -i|0>
+        }
+        [cr, ci] = [cr * fr - ci * fi, cr * fi + ci * fr];
+      }
+      const t = k ^ flip;
+      // conj(psi_t) * c * psi_k
+      const vr = cr * this.re[k] - ci * this.im[k];
+      const vi = cr * this.im[k] + ci * this.re[k];
+      sum += this.re[t] * vr + this.im[t] * vi;
+    }
+    return sum;
+  }
+
+  // Each pair of qubits within an entangled group: the joint outcome probabilities [p00, p01,
+  // p10, p11] (first bit qubit a), and the correlations <ZZ> and, round the dial, <XX> <XY> <YX> <YY>.
+  _pairs(groups) {
+    const out = [];
+    const r6 = (v) => Math.round(v * 1e6) / 1e6 + 0;
+    for (const g of groups) {
+      for (const [a, b] of combinations(g, 2)) {
+        const p = [0, 0, 0, 0];
+        for (let k = 0; k < 1 << this.n; k += 1) p[(((k >> a) & 1) << 1) | ((k >> b) & 1)] += this.re[k] * this.re[k] + this.im[k] * this.im[k];
+        out.push({
+          qubits: [a, b],
+          p: p.map(r6),
+          zz: r6(this._corr(a, 'z', b, 'z')),
+          xx: r6(this._corr(a, 'x', b, 'x')),
+          xy: r6(this._corr(a, 'x', b, 'y')),
+          yx: r6(this._corr(a, 'y', b, 'x')),
+          yy: r6(this._corr(a, 'y', b, 'y')),
+        });
+      }
+    }
+    return out;
+  }
+
   // Outcome probabilities of a group. bits[k] is the value of group[k].
   _joint(group) {
     const probs = new Array(1 << group.length).fill(0);
@@ -426,6 +477,7 @@ export class Lab {
       purity: reduced.map((r) => round6(r.purity)),
       groups,
       joint: groups.map((g) => ({ qubits: g, dist: this._joint(g) })),
+      pairs: this._pairs(groups),
       ops: this.ops(),
       code: this.code(),
       stats: {

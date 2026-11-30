@@ -140,6 +140,7 @@ export function createPanel(dom) {
       const what = lamps.has(q.id) && q.role !== 'door' ? `${ROLE_NAME[q.role]}, read by the exit lock` : ROLE_NAME[q.role];
       row.innerHTML =
         `<span class="q-chip q-${look(q)}" title="${esc(what)}">${esc(q.id)}</span>` +
+        `<svg class="phase-dial" viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10"/><path class="ticks" d="M0 -10V-7.5M10 0H7.5M0 10V7.5M-10 0H-7.5"/><line class="hand" x1="0" y1="0" x2="0" y2="0"/><circle class="tip" r="2.2"/></svg>` +
         `<span class="track" aria-hidden="true"><span class="seg seg0"></span><span class="seg seg1"></span></span>` +
         `<span class="prob-text"></span>`;
       dom.probs.appendChild(row);
@@ -148,6 +149,8 @@ export function createPanel(dom) {
         seg0: row.querySelector('.seg0'),
         seg1: row.querySelector('.seg1'),
         text: row.querySelector('.prob-text'),
+        hand: row.querySelector('.hand'),
+        tip: row.querySelector('.tip'),
         role: q.role,
       };
     });
@@ -159,6 +162,10 @@ export function createPanel(dom) {
       .join('');
     setHints(0);
     renderLog();
+  }
+
+  function setPhaseDial(on) {
+    dom.probs.classList.toggle('no-phase', !on);
   }
 
   function setHints(shown) {
@@ -242,6 +249,15 @@ export function createPanel(dom) {
       r.seg0.style.width = `${(1 - p1) * 100}%`;
       r.seg1.style.width = `${p1 * 100}%`;
       r.row.className = `prob-row is-${d.kind}`;
+      // The phase dial: the hand is the qubit's Bloch vector seen from above (x up, y right),
+      // so its angle is the phase and its length how far round the equator the state is.
+      const [bx, by] = snap.bloch[q];
+      const hx = (by * 7.5).toFixed(2);
+      const hy = (-bx * 7.5).toFixed(2);
+      r.hand.setAttribute('x2', hx);
+      r.hand.setAttribute('y2', hy);
+      r.tip.setAttribute('cx', hx);
+      r.tip.setAttribute('cy', hy);
       const names = ROLE_WORDS[r.role];
       const [zero, one] = shares([1 - p1, p1]);
       if (d.kind === 'definite') {
@@ -439,6 +455,7 @@ export function createPanel(dom) {
   setExpanded(true);
 
   return {
+    setPhaseDial,
     setLevel,
     setHints,
     setTile,

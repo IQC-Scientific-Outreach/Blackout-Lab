@@ -1009,6 +1009,194 @@ export function createRenderer(canvas) {
 
   const LIGHT_RING = { normal: '#ffe9b0', weak: '#ffe9b0', emergency: '#ff6b6b' };
 
+  // -- phase and entanglement ------------------------------------------------------------
+  //
+  // The phase dial: the qubit's Bloch vector seen from above, drawn as a hand on a small dial
+  // between the platform's two outlines. Its angle is the relative phase (12 o'clock +,
+  // 6 o'clock -, turning clockwise), its length how far out towards the equator the state is.
+  // It changes only when the state does, so nothing moves while nothing acts on the qubit.
+  const DIAL_HOLD = 0.35; // seconds; matches game.js
+  const DIAL_R = 9;
+  const phaseOn = (G, where) => G.dev && (G.dev.phaseView === 'on' || G.dev.phaseView === where);
+  const dialPoint = (mid, bx, by, len) => ({ x: mid.x + by * len, y: mid.y - bx * len });
+
+  function drawPhaseDial(G, p, mid, alpha) {
+    if (!G.q || !phaseOn(G, 'platform') || alpha <= 0) return false;
+    const [bx, by] = G.q.bloch[p.qi];
+    const entangled = G.q.groups.some((g) => g.includes(p.qi));
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, alpha);
+    ctx.fillStyle = '#0d1a2e';
+    ctx.strokeStyle = entangled ? C.link : C.qubit;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(mid.x, mid.y, DIAL_R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = C.dim;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+      ctx.moveTo(mid.x + dx * (DIAL_R - 2.5), mid.y + dy * (DIAL_R - 2.5));
+      ctx.lineTo(mid.x + dx * DIAL_R, mid.y + dy * DIAL_R);
+    }
+    ctx.stroke();
+    // The hand: a line out from the centre, with a dot at its tip (a hand of no length is a dot).
+    const tip = dialPoint(mid, bx, by, DIAL_R - 3);
+    ctx.strokeStyle = C.torch;
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = 'butt';
+    ctx.beginPath();
+    ctx.moveTo(mid.x, mid.y);
+    ctx.lineTo(tip.x, tip.y);
+    ctx.stroke();
+    ctx.fillStyle = C.torch;
+    ctx.beginPath();
+    ctx.arc(tip.x, tip.y, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return true;
+  }
+
+  // Entangled pairs of platforms in this room (developer option: entanglement view).
+  function platformPairs(G) {
+    if (!G.q || !G.q.pairs) return [];
+    const out = [];
+    for (const pair of G.q.pairs) {
+      const a = G.room.platforms.find((p) => p.qi === pair.qubits[0] && p.state === null);
+      const b = G.room.platforms.find((p) => p.qi === pair.qubits[1] && p.state === null);
+      if (a && b) out.push({ pair, a, b });
+    }
+    return out;
+  }
+
+  // How much more often outcome i of A comes with outcome j of B than if they were independent,
+  // scaled so a perfectly correlated pair (a Bell state) gives 1.
+  function excess(pair, i, j) {
+    const [p00, p01, p10, p11] = pair.p;
+    const pa = [p00 + p01, p10 + p11];
+    const pb = [p00 + p10, p01 + p11];
+    return Math.max(0, Math.min(1, 4 * (pair.p[i * 2 + j] - pa[i] * pb[j])));
+  }
+
+  // A small mark beside an outline: 0 a dot, 1 a triangle (marks view).
+  function mark(x, y, shape, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = C.link;
+    ctx.beginPath();
+    if (shape === 0) ctx.arc(x, y, 3.6, 0, Math.PI * 2);
+    else {
+      ctx.moveTo(x, y - 4.4);
+      ctx.lineTo(x + 4.2, y + 3.2);
+      ctx.lineTo(x - 4.2, y + 3.2);
+      ctx.closePath();
+    }
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // A tick just outside a platform's dial at a phase angle (threads view): a dot for the X axis,
+  // a square for the Y axis.
+  function dialTick(mid, angle, square, alpha) {
+    const x = mid.x + Math.sin(angle) * (DIAL_R + 4);
+    const y = mid.y - Math.cos(angle) * (DIAL_R + 4);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = C.link;
+    ctx.beginPath();
+    if (square) ctx.rect(x - 2.4, y - 2.4, 4.8, 4.8);
+    else ctx.arc(x, y, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // A dashed pink hand on a dial (marks view): "if" on the first platform, "then" on the second.
+  function ifHand(mid, bx, by) {
+    const tip = dialPoint(mid, bx, by, DIAL_R - 2);
+    ctx.save();
+    ctx.strokeStyle = C.link;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([2, 2]);
+    ctx.beginPath();
+    ctx.moveTo(mid.x, mid.y);
+    ctx.lineTo(tip.x, tip.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(tip.x, tip.y, 2.2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Threads: on the platforms, a line joins the middles of each pair of outlines that turn up together more
+  // often than chance (correlation in Z: parallel lines for same, crossed for opposite). On the
+  // dials, paired ticks: a dot where A's dial reads + along X and where B's would then read,
+  // a square the same for Y (correlation in X and Y).
+  // Marks: matching marks on outlines that go together (a dot with A's lowered, a triangle
+  // with A's raised), and an if-then hand: if A's dial were found pointing up (+), B's hand
+  // would point where the dashed pink hand does.
+  function drawEntangleCues(G) {
+    const view = G.dev && G.dev.entangleView;
+    if (view !== 'threads' && view !== 'marks') return;
+    for (const { pair, a, b } of platformPairs(G)) {
+      const ma = slotMid(a);
+      const mb = slotMid(b);
+      if (view === 'threads') {
+        ctx.save();
+        ctx.strokeStyle = C.link;
+        ctx.lineWidth = 2;
+        for (const i of [0, 1]) {
+          for (const j of [0, 1]) {
+            const w = excess(pair, i, j);
+            if (w < 0.05) continue;
+            const ra = slotRect(a, i);
+            const rb = slotRect(b, j);
+            const from = { x: ra.x + ra.w / 2, y: ra.y + PLATFORM_H / 2 };
+            const to = { x: rb.x + rb.w / 2, y: rb.y + PLATFORM_H / 2 };
+            ctx.globalAlpha = 0.85 * w;
+            ctx.beginPath();
+            ctx.moveTo(from.x, from.y);
+            ctx.lineTo(to.x, to.y);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+        if (Math.abs(pair.xx) > 0.05) {
+          dialTick(ma, 0, false, Math.abs(pair.xx));
+          dialTick(mb, pair.xx > 0 ? 0 : Math.PI, false, Math.abs(pair.xx));
+        }
+        if (Math.abs(pair.yy) > 0.05) {
+          dialTick(ma, Math.PI / 2, true, Math.abs(pair.yy));
+          dialTick(mb, pair.yy > 0 ? Math.PI / 2 : -Math.PI / 2, true, Math.abs(pair.yy));
+        }
+      } else {
+        for (const i of [0, 1]) {
+          const r = slotRect(a, i);
+          mark(r.x - 9, r.y + PLATFORM_H / 2, i, 1);
+        }
+        for (const j of [0, 1]) {
+          const best = [0, 1].map((i) => excess(pair, i, j));
+          const i = best[1] > best[0] ? 1 : 0;
+          if (best[i] < 0.05) continue;
+          const r = slotRect(b, j);
+          mark(r.x - 9, r.y + PLATFORM_H / 2, i, best[i]);
+        }
+        // B's state if A were found at + (pointing up): its Bloch vector, given that outcome.
+        const [ax] = G.q.bloch[pair.qubits[0]];
+        const [bx, by] = G.q.bloch[pair.qubits[1]];
+        if (1 + ax > 1e-6) {
+          const cx = (bx + pair.xx) / (1 + ax);
+          const cy = (by + pair.xy) / (1 + ax);
+          if (Math.hypot(cx, cy) > 0.05) {
+            ifHand(ma, 1, 0);
+            ifHand(mb, cx, cy);
+          }
+        }
+      }
+    }
+  }
+
   function drawPlatformGlow(G, p) {
     const lightPart = p.lightKind ? p.lightExposure / LIGHT_KINDS[p.lightKind].dwell : 0;
     if (p.state === null) {
@@ -1030,11 +1218,13 @@ export function createRenderer(canvas) {
       drawGhost(G, p, 0, near > 0.02 ? 0.5 : 1 - p1, seen, 100 - one, fade);
       drawGhost(G, p, 1, near > 0.02 ? 0.5 : p1, seen, one, fade);
       const mid = slotMid(p);
+      const dial = drawPhaseDial(G, p, mid, 1);
       if (p.exposure > 0) exposureRing(mid.x, mid.y, p.exposure / TORCH.dwell, C.torch);
       else if (lightPart > 0) exposureRing(mid.x, mid.y, lightPart, LIGHT_RING[p.lightKind]);
-      tag(p.q, mid.x - (seen ? 30 : 0), mid.y, C.qubit); // beside the ring while a light works on it
+      tag(p.q, mid.x - (seen || dial ? 30 : 0), mid.y, C.qubit); // beside the ring or the dial
       return;
     }
+    if (p.dialHold > 0) drawPhaseDial(G, p, slotMid(p), p.dialHold / DIAL_HOLD); // a driven platform passing through 0 or 1
     if (lightPart > 0) exposureRing(p.x + p.w / 2, p.y - 16, lightPart, LIGHT_RING[p.lightKind]); // an emergency light at work
     const flash = Math.max(0, p.flash);
     ctx.fillStyle = flash > 0 ? `rgba(255,255,255,${0.35 + 0.65 * flash})` : p.state ? 'rgba(255,217,138,0.75)' : 'rgba(143,179,255,0.75)';
@@ -2792,8 +2982,9 @@ export function createRenderer(canvas) {
 
     drawWindows(G, true);
     for (const s of room.solids) drawStandGlow(s);
-    drawLinks(G);
+    if (!G.dev || G.dev.entangleView === 'link') drawLinks(G);
     for (const p of room.platforms) drawPlatformGlow(G, p);
+    drawEntangleCues(G);
     for (const term of room.terminals) drawTerminalGlow(G, term);
     drawPickupGlow(G);
     drawDoorGlow(G);

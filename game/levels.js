@@ -538,7 +538,7 @@ export const BEAST = {
 //   lit        the room starts with its lights on (no darkness until a blackout)
 //   flashlight { x, y }: the flashlight, lying on the floor (with torch: 'none'); walking over picks it up
 //   events     the Professor's answers to what happens: see the story level that uses them
-//   intercoms  { id, x, y, lines, auto?, zone?, then? }: a speaker box on the wall at x, over the surface
+//   intercoms  { id, x, y, lines, auto?, zone?, then?, image? }  (image: 'phase-dials' shows two dials, + and -): a speaker box on the wall at x, over the surface
 //              at y. Near it, H calls the Professor, who says `lines`, one radio bubble each.
 //              Put it just before a terminal, on the side the player walks in from (usually the left;
 //              the right on the lobby's landing), within 50 px on its surface, so players meet it
@@ -687,6 +687,86 @@ export const STORY_LEVELS = [
       'Superposition. H (Hadamard) puts a qubit into an equal mix of state 0 and state 1, so the platform is lowered and raised at once: the dotted outlines. Light is a measurement. Your flashlight forces it to pick one, at random. H works on a raised platform too.',
     hints: [],
     takeaway: 'H made each platform a 50/50 superposition, from lowered or from raised, and the flashlight made it pick one, at random: a measurement cannot be undone, only retried.',
+  },
+  {
+    // Built from floor 2 (Certainty and Interference): phase, and the Z gate.
+    id: 'story-phase',
+    name: 'Phase',
+    tag: 'Level 2',
+    title: ['LEVEL TWO', 'PHASE'],
+    story: true,
+    gates: ['h', 'x', 'z'],
+    qubits: [
+      { id: 'A', init: '+', role: 'platform' },
+      { id: 'B', init: '-', role: 'platform' },
+      { id: 'C', init: '+', role: 'platform' },
+      { id: 'D', init: '0', role: 'platform' },
+    ],
+    spawn: { x: 16, y: 440 },
+    solids: [
+      { kind: 'ground', x: 0, y: 440, w: 130, h: 100 },
+      { kind: 'stand', x: 378, y: 330, w: 85, h: 14 },
+      { kind: 'stand', x: 607, y: 230, w: 85, h: 14 },
+      { kind: 'ground', x: 836, y: 135, w: 124, h: 405 },
+    ],
+    platforms: [
+      // A and B must end up |01>: A lowered, B raised. H takes |+> to 0 and |-> to 1.
+      { q: 'A', x: 170, w: 64, y0: 425, y1: 315, need: 0 },
+      { q: 'B', x: 274, w: 64, y0: 495, y1: 380, need: 1 },
+      // C starts |+>: H then X raises it.
+      { q: 'C', x: 503, w: 64, y0: 400, y1: 280, need: 1 },
+      // D starts 0, with only H and Z: H, Z, H is an X.
+      { q: 'D', x: 732, w: 64, y0: 300, y1: 180, need: 1 },
+    ],
+    terminals: [
+      { id: 'T1', x: 88, y: 440, ops: [{ gate: 'h', q: ['A'] }, { gate: 'h', q: ['B'] }] },
+      { id: 'T2', x: 435, y: 330, ops: [{ gate: 'h', q: ['C'] }, { gate: 'x', q: ['C'] }] },
+      { id: 'T3', x: 664, y: 230, ops: [{ gate: 'h', q: ['D'] }, { gate: 'z', q: ['D'] }] },
+    ],
+    intercoms: [
+      {
+        id: 'I1',
+        x: 40,
+        y: 440,
+        auto: true,
+        zone: [0, 130],
+        lines: ['These two qubits are both in superposition, but something seems a little different about them. Try using the terminal to see what the Hadamard does to each.'],
+      },
+      {
+        id: 'I2',
+        x: 393,
+        y: 330,
+        auto: true,
+        zone: [378, 463],
+        lines: ['We have an X and a Hadamard here, and need to raise the platform. Maybe if we get it out of the superposition state, the X gate can do the rest?'],
+      },
+      {
+        id: 'I3',
+        x: 622,
+        y: 230,
+        auto: true,
+        zone: [607, 692],
+        lines: ["The Z gate doesn't seem to do much, but changes something about the superposition. Maybe it changes how it reacts to the Hadamard?"],
+      },
+      {
+        id: 'I4',
+        x: 856,
+        y: 135,
+        auto: true,
+        zone: [836, 960],
+        image: 'phase-dials', // the bubble shows two phase dials, + and -
+        lines: ['Great job! There are many possible superposition states that have a different phase. Keep an eye on the dials representing the phase.'],
+      },
+    ],
+    door: { x: 925, y: 135, key: null, lock: [] },
+    deterministic: true, // H, H; H, X; H, Z, H: nothing need be left to chance
+    shortest: 0, // no fewest-gates star: the stars are the exit, no falls, and no luck
+    noLuck: true,
+    goal: 'Cross the three areas to the stairs.',
+    concept:
+      'Phase. |+> and |-> look the same, 50/50, but H turns |+> into 0 and |-> into 1. Z flips the phase (|+> to |->) without changing the odds, so H, then Z, then H adds up to an X.',
+    hints: [],
+    takeaway: 'Two superpositions with the same odds can differ in phase: H shows the difference. Z changes only the phase, so H, Z, H flips a platform with certainty.',
   },
 ];
 

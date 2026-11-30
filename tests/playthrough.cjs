@@ -290,7 +290,7 @@ async function main() {
   // Each level shows its stars (none earned yet) and the title shows the total.
   // A locked story level shows a lock instead (it opens once the level before it is cleared).
   const locked = await page.$$eval('#title-floors button.locked', (els) => els.map((el) => [el.dataset.floor, el.disabled, !!el.querySelector('.floor-lock')]));
-  if (JSON.stringify(locked) !== JSON.stringify([['16', true, true]])) throw new Error(`only story level 1 should start locked, showing a lock: ${JSON.stringify(locked)}`);
+  if (JSON.stringify(locked) !== JSON.stringify([['16', true, true], ['17', true, true]])) throw new Error(`story levels 1 and 2 should start locked, showing a lock: ${JSON.stringify(locked)}`);
   const shown = await page.$$eval('#title-floors button:not(.locked)', (els) => els.map((el) => { const all = el.querySelector('.floor-stars'); const off = all.querySelector('.off'); return all.textContent.length > 0 && !!off && off.textContent.length === all.textContent.length; }));
   if (!shown.length || !shown.every(Boolean)) throw new Error('every level should show its stars, all blank to start');
   if (!/^★ 0 of \d+ stars$/.test((await page.textContent('#star-total')).trim())) throw new Error(`the title should show the star total: ${await page.textContent('#star-total')}`);
@@ -1861,6 +1861,49 @@ async function main() {
   const oneStars = await page.getAttribute('#complete-stars', 'aria-label');
   if (oneStars !== '2 of 2 stars') throw new Error(`a clean run of story level 1 earns both stars: ${oneStars}`);
   report.push(`story level 1: ${oneStars}`);
+
+  // Story mode, Level 2: Phase. "Next level" from Level 1. Solved with no luck at all: H on A and
+  // on B (|+> to 0, |-> to 1), H then X on C, and H, Z, H on D, with real jumps between.
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 1 should lead on to Level 2');
+  await page.click('#btn-next');
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 17);
+  await step('story level 2', async () => {
+    const g = bot.G();
+    const said = () => (g.intercom ? g.intercom.lines[g.intercom.index] : '');
+    const out = [];
+    await new Promise((r) => setTimeout(r, 300));
+    bot.key('ArrowRight', true);
+    await bot.until(() => !g.titleCard, 1000, 'the title card to go');
+    bot.key('ArrowRight', false);
+    await bot.until(() => /^These two qubits are both in superposition/.test(said()), 2000, 'the first intercom');
+    await bot.terminal('T1', [1, 2]);
+    const [A, B, C, D] = ['A', 'B', 'C', 'D'].map((q) => bot.platform(q));
+    if (A.state !== 0 || B.state !== 1) throw new Error(`H on |+> and |-> should give A 0 and B 1: ${A.state} ${B.state}`);
+    out.push('H at T1 turned A (|+>) to 0 and B (|->) to 1');
+    await bot.hop(bot.slab('A'));
+    await bot.hop(bot.slab('B'));
+    await bot.hop(g.room.solids[1]);
+    await bot.until(() => /^We have an X and a Hadamard here/.test(said()), 2000, 'the second intercom');
+    await bot.terminal('T2', [1, 2]);
+    if (C.state !== 1) throw new Error(`H then X should raise C: ${C.state}`);
+    await bot.hop(bot.slab('C'));
+    await bot.hop(g.room.solids[2]);
+    await bot.until(() => /^The Z gate doesn't seem to do much/.test(said()), 2000, 'the third intercom');
+    await bot.terminal('T3', [1, 2, 1]);
+    if (D.state !== 1) throw new Error(`H, Z, H should raise D: ${D.state}`);
+    out.push('H then X raised C, and H, Z, H raised D');
+    await bot.hop(bot.slab('D'));
+    await bot.hop(g.room.solids[3]);
+    await bot.until(() => /^Great job! There are many possible superposition states/.test(said()), 2000, 'the last intercom');
+    if (g.intercom.box.image !== 'phase-dials') throw new Error('the last message should show the phase dials');
+    out.push('each intercom spoke on arrival, the last with its picture of the dials');
+    await bot.exit();
+    if (g.stats.chance !== 0) throw new Error(`nothing should have been left to chance: ${g.stats.chance}`);
+    return `story level 2: ${out.join('; ')}`;
+  });
+  const twoStars = await page.getAttribute('#complete-stars', 'aria-label');
+  if (twoStars !== '3 of 3 stars') throw new Error(`Level 2 solved with no luck and no falls earns all three stars: ${twoStars}`);
+  report.push(`story level 2: ${twoStars}`);
 
   // Options: Automatic Hints (off by default) and the unlock code.
   await page.click('#btn-menu');

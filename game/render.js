@@ -1000,12 +1000,14 @@ export function createRenderer(canvas) {
   // -- things that glow -----------------------------------------------------
 
   // Phase animation (Options): a superposed platform's two dashed outlines shift between the
-  // superposition blue and the phase dial's yellow, half a cycle a second, at an even brightness
-  // (the yellow is drawn a little see-through to match the blue's luminance). The raised outline
-  // runs behind the lowered one by the phase: together for +X, opposite for -X, a quarter beat
-  // apart for +Y and -Y. How far they shift is the qubit's coherence: fully for any one-qubit
-  // superposition, not at all for a qubit entangled to the full (on its own, a mixture).
-  const PHASE_ANIM = { hz: 0.5, depth: 0.85, blue: [94, 230, 255], yellow: [255, 217, 138], yellowAlpha: 0.91 };
+  // superposition blue and orange (not the yellow of state 1, so a shifting outline does not read
+  // as leaning towards 1), half a cycle a second, at an even brightness: the orange is dimmer, so
+  // the blue is drawn a little see-through to match it, in step with the qubit's coherence (an
+  // outline with no phase to show keeps the plain blue). The raised outline runs behind the
+  // lowered one by the phase: together for +X, opposite for -X, a quarter beat apart for +Y and
+  // -Y. How far they shift is the coherence: fully for any one-qubit superposition, not at all for
+  // a qubit entangled to the full (on its own, a mixture).
+  const PHASE_ANIM = { hz: 0.5, depth: 0.85, blue: [94, 230, 255], orange: [255, 168, 96], blueAlpha: 0.757 };
   function phaseStroke(G, p, state) {
     if (!G.dev || !G.dev.phaseAnim || !G.q || p.state !== null) return C.qubit;
     const [bx, by] = G.q.bloch[p.qi];
@@ -1015,8 +1017,9 @@ export function createRenderer(canvas) {
     if (coherence < 0.01) return C.qubit;
     const theta = 2 * Math.PI * PHASE_ANIM.hz * G.t - (state ? Math.atan2(by, bx) : 0);
     const w = PHASE_ANIM.depth * coherence * (1 - Math.cos(theta)) / 2;
-    const c = PHASE_ANIM.blue.map((v, i) => Math.round(v + (PHASE_ANIM.yellow[i] - v) * w));
-    return `rgba(${c[0]},${c[1]},${c[2]},${(1 - w * (1 - PHASE_ANIM.yellowAlpha)).toFixed(3)})`;
+    const c = PHASE_ANIM.blue.map((v, i) => Math.round(v + (PHASE_ANIM.orange[i] - v) * w));
+    const a0 = 1 - (1 - PHASE_ANIM.blueAlpha) * coherence; // the blue's opacity at this coherence
+    return `rgba(${c[0]},${c[1]},${c[2]},${(a0 + (1 - a0) * w / PHASE_ANIM.depth).toFixed(3)})`;
   }
 
   // `fade` (0 to 1) thins the outline for a state close to 0 or 1 (see drawPlatformGlow).
@@ -3112,10 +3115,12 @@ export function createRenderer(canvas) {
     const box = ic.box;
     ctx.save();
     ctx.font = `600 14px ${BODY_FONT}`;
+    // An intercom with `image: 'phase-dials'` shows two phase dials beside its words, + and -.
+    const pic = box.image === 'phase-dials' ? 104 : 0;
     const lines = wrap(text, 400);
     const lineH = 18;
-    const w = Math.max(...lines.map((l) => ctx.measureText(l).width), 170) + 34;
-    const h = lines.length * lineH + 40;
+    const w = Math.max(...lines.map((l) => ctx.measureText(l).width), 170) + 34 + pic;
+    const h = Math.max(lines.length * lineH + 40, pic ? 92 : 0);
     const bx = Math.max(10, Math.min(WORLD.w - w - 10, box.x - w / 2));
     const high = box.y < WORLD.h / 2; // a speaker high up: the bubble goes low, clear of the player
     const by = high ? WORLD.h - h - 16 : 12;
@@ -3171,6 +3176,38 @@ export function createRenderer(canvas) {
     ctx.font = `600 14px ${BODY_FONT}`;
     ctx.fillStyle = '#101826';
     lines.forEach((l, k) => ctx.fillText(l, bx + 16, by + 26 + k * lineH));
+    if (pic) {
+      // Two phase dials as on the platforms: the hand up for +, down for -.
+      const cy = by + h / 2 + 4;
+      [[bx + w - pic + 22, 1, '+'], [bx + w - pic + 66, -1, '−']].forEach(([cx, sign, label]) => {
+        ctx.fillStyle = '#0d1a2e';
+        ctx.strokeStyle = C.qubit;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = C.dim;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+          ctx.moveTo(cx + dx * 12, cy + dy * 12);
+          ctx.lineTo(cx + dx * 16, cy + dy * 16);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = C.torch;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx, cy - sign * 12);
+        ctx.stroke();
+        ctx.font = `700 14px ${MONO_FONT}`;
+        ctx.fillStyle = '#101826';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, cx, cy + 20);
+      });
+      ctx.textAlign = 'left';
+    }
     ctx.font = `700 10px ${MONO_FONT}`;
     ctx.fillStyle = '#35607a';
     // The close box, top right (a click on it clears the bubble); H moves on to a next line.

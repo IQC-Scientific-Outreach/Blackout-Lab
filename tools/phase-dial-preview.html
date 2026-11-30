@@ -140,6 +140,11 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
       <option value="pink">Pink (entanglement threads)</option>
       <option value="green">Green (success)</option>
       <option value="steel">Steel (rails)</option>
+      <option value="red">Red (emergency light)</option>
+      <option value="orange">Orange</option>
+      <option value="amber">Amber (hazard stripes)</option>
+      <option value="teal">Teal (terminal screens)</option>
+      <option value="lilac">Lilac (RY gate)</option>
     </select>
     <label class="label" for="fade-2">Fade 2</label>
     <select id="fade-2">
@@ -152,6 +157,11 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
       <option value="pink">Pink (entanglement threads)</option>
       <option value="green">Green (success)</option>
       <option value="steel">Steel (rails)</option>
+      <option value="red">Red (emergency light)</option>
+      <option value="orange">Orange</option>
+      <option value="amber">Amber (hazard stripes)</option>
+      <option value="teal">Teal (terminal screens)</option>
+      <option value="lilac">Lilac (RY gate)</option>
     </select>
     <label class="label" for="fade-rest">Resting colour (no coherence)</label>
     <select id="fade-rest">
@@ -418,6 +428,8 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
   const FADE_COLOURS = {
     off: null, blue: '#5ee6ff', white: '#ffffff', yellow: '#ffd98a', zero: '#8fb3ff',
     purple: '#a78bfa', pink: '#ff8adf', green: '#7dffa8', steel: '#4a5a78',
+    // Not used for phase in the game yet, but in keeping with its palette.
+    red: '#ff6b6b', orange: '#ffa860', amber: '#e0b040', teal: '#3fb6cf', lilac: '#c39bff',
   };
   const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const lum = ([r, g, b]) => { const f = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };

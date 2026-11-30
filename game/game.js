@@ -53,7 +53,7 @@ const DEV_DEFAULTS = {
   swapDelay: 3, // whole seconds between choosing SWAP and the platforms setting off (1 to 5), counted down
   panel: 'right',
   circuitRight: false,
-  phaseView: 'on', // the phase dial: 'on' (platforms and panel), 'off', 'platform' or 'panel'
+  phaseView: 'panel', // the phase dial: 'on' (platforms and panel), 'off', 'platform' or 'panel' (the default)
   phaseSize: 'medium', // the platforms' phase dials: 'off', 'medium' or 'large' (150%); not the panel's
 };
 const PHASE_VIEWS = ['on', 'off', 'platform', 'panel'];
@@ -1681,6 +1681,15 @@ export function startGame() {
     return (term && G.room.intercoms.find((i) => i.term === term.id)) || null;
   }
 
+  // Standing right in front of an intercom (closer than for H): Enter calls the Professor too.
+  function intercomFront() {
+    const pl = G.player;
+    if (!G.level || !G.level.story || !pl.onGround || !G.room.intercoms) return null;
+    const cx = pl.x + PLAYER.w / 2;
+    const feet = pl.y + PLAYER.h;
+    return G.room.intercoms.find((i) => Math.abs(cx - i.x) < 16 && Math.abs(feet - i.y) < 6) || null;
+  }
+
   function sayIntercom() {
     const ic = G.intercom;
     const line = ic.lines[ic.index];
@@ -1783,6 +1792,7 @@ export function startGame() {
     if (!G.intercom || G.mode !== 'play' || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const tag = ev.target && ev.target.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if ((ev.code === 'Enter' || ev.code === 'NumpadEnter') && intercomFront()) return; // Enter at the box: see update()
     if (['KeyE', 'KeyX', 'Enter', 'NumpadEnter'].includes(ev.code)) clearIntercom();
   });
 
@@ -2917,7 +2927,7 @@ export function startGame() {
         return;
       }
       if (near && !G.passive) {
-        ui.setPrompt('Press <b>H</b> to call the Professor on the intercom.');
+        ui.setPrompt(intercomFront() ? 'Press <b>H</b> or <b>Enter</b> to call the Professor on the intercom.' : 'Press <b>H</b> to call the Professor on the intercom.');
         return;
       }
       if (G.blackout && G.blackout.over) {
@@ -3060,6 +3070,12 @@ export function startGame() {
     const hit = findInteract();
     updatePassive(hit);
     for (let k = 1; k <= 9; k += 1) if (input.take(`op${k}`) && G.passive) applyOp(k - 1);
+    // Enter right in front of an intercom calls the Professor (or moves his bubble on), before a terminal.
+    const front = intercomFront();
+    if (front && input.take('apply')) {
+      if (G.intercom) advanceIntercom();
+      else speak(front, front.lines);
+    }
     if (G.passive && !G.passive.quick) {
       if (input.take('selLeft')) moveSelection(-1);
       if (input.take('selRight') || input.take('use')) moveSelection(1);

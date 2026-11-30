@@ -116,7 +116,14 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
       <option value="on">On</option>
       <option value="off">Off</option>
       <option value="platform">Platform only</option>
-      <option value="panel">Panel only</option>
+      <option value="panel">Panel only (the game's default)</option>
+    </select>
+    <label class="label" for="gate-layout">Gate layout, with a platform dial</label>
+    <select id="gate-layout">
+      <option value="beside" selected>Beside the dial (right)</option>
+      <option value="replace">In place of the dial</option>
+      <option value="above">Above the dial</option>
+      <option value="over">Over the dial (dial dimmed)</option>
     </select>
     <label class="label" for="phase-size">Phase dial size (platforms)</label>
     <select id="phase-size">
@@ -470,6 +477,70 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
     }
   }
 
+  // ---- gates popping up, as in the game (paintGate, gatePop, paintGateLink in render.js) ----
+  const GATE_COLORS = { h: '#5ee6ff', x: '#ffd98a', z: '#8fb3ff', ry: '#c39bff', cx: '#ff8adf', cz: '#ff8adf', swap: '#e6edf7', s: '#c39bff' };
+  const GATE_SIZE = 26, GATE_DUR = 1.2;
+  let gateLayout = 'beside';
+  const pops = []; // { scope: 'pair' | 'solo', parts: [{ q, role, symbol, gate }], t0 }
+  function gatePop(k) {
+    if (reduce.matches) return { scale: 1, alpha: k < 0.15 ? k / 0.15 : k > 0.85 ? (1 - k) / 0.15 : 1, glow: k < 0.2 ? 1 : Math.max(0.35, 1 - (k - 0.2) * 2) };
+    let scale = 1;
+    if (k < 0.2) { const u = k / 0.2 - 1; scale = 1 + 2.7 * u * u * u + 1.7 * u * u; }
+    else if (k > 0.8) { const u = (k - 0.8) / 0.2; scale = 1 - u * u; }
+    return { scale: Math.max(0, scale), alpha: 1, glow: k < 0.2 ? 1 : Math.max(0.35, 1 - (k - 0.2) * 2) };
+  }
+  function paintGate(ctx, x, y, part, pop, size) {
+    const half = size / 2, color = GATE_COLORS[part.gate] || '#dbe7f5';
+    ctx.save(); ctx.translate(x, y); ctx.scale(pop.scale, pop.scale); ctx.globalAlpha = pop.alpha; ctx.lineWidth = size * 0.06;
+    const halo = ctx.createRadialGradient(0, 0, size * 0.2, 0, 0, size * 1.15);
+    halo.addColorStop(0, `rgba(255,255,255,${0.42 * pop.glow})`); halo.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = halo; ctx.fillRect(-size * 1.15, -size * 1.15, size * 2.3, size * 2.3);
+    const glow = () => { ctx.shadowColor = `rgba(255,255,255,${pop.glow})`; ctx.strokeStyle = `rgba(255,255,255,${0.6 + 0.4 * pop.glow})`; ctx.lineWidth = size * 0.07; ctx.shadowBlur = size * 0.5 * pop.glow; ctx.stroke(); ctx.shadowBlur = 0; };
+    if (part.role === 'box') {
+      ctx.beginPath(); ctx.roundRect(-half, -half, size, size, size * 0.19); ctx.fillStyle = '#152036'; ctx.fill(); ctx.strokeStyle = color; ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(-half - size * 0.08, -half - size * 0.08, size * 1.16, size * 1.16, size * 0.25); glow();
+      ctx.fillStyle = color; ctx.font = `700 ${Math.round(size * (part.symbol.length > 1 ? 0.38 : 0.46))}px 'JetBrains Mono', ui-monospace, monospace`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(part.symbol, 0, size * 0.03);
+    } else if (part.role === 'swap') {
+      const r = size * 0.28; ctx.beginPath(); ctx.moveTo(-r, -r); ctx.lineTo(r, r); ctx.moveTo(r, -r); ctx.lineTo(-r, r);
+      ctx.strokeStyle = color; ctx.lineWidth = size * 0.1; ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, r * 1.6, 0, Math.PI * 2); glow();
+    } else if (part.role === 'ctrl') {
+      ctx.beginPath(); ctx.arc(0, 0, size * 0.17, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); ctx.beginPath(); ctx.arc(0, 0, size * 0.27, 0, Math.PI * 2); glow();
+    } else {
+      const r = size * 0.37; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = '#152036'; ctx.fill(); ctx.strokeStyle = color; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(r, 0); ctx.moveTo(0, -r); ctx.lineTo(0, r); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, r + size * 0.09, 0, Math.PI * 2); glow();
+    }
+    ctx.restore();
+  }
+  function paintGateLink(ctx, a, b, pop, size) {
+    ctx.save(); ctx.globalAlpha = pop.alpha * Math.min(1, pop.scale); ctx.shadowColor = `rgba(255,255,255,${pop.glow})`;
+    ctx.strokeStyle = `rgba(255,255,255,${0.6 + 0.4 * pop.glow})`; ctx.lineWidth = size * 0.08; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.shadowBlur = size * 0.5 * pop.glow; ctx.stroke(); ctx.restore();
+  }
+  const popNow = () => performance.now() / 1000;
+  function popGate(scope, parts) { pops.push({ scope, parts, t0: popNow() }); }
+  const activePops = (scope) => pops.filter((p) => p.scope === scope && popNow() - p.t0 < GATE_DUR);
+  const popping = (scope, q) => activePops(scope).some((p) => p.parts.some((part) => part.q === q));
+  // How much of the dial shows while a gate is up, by layout: hidden in place of it, dimmed under it.
+  const dialUnderGate = (scope, q) => (!popping(scope, q) ? 1 : gateLayout === 'replace' ? 0 : gateLayout === 'over' ? 0.3 : 1);
+  // Where a gate pops up: the middle of the platform's state, moved by the layout when its dial shows.
+  function gateAt(m, dialShown) {
+    if (!dialShown) return { x: m.x, y: m.y };
+    const R = RD();
+    if (gateLayout === 'beside') return { x: m.x + R + 6 + GATE_SIZE / 2, y: m.y };
+    if (gateLayout === 'above') return { x: m.x, y: m.y - R - 6 - GATE_SIZE / 2 };
+    return { x: m.x, y: m.y }; // in place of the dial, or over it
+  }
+  function drawPops(ctx, scope, midOf, dialShownOf) {
+    for (const p of activePops(scope)) {
+      const pop = gatePop(Math.min(1, (popNow() - p.t0) / GATE_DUR));
+      const at = p.parts.map((part) => gateAt(midOf(part.q), dialShownOf(part.q)));
+      if (at.length === 2) paintGateLink(ctx, at[0], at[1], pop, GATE_SIZE);
+      p.parts.forEach((part, i) => paintGate(ctx, at[i].x, at[i].y, part, pop, GATE_SIZE));
+    }
+  }
+  const GATE_PART = { I: ['I', 'i'], H: ['H', 'h'], X: ['X', 'x'], Z: ['Z', 'z'], 'RY½': ['RY', 'ry'], 'RY⅛': ['RY', 'ry'], S: ['S', 's'] };
+
   const pairCtx = setup(document.getElementById('pair-canvas'));
   function drawPair() {
     const ctx = pairCtx;
@@ -478,10 +549,11 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
     for (const q of [0, 1]) {
       const shown = definite(q) === null ? 1 : hold[q] / DIAL_HOLD;
       const m = mid(q);
-      const has = dial(ctx, q, shown);
-      if (definite(q) === null) tag(ctx, NAMES[q], m.x - (has ? Math.max(30, RD() + 19) : 0), m.y, COL.qubit, 11);
+      const has = dial(ctx, q, shown * dialUnderGate('pair', q));
+      if (definite(q) === null) tag(ctx, NAMES[q], m.x - (has || (platformDials() && shown > 0) ? Math.max(30, RD() + 19) : 0), m.y, COL.qubit, 11);
     }
     threads(ctx);
+    drawPops(ctx, 'pair', mid, (q) => platformDials() && (definite(q) === null || hold[q] > 0));
   }
 
   // ---- panel mock-up -------------------------------------------------------------------------
@@ -539,7 +611,11 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
       const b = document.createElement('button');
       b.type = 'button'; b.textContent = g.code || name; b.title = `${g.title}, on ${NAMES[q]}`;
       if (g.preview) b.className = 'preview';
-      b.addEventListener('click', () => { if (g.run) g.run(q); else one(q, g.m); changed(`${g.code || name}(${NAMES[q]})`); });
+      b.addEventListener('click', () => {
+        if (g.run) g.run(q); else one(q, g.m);
+        popGate('pair', [{ q, role: 'box', symbol: GATE_PART[name][0], gate: GATE_PART[name][1] }]);
+        changed(`${g.code || name}(${NAMES[q]})`);
+      });
       row.appendChild(b);
     }
     const look = document.createElement('button');
@@ -551,10 +627,17 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
     damp.addEventListener('click', () => { if (measure(q)) one(q, ONE.X.m); changed(`damp ${NAMES[q]} to 0`); });
     row.appendChild(damp);
   }
-  for (const b of document.querySelectorAll('[data-two]')) b.addEventListener('click', () => { const g = TWO[b.dataset.two]; g.run(); changed(g.label); });
+  const TWO_PARTS = {
+    cxab: [{ q: 0, role: 'ctrl', gate: 'cx' }, { q: 1, role: 'target', gate: 'cx' }],
+    cxba: [{ q: 1, role: 'ctrl', gate: 'cx' }, { q: 0, role: 'target', gate: 'cx' }],
+    cz: [{ q: 0, role: 'ctrl', gate: 'cz' }, { q: 1, role: 'ctrl', gate: 'cz' }],
+    swap: [{ q: 0, role: 'swap', gate: 'swap' }, { q: 1, role: 'swap', gate: 'swap' }],
+  };
+  for (const b of document.querySelectorAll('[data-two]')) b.addEventListener('click', () => { const g = TWO[b.dataset.two]; g.run(); popGate('pair', TWO_PARTS[b.dataset.two]); changed(g.label); });
   for (const b of document.querySelectorAll('[data-preset]')) b.addEventListener('click', () => { load(b.dataset.preset); trail = [PRESET_NAME[b.dataset.preset]]; changed(); });
   document.getElementById('phase-view').addEventListener('change', (e) => { phaseView = e.target.value; render(); soloRender(); });
   document.getElementById('phase-size').addEventListener('change', (e) => { dialSize = e.target.value; render(); soloRender(); });
+  document.getElementById('gate-layout').addEventListener('change', (e) => { gateLayout = e.target.value; render(); soloRender(); });
 
   // Rabi drive: RY on each driven qubit, a little every frame. This is the one thing that moves.
   let driving = false;
@@ -575,6 +658,11 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
       soloDraw();
       if (now - rackAt > 100) soloRack();
     }
+    const pairPops = activePops('pair').length > 0 || pops.some((p) => p.scope === 'pair' && popNow() - p.t0 < GATE_DUR + 0.1);
+    const soloPops = pops.some((p) => p.scope === 'solo' && popNow() - p.t0 < GATE_DUR + 0.1);
+    if (soloPops && !solo.rabi) soloDraw();
+    if (pairPops && !any) drawPair();
+    while (pops.length && popNow() - pops[0].t0 > GATE_DUR + 0.5) pops.shift();
     if (any) {
       document.getElementById('ket').textContent = ket();
       drawPair();
@@ -657,9 +745,11 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
     if (platformDials() && alpha > 0) {
       has = true;
       const [bx, by] = soloBloch();
-      drawDialAt(ctx, m, RD(), bx, by, COL.qubit, null, false, alpha);
+      const under = dialUnderGate('solo', 0);
+      if (under > 0) drawDialAt(ctx, m, RD(), bx, by, COL.qubit, null, false, alpha * under);
     }
     if (d === null) tag(ctx, 'C', m.x - (has ? Math.max(30, RD() + 19) : 0), m.y, COL.qubit, 11);
+    drawPops(ctx, 'solo', () => m, () => platformDials() && (d === null || solo.hold > 0));
   }
   const soloRow = (() => {
     const row = document.createElement('div');
@@ -699,6 +789,7 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
       b.addEventListener('click', () => {
         if (g.run) [solo.re[1], solo.im[1]] = [-solo.im[1], solo.re[1]]; // S: i on |1>
         else soloOne(g.m);
+        popGate('solo', [{ q: 0, role: 'box', symbol: GATE_PART[name][0], gate: GATE_PART[name][1] }]);
         soloChanged(`${g.code || name}`);
       });
       row.appendChild(b);

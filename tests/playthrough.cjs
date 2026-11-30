@@ -1689,6 +1689,13 @@ async function main() {
       await bot.until(() => pl.onGround, 2000, 'land');
     }
     out.push(`the bubble cleared with X, ${cleared.join(', ')}`);
+    // Right in front of the box, Enter calls him too, and Enter again clears him.
+    await bot.walkTo(g.room.intercoms[0].x);
+    await bot.tap('Enter');
+    if (!g.intercom) throw new Error('Enter right in front of an intercom should call the Professor');
+    await bot.tap('Enter');
+    if (g.intercom) throw new Error('Enter again should clear him');
+    out.push('Enter in front of the intercom called him and cleared him');
     // No flashlight in the lobby: F does nothing.
     bot.key('KeyF', true);
     for (let k = 0; k < 5; k += 1) await bot.frame();

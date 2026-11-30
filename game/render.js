@@ -20,12 +20,35 @@ const C = {
   torch: '#ffd98a',
   qubit: '#5ee6ff',
   link: '#ff7ad9',
+  entangle: '#a78bfa', // the purple half on an entangled qubit's phase dial
   zero: '#8fb3ff',
   one: '#ffd98a',
   ok: '#7dffa8',
   bad: '#ff6b6b',
   dark: 'rgba(3,6,12,0.9)',
 };
+
+// An entangled qubit's half-disk on its phase dial (the platform's and the panel's), or null.
+// Of the pair it shares the most X-and-Y correlation with: the pair's first qubit (in circuit
+// order) is filled in its top half; the second in the half facing where it would sit on its
+// dial if the first were found at +X (top if they agree in X, bottom if they disagree, right or
+// left for an X-with-Y correlation). angle: 0 at 12 o'clock, clockwise; alpha: its strength.
+export function entangledHalf(snap, qi) {
+  if (!snap || !snap.pairs) return null;
+  let best = null;
+  for (const pair of snap.pairs) {
+    const pos = pair.qubits.indexOf(qi);
+    if (pos < 0) continue;
+    const a = snap.bloch[pair.qubits[0]];
+    const b = snap.bloch[pair.qubits[1]];
+    const vx = pair.xx - a[0] * b[0];
+    const vy = pair.xy - a[0] * b[1];
+    const strength = Math.hypot(vx, vy);
+    if (strength < 0.05 || (best && best.alpha >= strength)) continue;
+    best = { angle: pos === 0 ? 0 : Math.atan2(vy, vx), alpha: Math.min(1, strength) };
+  }
+  return best;
+}
 
 const SIGN_FONT = '"Big Shoulders Display", "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
 const MONO_FONT = '"JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace';
@@ -1015,13 +1038,30 @@ export function createRenderer(canvas) {
   // between the platform's two outlines. Its angle is the relative phase (12 o'clock +,
   // 6 o'clock -, turning clockwise), its length how far out towards the equator the state is.
   // It changes only when the state does, so nothing moves while nothing acts on the qubit.
+  //
+  // Entanglement: a filled purple half on the dial (see entangledHalf), and pink threads for
+  // the correlations that involve Z (see drawEntangleCues).
   const DIAL_HOLD = 0.35; // seconds; matches game.js
-  const DIAL_R = 9;
-  const phaseOn = (G, where) => G.dev && (G.dev.phaseView === 'on' || G.dev.phaseView === where);
+  const dialR = (G) => (G.dev && G.dev.phaseSize === 'large' ? 13.5 : 9); // Large is 150% of Medium
+  const phaseOn = (G, where) => G.dev && G.dev.phaseSize !== 'off' && (G.dev.phaseView === 'on' || G.dev.phaseView === where);
   const dialPoint = (mid, bx, by, len) => ({ x: mid.x + by * len, y: mid.y - bx * len });
+
+  // A filled half-disk on a canvas dial, centred on `angle` (0 at 12 o'clock, clockwise).
+  function halfDisk(c, x, y, r, angle, alpha) {
+    c.save();
+    c.globalAlpha = alpha;
+    c.fillStyle = C.entangle;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.arc(x, y, r, angle - Math.PI, angle);
+    c.closePath();
+    c.fill();
+    c.restore();
+  }
 
   function drawPhaseDial(G, p, mid, alpha) {
     if (!G.q || !phaseOn(G, 'platform') || alpha <= 0) return false;
+    const R = dialR(G);
     const [bx, by] = G.q.bloch[p.qi];
     const entangled = G.q.groups.some((g) => g.includes(p.qi));
     ctx.save();
@@ -1030,35 +1070,41 @@ export function createRenderer(canvas) {
     ctx.strokeStyle = entangled ? C.link : C.qubit;
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(mid.x, mid.y, DIAL_R, 0, Math.PI * 2);
+    ctx.arc(mid.x, mid.y, R, 0, Math.PI * 2);
     ctx.fill();
+    const half = entangledHalf(G.q, p.qi);
+    if (half) halfDisk(ctx, mid.x, mid.y, R - 1, half.angle, Math.min(1, alpha) * half.alpha);
+    ctx.beginPath();
+    ctx.arc(mid.x, mid.y, R, 0, Math.PI * 2);
     ctx.stroke();
     ctx.strokeStyle = C.dim;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
-      ctx.moveTo(mid.x + dx * (DIAL_R - 2.5), mid.y + dy * (DIAL_R - 2.5));
-      ctx.lineTo(mid.x + dx * DIAL_R, mid.y + dy * DIAL_R);
+      ctx.moveTo(mid.x + dx * (R - 2.5), mid.y + dy * (R - 2.5));
+      ctx.lineTo(mid.x + dx * R, mid.y + dy * R);
     }
     ctx.stroke();
-    // The hand: a line out from the centre, with a dot at its tip (a hand of no length is a dot).
-    const tip = dialPoint(mid, bx, by, DIAL_R - 3);
-    ctx.strokeStyle = C.torch;
-    ctx.lineWidth = 1.8;
-    ctx.lineCap = 'butt';
-    ctx.beginPath();
-    ctx.moveTo(mid.x, mid.y);
-    ctx.lineTo(tip.x, tip.y);
-    ctx.stroke();
-    ctx.fillStyle = C.torch;
-    ctx.beginPath();
-    ctx.arc(tip.x, tip.y, 2.4, 0, Math.PI * 2);
-    ctx.fill();
+    // The hand: a line out from the centre, with a dot at its tip. A qubit entangled to the
+    // full has no state of its own, so no hand at all (its half-disk says what it shares).
+    if (!(entangled && Math.hypot(bx, by) < 1e-6)) {
+      const tip = dialPoint(mid, bx, by, R - 3);
+      ctx.strokeStyle = C.torch;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(mid.x, mid.y);
+      ctx.lineTo(tip.x, tip.y);
+      ctx.stroke();
+      ctx.fillStyle = C.torch;
+      ctx.beginPath();
+      ctx.arc(tip.x, tip.y, R > 10 ? 3 : 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
     return true;
   }
 
-  // Entangled pairs of platforms in this room (developer option: entanglement view).
+  // Entangled pairs of platforms in this room, both superposed.
   function platformPairs(G) {
     if (!G.q || !G.q.pairs) return [];
     const out = [];
@@ -1070,131 +1116,63 @@ export function createRenderer(canvas) {
     return out;
   }
 
-  // How much more often outcome i of A comes with outcome j of B than if they were independent,
-  // scaled so a perfectly correlated pair (a Bell state) gives 1.
-  function excess(pair, i, j) {
-    const [p00, p01, p10, p11] = pair.p;
-    const pa = [p00 + p01, p10 + p11];
-    const pb = [p00 + p10, p01 + p11];
-    return Math.max(0, Math.min(1, 4 * (pair.p[i * 2 + j] - pa[i] * pb[j])));
+  // Correlation beyond what each qubit has on its own: <PQ> - <P><Q>, P on the pair's first
+  // qubit and Q on its second, each 'x', 'y' or 'z'.
+  function excessOf(snap, pair, P, Q) {
+    const k = { x: 0, y: 1, z: 2 };
+    return pair[P + Q] - snap.bloch[pair.qubits[0]][k[P]] * snap.bloch[pair.qubits[1]][k[Q]];
   }
 
-  // A small mark beside an outline: 0 a dot, 1 a triangle (marks view).
-  function mark(x, y, shape, alpha) {
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = C.link;
-    ctx.beginPath();
-    if (shape === 0) ctx.arc(x, y, 3.6, 0, Math.PI * 2);
-    else {
-      ctx.moveTo(x, y - 4.4);
-      ctx.lineTo(x + 4.2, y + 3.2);
-      ctx.lineTo(x - 4.2, y + 3.2);
-      ctx.closePath();
-    }
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // A tick just outside a platform's dial at a phase angle (threads view): a dot for the X axis,
-  // a square for the Y axis.
-  function dialTick(mid, angle, square, alpha) {
-    const x = mid.x + Math.sin(angle) * (DIAL_R + 4);
-    const y = mid.y - Math.cos(angle) * (DIAL_R + 4);
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = C.link;
-    ctx.beginPath();
-    if (square) ctx.rect(x - 2.4, y - 2.4, 4.8, 4.8);
-    else ctx.arc(x, y, 2.6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // A dashed pink hand on a dial (marks view): "if" on the first platform, "then" on the second.
-  function ifHand(mid, bx, by) {
-    const tip = dialPoint(mid, bx, by, DIAL_R - 2);
-    ctx.save();
-    ctx.strokeStyle = C.link;
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([2, 2]);
-    ctx.beginPath();
-    ctx.moveTo(mid.x, mid.y);
-    ctx.lineTo(tip.x, tip.y);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.beginPath();
-    ctx.arc(tip.x, tip.y, 2.2, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Threads: on the platforms, a line joins the middles of each pair of outlines that turn up together more
-  // often than chance (correlation in Z: parallel lines for same, crossed for opposite). On the
-  // dials, paired ticks: a dot where A's dial reads + along X and where B's would then read,
-  // a square the same for Y (correlation in X and Y).
-  // Marks: matching marks on outlines that go together (a dot with A's lowered, a triangle
-  // with A's raised), and an if-then hand: if A's dial were found pointing up (+), B's hand
-  // would point where the dashed pink hand does.
+  // Pink threads for the correlations that involve Z (heights). Z with Z: outline to outline,
+  // parallel for same heights, crossed for opposite. Z with X or Y (an H after a Bell pair, say):
+  // from an outline to the point on the other platform's dial where that height leaves it.
+  // Each thread's strength is its correlation, so a Bell pair's threads are solid.
   function drawEntangleCues(G) {
-    const view = G.dev && G.dev.entangleView;
-    if (view !== 'threads' && view !== 'marks') return;
+    const R = dialR(G);
+    const t = (j) => (j ? -1 : 1); // outline j: lowered (0) is +Z, raised (1) is -Z
+    const out = (p, j) => {
+      const r = slotRect(p, j);
+      return { x: r.x + r.w / 2, y: r.y + PLATFORM_H / 2 };
+    };
+    const rim = (p, vx, vy) => {
+      const n = Math.hypot(vx, vy);
+      return dialPoint(slotMid(p), vx / n, vy / n, R);
+    };
+    const thread = (from, to, w) => {
+      if (w < 0.05) return;
+      ctx.save();
+      ctx.strokeStyle = C.link;
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.85 * Math.min(1, w);
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+      ctx.restore();
+    };
     for (const { pair, a, b } of platformPairs(G)) {
-      const ma = slotMid(a);
-      const mb = slotMid(b);
-      if (view === 'threads') {
-        ctx.save();
-        ctx.strokeStyle = C.link;
-        ctx.lineWidth = 2;
-        for (const i of [0, 1]) {
-          for (const j of [0, 1]) {
-            const w = excess(pair, i, j);
-            if (w < 0.05) continue;
-            const ra = slotRect(a, i);
-            const rb = slotRect(b, j);
-            const from = { x: ra.x + ra.w / 2, y: ra.y + PLATFORM_H / 2 };
-            const to = { x: rb.x + rb.w / 2, y: rb.y + PLATFORM_H / 2 };
-            ctx.globalAlpha = 0.85 * w;
-            ctx.beginPath();
-            ctx.moveTo(from.x, from.y);
-            ctx.lineTo(to.x, to.y);
-            ctx.stroke();
-          }
-        }
-        ctx.restore();
-        if (Math.abs(pair.xx) > 0.05) {
-          dialTick(ma, 0, false, Math.abs(pair.xx));
-          dialTick(mb, pair.xx > 0 ? 0 : Math.PI, false, Math.abs(pair.xx));
-        }
-        if (Math.abs(pair.yy) > 0.05) {
-          dialTick(ma, Math.PI / 2, true, Math.abs(pair.yy));
-          dialTick(mb, pair.yy > 0 ? Math.PI / 2 : -Math.PI / 2, true, Math.abs(pair.yy));
-        }
-      } else {
-        for (const i of [0, 1]) {
-          const r = slotRect(a, i);
-          mark(r.x - 9, r.y + PLATFORM_H / 2, i, 1);
-        }
-        for (const j of [0, 1]) {
-          const best = [0, 1].map((i) => excess(pair, i, j));
-          const i = best[1] > best[0] ? 1 : 0;
-          if (best[i] < 0.05) continue;
-          const r = slotRect(b, j);
-          mark(r.x - 9, r.y + PLATFORM_H / 2, i, best[i]);
-        }
-        // B's state if A were found at + (pointing up): its Bloch vector, given that outcome.
-        const [ax] = G.q.bloch[pair.qubits[0]];
-        const [bx, by] = G.q.bloch[pair.qubits[1]];
-        if (1 + ax > 1e-6) {
-          const cx = (bx + pair.xx) / (1 + ax);
-          const cy = (by + pair.xy) / (1 + ax);
-          if (Math.hypot(cx, cy) > 0.05) {
-            ifHand(ma, 1, 0);
-            ifHand(mb, cx, cy);
-          }
-        }
+      const E = (P, Q) => excessOf(G.q, pair, P, Q);
+      for (const i of [0, 1]) for (const j of [0, 1]) thread(out(a, i), out(b, j), t(i) * t(j) * E('z', 'z'));
+      for (const j of [0, 1]) {
+        const vx = t(j) * E('x', 'z');
+        const vy = t(j) * E('y', 'z');
+        if (Math.hypot(vx, vy) >= 0.05) thread(out(b, j), rim(a, vx, vy), Math.hypot(vx, vy));
+      }
+      for (const i of [0, 1]) {
+        const vx = t(i) * E('z', 'x');
+        const vy = t(i) * E('z', 'y');
+        if (Math.hypot(vx, vy) >= 0.05) thread(out(a, i), rim(b, vx, vy), Math.hypot(vx, vy));
       }
     }
+  }
+
+  // The dotted link line, now only for entangled groups that are not all platforms in this room
+  // (a platform entangled with the canister, the cat or a lock lamp), which have no dials to share.
+  function drawLinksAway(G) {
+    if (!G.q) return;
+    const here = new Set(G.room.platforms.map((p) => p.qi));
+    drawLinks(G, (group) => group.some((qi) => !here.has(qi)));
   }
 
   function drawPlatformGlow(G, p) {
@@ -1221,7 +1199,7 @@ export function createRenderer(canvas) {
       const dial = drawPhaseDial(G, p, mid, 1);
       if (p.exposure > 0) exposureRing(mid.x, mid.y, p.exposure / TORCH.dwell, C.torch);
       else if (lightPart > 0) exposureRing(mid.x, mid.y, lightPart, LIGHT_RING[p.lightKind]);
-      tag(p.q, mid.x - (seen || dial ? 30 : 0), mid.y, C.qubit); // beside the ring or the dial
+      tag(p.q, mid.x - (seen || dial ? Math.max(30, dialR(G) + 19) : 0), mid.y, C.qubit); // beside the ring or the dial
       return;
     }
     if (p.dialHold > 0) drawPhaseDial(G, p, slotMid(p), p.dialHold / DIAL_HOLD); // a driven platform passing through 0 or 1
@@ -1744,7 +1722,7 @@ export function createRenderer(canvas) {
     return null;
   }
 
-  function drawLinks(G) {
+  function drawLinks(G, keep = () => true) {
     if (!G.q) return;
     ctx.save();
     ctx.strokeStyle = C.link;
@@ -1753,6 +1731,7 @@ export function createRenderer(canvas) {
     ctx.lineDashOffset = -G.t * 26;
     ctx.globalAlpha = 0.85;
     for (const group of G.q.groups) {
+      if (!keep(group)) continue;
       const pts = group.map((qi) => anchorOf(G, qi)).filter(Boolean).sort((a, b) => a.x - b.x);
       if (pts.length < 2) continue;
       ctx.beginPath();
@@ -2982,7 +2961,7 @@ export function createRenderer(canvas) {
 
     drawWindows(G, true);
     for (const s of room.solids) drawStandGlow(s);
-    if (!G.dev || G.dev.entangleView === 'link') drawLinks(G);
+    drawLinksAway(G);
     for (const p of room.platforms) drawPlatformGlow(G, p);
     drawEntangleCues(G);
     for (const term of room.terminals) drawTerminalGlow(G, term);

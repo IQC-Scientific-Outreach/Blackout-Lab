@@ -54,10 +54,10 @@ const DEV_DEFAULTS = {
   panel: 'right',
   circuitRight: false,
   phaseView: 'on', // the phase dial: 'on' (platforms and panel), 'off', 'platform' or 'panel'
-  entangleView: 'link', // entanglement: 'link' (dotted line), 'threads', 'marks' or 'off'
+  phaseSize: 'medium', // the platforms' phase dials: 'off', 'medium' or 'large' (150%); not the panel's
 };
 const PHASE_VIEWS = ['on', 'off', 'platform', 'panel'];
-const ENTANGLE_VIEWS = ['link', 'threads', 'marks', 'off'];
+const PHASE_SIZES = ['off', 'medium', 'large'];
 
 function loadDev() {
   try {
@@ -68,7 +68,7 @@ function loadDev() {
     if (dev.torchMode !== 'switch') dev.torchMode = 'hold';
     if (dev.panel !== 'bottom') dev.panel = 'right';
     if (!PHASE_VIEWS.includes(dev.phaseView)) dev.phaseView = DEV_DEFAULTS.phaseView;
-    if (!ENTANGLE_VIEWS.includes(dev.entangleView)) dev.entangleView = DEV_DEFAULTS.entangleView;
+    if (!PHASE_SIZES.includes(dev.phaseSize)) dev.phaseSize = DEV_DEFAULTS.phaseSize;
     return { ...dev, ...ALWAYS_ON };
   } catch (err) {
     return { ...DEV_DEFAULTS, ...ALWAYS_ON };

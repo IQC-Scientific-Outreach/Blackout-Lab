@@ -2,7 +2,7 @@
 // Redrawn from the engine's snapshot.
 
 import { GATE_INFO, ROLE_NAME, ROLE_WORDS, roomsOf } from './levels.js';
-import { paintCanister, paintCat, paintGate, paintGateLink, gatePop } from './render.js';
+import { paintCanister, paintCat, paintGate, paintGateLink, gatePop, entangledHalf } from './render.js';
 
 const ROW = 36;
 const TOP = 12;
@@ -140,7 +140,7 @@ export function createPanel(dom) {
       const what = lamps.has(q.id) && q.role !== 'door' ? `${ROLE_NAME[q.role]}, read by the exit lock` : ROLE_NAME[q.role];
       row.innerHTML =
         `<span class="q-chip q-${look(q)}" title="${esc(what)}">${esc(q.id)}</span>` +
-        `<svg class="phase-dial" viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10"/><path class="ticks" d="M0 -10V-7.5M10 0H7.5M0 10V7.5M-10 0H-7.5"/><line class="hand" x1="0" y1="0" x2="0" y2="0"/><circle class="tip" r="2.2"/></svg>` +
+        `<svg class="phase-dial" viewBox="-12 -12 24 24" aria-hidden="true"><circle class="face" r="10"/><path class="half" d=""/><path class="ticks" d="M0 -10V-7.5M10 0H7.5M0 10V7.5M-10 0H-7.5"/><line class="hand" x1="0" y1="0" x2="0" y2="0"/><circle class="tip" r="2.2"/></svg>` +
         `<span class="track" aria-hidden="true"><span class="seg seg0"></span><span class="seg seg1"></span></span>` +
         `<span class="prob-text"></span>`;
       dom.probs.appendChild(row);
@@ -150,6 +150,7 @@ export function createPanel(dom) {
         seg1: row.querySelector('.seg1'),
         text: row.querySelector('.prob-text'),
         hand: row.querySelector('.hand'),
+        half: row.querySelector('.half'),
         tip: row.querySelector('.tip'),
         role: q.role,
       };
@@ -252,6 +253,15 @@ export function createPanel(dom) {
       // The phase dial: the hand is the qubit's Bloch vector seen from above (x up, y right),
       // so its angle is the phase and its length how far round the equator the state is.
       const [bx, by] = snap.bloch[q];
+      // Entangled: the purple half (see entangledHalf in render.js), and no hand if it has no state of its own.
+      const half = entangledHalf(snap, q);
+      if (half) {
+        const at = (t) => `${(Math.sin(t) * 9).toFixed(2)} ${(-Math.cos(t) * 9).toFixed(2)}`;
+        r.half.setAttribute('d', `M0 0L${at(half.angle - Math.PI / 2)}A9 9 0 0 1 ${at(half.angle + Math.PI / 2)}Z`);
+        r.half.style.opacity = half.alpha.toFixed(2);
+      } else r.half.setAttribute('d', '');
+      const empty = d.kind === 'entangled' && Math.hypot(bx, by) < 1e-6;
+      r.hand.style.display = r.tip.style.display = empty ? 'none' : '';
       const hx = (by * 7.5).toFixed(2);
       const hy = (-bx * 7.5).toFixed(2);
       r.hand.setAttribute('x2', hx);

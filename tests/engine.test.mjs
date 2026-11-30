@@ -434,3 +434,12 @@ test('pairs: qubits with states of their own are not paired, and the dial reads 
   assert.deepEqual(snap.pairs, []);
   assert.deepEqual(snap.bloch[0], [-1, 0, 0]); // |->: the hand points down (6 o'clock)
 });
+
+test('pairs: an H after a Bell pair moves its correlation from X with X to X with Z', () => {
+  const lab = new Lab([{ id: 'A', init: '0' }, { id: 'B', init: '0' }]);
+  lab.apply('h', [0]);
+  lab.apply('cx', [0, 1]);
+  lab.apply('h', [0]); // (|+0> + |-1>)/√2
+  const [pair] = lab.snapshot().pairs;
+  assert.deepEqual([pair.xx, pair.xz, pair.zx, pair.zz], [0, 1, 1, 0]);
+});

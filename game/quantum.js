@@ -375,7 +375,7 @@ export class Lab {
   }
 
   // Each pair of qubits within an entangled group: the joint outcome probabilities [p00, p01,
-  // p10, p11] (first bit qubit a), and the correlations <ZZ> and, round the dial, <XX> <XY> <YX> <YY>.
+  // p10, p11] (first bit qubit a), and every correlation <PQ> (P on a, Q on b) of X, Y and Z, as pq.
   _pairs(groups) {
     const out = [];
     const r6 = (v) => Math.round(v * 1e6) / 1e6 + 0;
@@ -391,6 +391,10 @@ export class Lab {
           xy: r6(this._corr(a, 'x', b, 'y')),
           yx: r6(this._corr(a, 'y', b, 'x')),
           yy: r6(this._corr(a, 'y', b, 'y')),
+          xz: r6(this._corr(a, 'x', b, 'z')),
+          zx: r6(this._corr(a, 'z', b, 'x')),
+          yz: r6(this._corr(a, 'y', b, 'z')),
+          zy: r6(this._corr(a, 'z', b, 'y')),
         });
       }
     }

@@ -1622,7 +1622,8 @@ async function main() {
     await bot.until(() => g.fx.some((f) => f.type === 'spark'), 500, 'the ball to be thrown');
     const ball = g.fx.find((f) => f.type === 'spark');
     const a = bot.platform('A');
-    const middle = { x: a.x + a.w / 2, y: (a.y0 + a.y1 + 14) / 2 };
+    // With the phase dial on the platforms (Medium, the default) the gate sits just right of it.
+    const middle = { x: a.x + a.w / 2 + (g.dev.phaseSize === 'off' ? 0 : 9 + 6 + 13), y: (a.y0 + a.y1 + 14) / 2 };
     if (g.fx.some((f) => f.type === 'gate') || Math.abs(ball.to.x - middle.x) > 0.5 || Math.abs(ball.to.y - middle.y) > 0.5) {
       throw new Error(`the ball should fly first, to the middle of A's state: ${JSON.stringify({ to: ball.to, middle })}`);
     }
@@ -1876,6 +1877,12 @@ async function main() {
   await page.press('#opt-code', 'Enter');
   if (!/All levels unlocked/.test(await page.textContent('#opt-code-status'))) throw new Error('QUBIT should unlock every level');
   report.push('Options: Automatic Hints off by default and switchable; a wrong code refused, "qUbIt" unlocked every level');
+
+  // Phase options: the dial on the platforms (Medium) and its animation are on by default, and
+  // the panel's dial (a developer option) too.
+  const phaseDefaults = await page.evaluate(() => ['opt-dial-medium', 'opt-anim-on', 'dev-panel-dial-on'].map((id) => document.getElementById(id).checked));
+  if (!phaseDefaults.every(Boolean)) throw new Error(`Phase Dial Medium, Phase Animations On and Phase Dial in Panel On should be the defaults: ${phaseDefaults}`);
+  report.push('Options: Phase Dial Medium and Phase Animations On by default; developer option Phase Dial in Panel On');
 
   // Show Circuit (Options): Off hides the circuit and the Qiskit code altogether.
   if (!(await page.isChecked('#opt-circuit-on'))) throw new Error('Show Circuit should be on by default');

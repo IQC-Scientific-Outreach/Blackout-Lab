@@ -14,7 +14,7 @@ export function grabDom() {
     'btn-restart-2', 'btn-quit', 'complete-eyebrow', 'complete-h', 'complete-stars', 'complete-star-list', 'complete-takeaway',
     'complete-stats', 'btn-next', 'btn-replay', 'btn-retry', 'btn-over-quit', 'win-stars', 'win-stats', 'win-floors', 'btn-home', 'error-text',
     'btn-error-retry', 'circuit-labels', 'circuit-gates', 'circuit-readout', 'circuit-desc', 'stats', 'code', 'copy-code', 'probs', 'joint', 'floor-tag', 'goal', 'concept',
-    'gate-list', 'hints', 'hint-button', 'log', 'live', 'about', 'circuit-expand', 'dev', 'dev-circuit-right', 'dev-phase', 'dev-phase-size', 'dev-swap-delay', 'dev-swap-delay-text', 'pause-dev-slot', 'pause-keys',
+    'gate-list', 'hints', 'hint-button', 'log', 'live', 'about', 'circuit-expand', 'dev', 'dev-circuit-right', 'dev-swap-delay', 'dev-swap-delay-text', 'pause-dev-slot', 'pause-keys',
   ];
   const dom = {};
   for (const id of ids) {
@@ -320,8 +320,12 @@ export function createUI(dom, handlers) {
   const mouseRadios = Array.from(document.querySelectorAll('input[name="opt-mouse"]'));
   for (const radio of mouseRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('mouseAim', radio.value === 'on'));
   dom.devSwapDelay.addEventListener('input', () => handlers.dev('swapDelay', Number(dom.devSwapDelay.value)));
-  dom.devPhase.addEventListener('change', () => handlers.dev('phaseView', dom.devPhase.value));
-  dom.devPhaseSize.addEventListener('change', () => handlers.dev('phaseSize', dom.devPhaseSize.value));
+  const dialRadios = Array.from(document.querySelectorAll('input[name="opt-dial"]'));
+  for (const radio of dialRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('phaseSize', radio.value));
+  const animRadios = Array.from(document.querySelectorAll('input[name="opt-anim"]'));
+  for (const radio of animRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('phaseAnim', radio.value === 'on'));
+  const panelDialRadios = Array.from(document.querySelectorAll('input[name="dev-panel-dial"]'));
+  for (const radio of panelDialRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('panelDial', radio.value === 'on'));
   // Reset Progress: a second press within a few seconds confirms it.
   let resetArmed = null;
   dom.btnReset.addEventListener('click', () => {
@@ -425,8 +429,9 @@ export function createUI(dom, handlers) {
       for (const radio of hintRadios) radio.checked = (radio.value === 'on') === !!dev.autoHints;
       for (const radio of circuitRadios) radio.checked = (radio.value === 'on') === !!dev.showCircuit;
       dom.lab.classList.toggle('no-circuit', !dev.showCircuit);
-      dom.devPhase.value = dev.phaseView;
-      dom.devPhaseSize.value = dev.phaseSize;
+      for (const radio of dialRadios) radio.checked = radio.value === dev.phaseSize;
+      for (const radio of animRadios) radio.checked = (radio.value === 'on') === !!dev.phaseAnim;
+      for (const radio of panelDialRadios) radio.checked = (radio.value === 'on') === !!dev.panelDial;
       dom.devSwapDelay.value = String(dev.swapDelay);
       dom.devSwapDelayText.textContent = `${dev.swapDelay} s`;
       dom.devSwapDelay.setAttribute('aria-valuetext', `${dev.swapDelay} seconds`);

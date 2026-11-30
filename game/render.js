@@ -999,6 +999,26 @@ export function createRenderer(canvas) {
 
   // -- things that glow -----------------------------------------------------
 
+  // Phase animation (Options): a superposed platform's two dashed outlines shift between the
+  // superposition blue and the phase dial's yellow, half a cycle a second, at an even brightness
+  // (the yellow is drawn a little see-through to match the blue's luminance). The raised outline
+  // runs behind the lowered one by the phase: together for +X, opposite for -X, a quarter beat
+  // apart for +Y and -Y. How far they shift is the qubit's coherence: fully for any one-qubit
+  // superposition, not at all for a qubit entangled to the full (on its own, a mixture).
+  const PHASE_ANIM = { hz: 0.5, depth: 0.85, blue: [94, 230, 255], yellow: [255, 217, 138], yellowAlpha: 0.91 };
+  function phaseStroke(G, p, state) {
+    if (!G.dev || !G.dev.phaseAnim || !G.q || p.state !== null) return C.qubit;
+    const [bx, by] = G.q.bloch[p.qi];
+    const pp = p.p1 * (1 - p.p1);
+    if (pp < 1e-6) return C.qubit;
+    const coherence = Math.min(1, Math.hypot(bx, by) / (2 * Math.sqrt(pp)));
+    if (coherence < 0.01) return C.qubit;
+    const theta = 2 * Math.PI * PHASE_ANIM.hz * G.t - (state ? Math.atan2(by, bx) : 0);
+    const w = PHASE_ANIM.depth * coherence * (1 - Math.cos(theta)) / 2;
+    const c = PHASE_ANIM.blue.map((v, i) => Math.round(v + (PHASE_ANIM.yellow[i] - v) * w));
+    return `rgba(${c[0]},${c[1]},${c[2]},${(1 - w * (1 - PHASE_ANIM.yellowAlpha)).toFixed(3)})`;
+  }
+
   // `fade` (0 to 1) thins the outline for a state close to 0 or 1 (see drawPlatformGlow).
   function drawGhost(G, p, state, prob, lit, percent, fade = 1) {
     const r = slotRect(p, state);
@@ -1010,7 +1030,7 @@ export function createRenderer(canvas) {
     ctx.fill();
     ctx.setLineDash([5, 4]);
     ctx.lineDashOffset = -G.t * 22;
-    ctx.strokeStyle = C.qubit;
+    ctx.strokeStyle = phaseStroke(G, p, state);
     ctx.lineWidth = lit ? 2.5 : 1.8;
     ctx.stroke();
     ctx.restore();
@@ -1043,7 +1063,8 @@ export function createRenderer(canvas) {
   // the correlations that involve Z (see drawEntangleCues).
   const DIAL_HOLD = 0.35; // seconds; matches game.js
   const dialR = (G) => (G.dev && G.dev.phaseSize === 'large' ? 13.5 : 9); // Large is 150% of Medium
-  const phaseOn = (G, where) => G.dev && G.dev.phaseSize !== 'off' && (G.dev.phaseView === 'on' || G.dev.phaseView === where);
+  // Only the platforms' dials are drawn here (the panel's are panel.js's); `where` is 'platform'.
+  const phaseOn = (G) => !!G.dev && G.dev.phaseSize !== 'off';
   const dialPoint = (mid, bx, by, len) => ({ x: mid.x + by * len, y: mid.y - bx * len });
 
   // A filled half-disk on a canvas dial, centred on `angle` (0 at 12 o'clock, clockwise).

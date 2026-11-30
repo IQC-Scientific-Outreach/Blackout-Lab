@@ -72,6 +72,21 @@
                     <label title="The mouse also aims the flashlight, while the pointer is over the game."><input type="radio" name="opt-mouse" id="opt-mouse-on" value="on"> On</label>
                   </span>
                 </div>
+                <div class="opt-row" role="radiogroup" aria-labelledby="opt-dial-name">
+                  <b class="opt-name" id="opt-dial-name">Phase Dial</b>
+                  <span class="opt-choices">
+                    <label title="A large dial between a superposed platform's outlines."><input type="radio" name="opt-dial" id="opt-dial-large" value="large"> Large</label>
+                    <label title="A dial between a superposed platform's outlines."><input type="radio" name="opt-dial" id="opt-dial-medium" value="medium" checked> Medium</label>
+                    <label title="No dial on the platforms."><input type="radio" name="opt-dial" id="opt-dial-off" value="off"> Off</label>
+                  </span>
+                </div>
+                <div class="opt-row" role="radiogroup" aria-labelledby="opt-anim-name">
+                  <b class="opt-name" id="opt-anim-name">Phase Animations</b>
+                  <span class="opt-choices">
+                    <label title="A superposed platform's outlines shift between blue and yellow with its phase."><input type="radio" name="opt-anim" id="opt-anim-on" value="on" checked> On</label>
+                    <label title="The outlines stay blue."><input type="radio" name="opt-anim" id="opt-anim-off" value="off"> Off</label>
+                  </span>
+                </div>
                 <div class="opt-row" role="radiogroup" aria-labelledby="opt-circuit-name">
                   <b class="opt-name" id="opt-circuit-name">Show Circuit</b>
                   <span class="opt-choices">
@@ -109,19 +124,11 @@
                   <label><input type="radio" name="dev-panel" id="dev-panel-right" value="right" checked> Right</label>
                   <label><input type="radio" name="dev-panel" id="dev-panel-bottom" value="bottom"> Bottom</label>
                 </div>
-                <label class="dev-opt"><b>Phase indicator</b>
-                  <select id="dev-phase">
-                    <option value="on">On</option>
-                    <option value="off">Off</option>
-                    <option value="platform">Platform only</option>
-                    <option value="panel">Panel only</option>
-                  </select></label>
-                <label class="dev-opt"><b>Phase dial size</b>
-                  <select id="dev-phase-size">
-                    <option value="off">Off</option>
-                    <option value="medium">Medium</option>
-                    <option value="large">Large</option>
-                  </select></label>
+                <div class="dev-opt" role="radiogroup" aria-labelledby="dev-panel-dial-name">
+                  <b id="dev-panel-dial-name">Phase Dial in Panel</b>
+                  <label><input type="radio" name="dev-panel-dial" id="dev-panel-dial-on" value="on" checked> On</label>
+                  <label><input type="radio" name="dev-panel-dial" id="dev-panel-dial-off" value="off"> Off</label>
+                </div>
                 <label class="dev-opt" title="Every new step in the circuit gets its own column, after everything before it.">
                   <input type="checkbox" role="switch" id="dev-circuit-right"> <b>Circuit always adds to the right</b></label>
               </details>

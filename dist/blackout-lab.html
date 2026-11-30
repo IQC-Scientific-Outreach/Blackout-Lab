@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-9kxmP1JT0wERNtzHjX+tbr7kUhkpTsPYQOC9Rdi/rwk='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-HZubH3WifLj0Ojg4fxH32KZQeIxbmujkjKO0PbH1/dM='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -464,6 +464,21 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
                     <label title="The mouse also aims the flashlight, while the pointer is over the game."><input type="radio" name="opt-mouse" id="opt-mouse-on" value="on"> On</label>
                   </span>
                 </div>
+                <div class="opt-row" role="radiogroup" aria-labelledby="opt-dial-name">
+                  <b class="opt-name" id="opt-dial-name">Phase Dial</b>
+                  <span class="opt-choices">
+                    <label title="A large dial between a superposed platform's outlines."><input type="radio" name="opt-dial" id="opt-dial-large" value="large"> Large</label>
+                    <label title="A dial between a superposed platform's outlines."><input type="radio" name="opt-dial" id="opt-dial-medium" value="medium" checked> Medium</label>
+                    <label title="No dial on the platforms."><input type="radio" name="opt-dial" id="opt-dial-off" value="off"> Off</label>
+                  </span>
+                </div>
+                <div class="opt-row" role="radiogroup" aria-labelledby="opt-anim-name">
+                  <b class="opt-name" id="opt-anim-name">Phase Animations</b>
+                  <span class="opt-choices">
+                    <label title="A superposed platform's outlines shift between blue and yellow with its phase."><input type="radio" name="opt-anim" id="opt-anim-on" value="on" checked> On</label>
+                    <label title="The outlines stay blue."><input type="radio" name="opt-anim" id="opt-anim-off" value="off"> Off</label>
+                  </span>
+                </div>
                 <div class="opt-row" role="radiogroup" aria-labelledby="opt-circuit-name">
                   <b class="opt-name" id="opt-circuit-name">Show Circuit</b>
                   <span class="opt-choices">
@@ -501,19 +516,11 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
                   <label><input type="radio" name="dev-panel" id="dev-panel-right" value="right" checked> Right</label>
                   <label><input type="radio" name="dev-panel" id="dev-panel-bottom" value="bottom"> Bottom</label>
                 </div>
-                <label class="dev-opt"><b>Phase indicator</b>
-                  <select id="dev-phase">
-                    <option value="on">On</option>
-                    <option value="off">Off</option>
-                    <option value="platform">Platform only</option>
-                    <option value="panel">Panel only</option>
-                  </select></label>
-                <label class="dev-opt"><b>Phase dial size</b>
-                  <select id="dev-phase-size">
-                    <option value="off">Off</option>
-                    <option value="medium">Medium</option>
-                    <option value="large">Large</option>
-                  </select></label>
+                <div class="dev-opt" role="radiogroup" aria-labelledby="dev-panel-dial-name">
+                  <b id="dev-panel-dial-name">Phase Dial in Panel</b>
+                  <label><input type="radio" name="dev-panel-dial" id="dev-panel-dial-on" value="on" checked> On</label>
+                  <label><input type="radio" name="dev-panel-dial" id="dev-panel-dial-off" value="off"> Off</label>
+                </div>
                 <label class="dev-opt" title="Every new step in the circuit gets its own column, after everything before it.">
                   <input type="checkbox" role="switch" id="dev-circuit-right"> <b>Circuit always adds to the right</b></label>
               </details>
@@ -4067,6 +4074,26 @@ function createRenderer(canvas) {
 
   // -- things that glow -----------------------------------------------------
 
+  // Phase animation (Options): a superposed platform's two dashed outlines shift between the
+  // superposition blue and the phase dial's yellow, half a cycle a second, at an even brightness
+  // (the yellow is drawn a little see-through to match the blue's luminance). The raised outline
+  // runs behind the lowered one by the phase: together for +X, opposite for -X, a quarter beat
+  // apart for +Y and -Y. How far they shift is the qubit's coherence: fully for any one-qubit
+  // superposition, not at all for a qubit entangled to the full (on its own, a mixture).
+  const PHASE_ANIM = { hz: 0.5, depth: 0.85, blue: [94, 230, 255], yellow: [255, 217, 138], yellowAlpha: 0.91 };
+  function phaseStroke(G, p, state) {
+    if (!G.dev || !G.dev.phaseAnim || !G.q || p.state !== null) return C.qubit;
+    const [bx, by] = G.q.bloch[p.qi];
+    const pp = p.p1 * (1 - p.p1);
+    if (pp < 1e-6) return C.qubit;
+    const coherence = Math.min(1, Math.hypot(bx, by) / (2 * Math.sqrt(pp)));
+    if (coherence < 0.01) return C.qubit;
+    const theta = 2 * Math.PI * PHASE_ANIM.hz * G.t - (state ? Math.atan2(by, bx) : 0);
+    const w = PHASE_ANIM.depth * coherence * (1 - Math.cos(theta)) / 2;
+    const c = PHASE_ANIM.blue.map((v, i) => Math.round(v + (PHASE_ANIM.yellow[i] - v) * w));
+    return `rgba(${c[0]},${c[1]},${c[2]},${(1 - w * (1 - PHASE_ANIM.yellowAlpha)).toFixed(3)})`;
+  }
+
   // `fade` (0 to 1) thins the outline for a state close to 0 or 1 (see drawPlatformGlow).
   function drawGhost(G, p, state, prob, lit, percent, fade = 1) {
     const r = slotRect(p, state);
@@ -4078,7 +4105,7 @@ function createRenderer(canvas) {
     ctx.fill();
     ctx.setLineDash([5, 4]);
     ctx.lineDashOffset = -G.t * 22;
-    ctx.strokeStyle = C.qubit;
+    ctx.strokeStyle = phaseStroke(G, p, state);
     ctx.lineWidth = lit ? 2.5 : 1.8;
     ctx.stroke();
     ctx.restore();
@@ -4111,7 +4138,8 @@ function createRenderer(canvas) {
   // the correlations that involve Z (see drawEntangleCues).
   const DIAL_HOLD = 0.35; // seconds; matches game.js
   const dialR = (G) => (G.dev && G.dev.phaseSize === 'large' ? 13.5 : 9); // Large is 150% of Medium
-  const phaseOn = (G, where) => G.dev && G.dev.phaseSize !== 'off' && (G.dev.phaseView === 'on' || G.dev.phaseView === where);
+  // Only the platforms' dials are drawn here (the panel's are panel.js's); `where` is 'platform'.
+  const phaseOn = (G) => !!G.dev && G.dev.phaseSize !== 'off';
   const dialPoint = (mid, bx, by, len) => ({ x: mid.x + by * len, y: mid.y - bx * len });
 
   // A filled half-disk on a canvas dial, centred on `angle` (0 at 12 o'clock, clockwise).
@@ -6836,7 +6864,7 @@ function grabDom() {
     'btn-restart-2', 'btn-quit', 'complete-eyebrow', 'complete-h', 'complete-stars', 'complete-star-list', 'complete-takeaway',
     'complete-stats', 'btn-next', 'btn-replay', 'btn-retry', 'btn-over-quit', 'win-stars', 'win-stats', 'win-floors', 'btn-home', 'error-text',
     'btn-error-retry', 'circuit-labels', 'circuit-gates', 'circuit-readout', 'circuit-desc', 'stats', 'code', 'copy-code', 'probs', 'joint', 'floor-tag', 'goal', 'concept',
-    'gate-list', 'hints', 'hint-button', 'log', 'live', 'about', 'circuit-expand', 'dev', 'dev-circuit-right', 'dev-phase', 'dev-phase-size', 'dev-swap-delay', 'dev-swap-delay-text', 'pause-dev-slot', 'pause-keys',
+    'gate-list', 'hints', 'hint-button', 'log', 'live', 'about', 'circuit-expand', 'dev', 'dev-circuit-right', 'dev-swap-delay', 'dev-swap-delay-text', 'pause-dev-slot', 'pause-keys',
   ];
   const dom = {};
   for (const id of ids) {
@@ -7142,8 +7170,12 @@ function createUI(dom, handlers) {
   const mouseRadios = Array.from(document.querySelectorAll('input[name="opt-mouse"]'));
   for (const radio of mouseRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('mouseAim', radio.value === 'on'));
   dom.devSwapDelay.addEventListener('input', () => handlers.dev('swapDelay', Number(dom.devSwapDelay.value)));
-  dom.devPhase.addEventListener('change', () => handlers.dev('phaseView', dom.devPhase.value));
-  dom.devPhaseSize.addEventListener('change', () => handlers.dev('phaseSize', dom.devPhaseSize.value));
+  const dialRadios = Array.from(document.querySelectorAll('input[name="opt-dial"]'));
+  for (const radio of dialRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('phaseSize', radio.value));
+  const animRadios = Array.from(document.querySelectorAll('input[name="opt-anim"]'));
+  for (const radio of animRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('phaseAnim', radio.value === 'on'));
+  const panelDialRadios = Array.from(document.querySelectorAll('input[name="dev-panel-dial"]'));
+  for (const radio of panelDialRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('panelDial', radio.value === 'on'));
   // Reset Progress: a second press within a few seconds confirms it.
   let resetArmed = null;
   dom.btnReset.addEventListener('click', () => {
@@ -7247,8 +7279,9 @@ function createUI(dom, handlers) {
       for (const radio of hintRadios) radio.checked = (radio.value === 'on') === !!dev.autoHints;
       for (const radio of circuitRadios) radio.checked = (radio.value === 'on') === !!dev.showCircuit;
       dom.lab.classList.toggle('no-circuit', !dev.showCircuit);
-      dom.devPhase.value = dev.phaseView;
-      dom.devPhaseSize.value = dev.phaseSize;
+      for (const radio of dialRadios) radio.checked = radio.value === dev.phaseSize;
+      for (const radio of animRadios) radio.checked = (radio.value === 'on') === !!dev.phaseAnim;
+      for (const radio of panelDialRadios) radio.checked = (radio.value === 'on') === !!dev.panelDial;
       dom.devSwapDelay.value = String(dev.swapDelay);
       dom.devSwapDelayText.textContent = `${dev.swapDelay} s`;
       dom.devSwapDelay.setAttribute('aria-valuetext', `${dev.swapDelay} seconds`);
@@ -7384,10 +7417,10 @@ const DEV_DEFAULTS = {
   swapDelay: 3, // whole seconds between choosing SWAP and the platforms setting off (1 to 5), counted down
   panel: 'right',
   circuitRight: false,
-  phaseView: 'panel', // the phase dial: 'on' (platforms and panel), 'off', 'platform' or 'panel' (the default)
-  phaseSize: 'medium', // the platforms' phase dials: 'off', 'medium' or 'large' (150%); not the panel's
+  phaseSize: 'medium', // Options: the platforms' phase dials, 'large' (150%), 'medium' or 'off'
+  phaseAnim: true, // Options: a superposed platform's outlines shift colour with its phase (see render.js)
+  panelDial: true, // developer option: the phase dial beside each bar in the panel
 };
-const PHASE_VIEWS = ['on', 'off', 'platform', 'panel'];
 const PHASE_SIZES = ['off', 'medium', 'large'];
 
 function loadDev() {
@@ -7398,7 +7431,6 @@ function loadDev() {
     dev.swapDelay = Math.min(5, Math.max(1, Math.round(Number(dev.swapDelay) || 3)));
     if (dev.torchMode !== 'switch') dev.torchMode = 'hold';
     if (dev.panel !== 'bottom') dev.panel = 'right';
-    if (!PHASE_VIEWS.includes(dev.phaseView)) dev.phaseView = DEV_DEFAULTS.phaseView;
     if (!PHASE_SIZES.includes(dev.phaseSize)) dev.phaseSize = DEV_DEFAULTS.phaseSize;
     return { ...dev, ...ALWAYS_ON };
   } catch (err) {
@@ -10208,7 +10240,7 @@ function startGame() {
 
   function applyDev() {
     ui.setDev(G.dev);
-    panel.setPhaseDial(G.dev.phaseView === 'on' || G.dev.phaseView === 'panel');
+    panel.setPhaseDial(G.dev.panelDial);
     panel.setSequential(G.dev.circuitRight);
     requestAnimationFrame(() => panel.refresh()); // the rack may have changed size
   }

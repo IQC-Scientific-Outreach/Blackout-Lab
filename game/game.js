@@ -54,10 +54,10 @@ const DEV_DEFAULTS = {
   swapDelay: 3, // whole seconds between choosing SWAP and the platforms setting off (1 to 5), counted down
   panel: 'right',
   circuitRight: false,
-  phaseView: 'panel', // the phase dial: 'on' (platforms and panel), 'off', 'platform' or 'panel' (the default)
-  phaseSize: 'medium', // the platforms' phase dials: 'off', 'medium' or 'large' (150%); not the panel's
+  phaseSize: 'medium', // Options: the platforms' phase dials, 'large' (150%), 'medium' or 'off'
+  phaseAnim: true, // Options: a superposed platform's outlines shift colour with its phase (see render.js)
+  panelDial: true, // developer option: the phase dial beside each bar in the panel
 };
-const PHASE_VIEWS = ['on', 'off', 'platform', 'panel'];
 const PHASE_SIZES = ['off', 'medium', 'large'];
 
 function loadDev() {
@@ -68,7 +68,6 @@ function loadDev() {
     dev.swapDelay = Math.min(5, Math.max(1, Math.round(Number(dev.swapDelay) || 3)));
     if (dev.torchMode !== 'switch') dev.torchMode = 'hold';
     if (dev.panel !== 'bottom') dev.panel = 'right';
-    if (!PHASE_VIEWS.includes(dev.phaseView)) dev.phaseView = DEV_DEFAULTS.phaseView;
     if (!PHASE_SIZES.includes(dev.phaseSize)) dev.phaseSize = DEV_DEFAULTS.phaseSize;
     return { ...dev, ...ALWAYS_ON };
   } catch (err) {
@@ -2878,7 +2877,7 @@ export function startGame() {
 
   function applyDev() {
     ui.setDev(G.dev);
-    panel.setPhaseDial(G.dev.phaseView === 'on' || G.dev.phaseView === 'panel');
+    panel.setPhaseDial(G.dev.panelDial);
     panel.setSequential(G.dev.circuitRight);
     requestAnimationFrame(() => panel.refresh()); // the rack may have changed size
   }

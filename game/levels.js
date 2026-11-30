@@ -572,34 +572,36 @@ export const STORY_LEVELS = [
     solids: [
       { kind: 'ground', x: 0, y: 470, w: 960, h: 70 }, // the lobby floor: a missed jump lands here
       { kind: 'stand', x: 716, y: 170, w: 244, h: 14 }, // the landing by the stair door, top right
-      { kind: 'stand', x: 360, y: 320, w: 160, h: 14 }, // the high platform, with T2
+      { kind: 'stand', x: 300, y: 320, w: 150, h: 14 }, // the high platform, with T2
     ],
     platforms: [
-      { q: 'A', x: 260, w: 80, y0: 452, y1: 390, need: 1 },
-      // The way to the stairs: C lowered (a step up from the high platform), then B raised, then the
+      { q: 'A', x: 200, w: 80, y0: 452, y1: 390, need: 1 },
+      // The way to the stairs: B lowered (a step up from the high platform), then C raised, then the
       // landing. B and C are level, at the same two heights: lowered is a 20 px step up from the high
       // platform, raised 110 px above it (out of reach: a jump rises about 101) but only 90 above
-      // lowered. So the only way on is C lowered, then B raised. Both start lowered, and T2 has only
-      // X on C and SWAP: X on C, then SWAP, gives B 1 and C 0.
-      { q: 'C', x: 540, w: 68, y0: 300, y1: 210, need: 0 }, // next to the high platform
-      { q: 'B', x: 628, w: 68, y0: 300, y1: 210, need: 1 }, // next to the landing
+      // lowered. B's raised slot is 170 px short of the landing (too far: about 145 at that height),
+      // C's only 30. So the only way on is B lowered, then C raised. Both start lowered, and T2 has
+      // only X on B and SWAP: X on B, then SWAP, gives B 0 and C 1. Every other combination strands
+      // the player, including a jump from the high platform straight to C.
+      { q: 'B', x: 470, w: 80, y0: 300, y1: 210, need: 0 }, // next to the high platform
+      { q: 'C', x: 610, w: 80, y0: 300, y1: 210, need: 1 }, // next to the landing
     ],
     terminals: [
-      { id: 'T1', x: 200, y: 470, ops: [{ gate: 'x', q: ['A'] }] },
-      { id: 'T2', x: 455, y: 320, ops: [{ gate: 'x', q: ['C'] }, { gate: 'swap', q: ['B', 'C'] }] },
+      { id: 'T1', x: 150, y: 470, ops: [{ gate: 'x', q: ['A'] }] },
+      { id: 'T2', x: 395, y: 320, ops: [{ gate: 'x', q: ['B'] }, { gate: 'swap', q: ['B', 'C'] }] },
       { id: 'T3', x: 790, y: 170, ops: [{ gate: 'x', q: ['D'] }] },
     ],
     intercoms: [
       {
         id: 'I1',
-        x: 110,
+        x: 100,
         y: 470,
         zone: [0, 300],
         lines: ["Thank heavens you're here! We're almost ready for the experiment, please make your way to the stairs. You'll need to use the terminals to flip some platforms to get here."],
         // At T1, the Professor moves on to how to use it (and H at this box says so from then on).
         then: { at: 'T1', lines: ["Use the terminal to flip the platform's state with an X gate. Stand in front of it and press 1 or Enter to apply the gate."] },
       },
-      { id: 'I2', x: 410, y: 320, zone: [360, 520], lines: ['Oh dear, that is a long jump. Use the terminal to flip the nearest platform, then try swapping them. You can select different operations with the number keys or by clicking at the terminal.'] },
+      { id: 'I2', x: 350, y: 320, zone: [300, 450], lines: ['Oh dear, that is a long jump. Use the terminal to flip the nearest platform, then try swapping them. You can select different operations with the number keys or by clicking at the terminal.'] },
       { id: 'I3', x: 745, y: 170, zone: [716, 960], lines: ['Looks like it is locked, perhaps if you use the terminal to change the code to "1" it will open?'] },
     ],
     blackout: {
@@ -611,7 +613,8 @@ export const STORY_LEVELS = [
       { type: 'entrance', x: 32, y: 470 },
       { type: 'sign', x: 852, y: 60, lines: ['STAIRS'] },
     ],
-    shortest: 4, // X on A; X on C and SWAP; X on the lock lamp
+    shortest: 4, // X on A; X on B and SWAP; X on the lock lamp
+    luckFree: true, // nothing here is random: the fewest-gates star needs no "no luck"
     deterministic: true,
     goal: 'Make your way to the stairs at the top left.',
     concept:

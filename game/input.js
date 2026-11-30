@@ -8,7 +8,7 @@ const KEYS = {
   tiltUp: ['KeyI'],
   tiltDown: ['KeyK'],
   use: ['KeyE'], // and, at a terminal, moves the gate highlight right
-  apply: ['Enter', 'NumpadEnter'], // at a terminal, applies the highlighted gate; elsewhere, as E
+  apply: ['Enter', 'NumpadEnter', 'ArrowDown'], // Enter (or Down): at a terminal, applies the highlighted gate; tries a lock; elsewhere, as E
   selLeft: ['KeyQ', 'BracketLeft', 'Comma'], // q Q [ { , <
   selRight: ['BracketRight', 'Period'], // ] } . > (and E)
   torch: ['KeyF'],
@@ -42,7 +42,7 @@ export function createInput(canvas, world) {
     const onControl = ev.target && ev.target.closest && ev.target.closest('button, a, summary, [role="button"]');
     if (onControl && (ev.code === 'Enter' || ev.code === 'Space')) return;
     if (!enabled && action !== 'pause' && action !== 'mute') return;
-    if (['left', 'right', 'jump', 'tiltUp', 'tiltDown'].includes(action) || ev.code === 'Space') ev.preventDefault();
+    if (['left', 'right', 'jump', 'tiltUp', 'tiltDown'].includes(action) || ev.code === 'Space' || ev.code === 'ArrowDown') ev.preventDefault(); // Down never scrolls the page
     if (down && !ev.repeat) pressed[action] = true;
     held[action] = down;
   }

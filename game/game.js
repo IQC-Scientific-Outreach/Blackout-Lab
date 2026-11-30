@@ -130,7 +130,8 @@ function starsOf(level) {
     { key: 'noFalls', text: 'No falls' },
   ];
   if (!level.deterministic) return stars;
-  if (level.shortest > 0) stars.push({ key: 'fewest', text: `Fewest gates (${level.shortest}), no luck` });
+  // `luckFree`: nothing on the level is random, so "no luck" would say nothing.
+  if (level.shortest > 0) stars.push({ key: 'fewest', text: `Fewest gates (${level.shortest})${level.luckFree ? '' : ', no luck'}` });
   if (level.beast) stars.push({ key: 'sure', text: level.beast.sureStar });
   else if (level.bonus && level.bonus.sequences) stars.push({ key: 'sequence', text: level.bonus.text });
   else if (level.noLuck) stars.push({ key: 'noLuck', text: 'Solved without luck' });
@@ -1798,8 +1799,9 @@ export function startGame() {
     if (!G.intercom || G.mode !== 'play' || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const tag = ev.target && ev.target.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-    if ((ev.code === 'Enter' || ev.code === 'NumpadEnter') && intercomFront()) return; // Enter at the box: see update()
-    if (['KeyE', 'KeyX', 'Enter', 'NumpadEnter'].includes(ev.code)) clearIntercom();
+    const enter = ev.code === 'Enter' || ev.code === 'NumpadEnter' || ev.code === 'ArrowDown'; // Down is Enter
+    if (enter && intercomFront()) return; // Enter at the box: see update()
+    if (enter || ev.code === 'KeyE' || ev.code === 'KeyX') clearIntercom();
   });
 
   // The blackout: the exit unlocks, the building shakes, cables spark and fall from the ceiling,

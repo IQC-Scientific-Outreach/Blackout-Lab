@@ -27,7 +27,7 @@ Blackout Lab is a static web page: HTML, CSS and plain JavaScript, with no serve
 | Space or W | Jump |
 | F | The flashlight: held down to shine (Hold mode), or pressed to switch it on and off (Switch mode, in Options) |
 | I / K, or the mouse | Aim the flashlight: straight ahead, tilted with I / K (the tilt eases back to straight ahead after a few steps of walking); with Mouse Aim on in Options, also at the mouse while it is over the game |
-| Enter | At a terminal: apply the highlighted gate (standing at a terminal shows its gates; the first is highlighted). Elsewhere, the same as E |
+| Enter (or Down) | At a terminal: apply the highlighted gate (standing at a terminal shows its gates; the first is highlighted). At a lock: try it. Elsewhere, the same as E |
 | Q / E, [ / ], comma / full stop | At a terminal: move the highlight left / right |
 | 1, 2, 3… or a click | Apply a terminal's gate directly, by its number |
 | E | Use a port, talk, go through a room door, try a lock, pet the cat (at a terminal, it moves the highlight) |

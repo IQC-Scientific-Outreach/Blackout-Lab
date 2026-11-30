@@ -1470,7 +1470,7 @@ export function createRenderer(canvas) {
       ctx.arc(c.x, l.y - 13, 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, door.exposure / TORCH.dwell));
       ctx.stroke();
     }
-    if (door.near && !door.unlocked && G.mode === 'play') tag('E', center(l).x, l.y - 14 + (Math.sin(G.t * 5) * 2), C.torch);
+    if (door.near && !door.unlocked && G.mode === 'play') tag('↵', center(l).x, l.y - 14 + (Math.sin(G.t * 5) * 2), C.torch);
     if (door.deniedT > 0) {
       ctx.strokeStyle = C.bad;
       ctx.lineWidth = 2.5;

@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-fr8NbJGefhlpw7ywTZVlFAAnDFm9OL57YylalZ4zdy0='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-w7T1SLi4qg2MoRwbum78OmmUPQdvoWb/hS/sLl5AOh4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -532,7 +532,7 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
                 <div><dt><kbd>Space</kbd> or <kbd>W</kbd></dt><dd>Jump</dd></div>
                 <div><dt><kbd>F</kbd></dt><dd>Flashlight (Hold F or Press F: see Options)</dd></div>
                 <div><dt><kbd>I</kbd> <kbd>K</kbd>, or the mouse (Mouse Aim)</dt><dd>Aim the flashlight</dd></div>
-                <div><dt><kbd>Enter</kbd></dt><dd>Apply the highlighted gate at a terminal</dd></div>
+                <div><dt><kbd>Enter</kbd> or <kbd>&darr;</kbd></dt><dd>Apply the highlighted gate at a terminal; try a lock</dd></div>
                 <div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Move the highlight (also <kbd>[</kbd> <kbd>]</kbd>, <kbd>,</kbd> <kbd>.</kbd>)</dd></div>
                 <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>&hellip;</dt><dd>Apply a gate directly</dd></div>
                 <div><dt><kbd>E</kbd></dt><dd>Talk, open a door, use a port</dd></div>
@@ -1328,34 +1328,36 @@ const STORY_LEVELS = [
     solids: [
       { kind: 'ground', x: 0, y: 470, w: 960, h: 70 }, // the lobby floor: a missed jump lands here
       { kind: 'stand', x: 716, y: 170, w: 244, h: 14 }, // the landing by the stair door, top right
-      { kind: 'stand', x: 360, y: 320, w: 160, h: 14 }, // the high platform, with T2
+      { kind: 'stand', x: 300, y: 320, w: 150, h: 14 }, // the high platform, with T2
     ],
     platforms: [
-      { q: 'A', x: 260, w: 80, y0: 452, y1: 390, need: 1 },
-      // The way to the stairs: C lowered (a step up from the high platform), then B raised, then the
+      { q: 'A', x: 200, w: 80, y0: 452, y1: 390, need: 1 },
+      // The way to the stairs: B lowered (a step up from the high platform), then C raised, then the
       // landing. B and C are level, at the same two heights: lowered is a 20 px step up from the high
       // platform, raised 110 px above it (out of reach: a jump rises about 101) but only 90 above
-      // lowered. So the only way on is C lowered, then B raised. Both start lowered, and T2 has only
-      // X on C and SWAP: X on C, then SWAP, gives B 1 and C 0.
-      { q: 'C', x: 540, w: 68, y0: 300, y1: 210, need: 0 }, // next to the high platform
-      { q: 'B', x: 628, w: 68, y0: 300, y1: 210, need: 1 }, // next to the landing
+      // lowered. B's raised slot is 170 px short of the landing (too far: about 145 at that height),
+      // C's only 30. So the only way on is B lowered, then C raised. Both start lowered, and T2 has
+      // only X on B and SWAP: X on B, then SWAP, gives B 0 and C 1. Every other combination strands
+      // the player, including a jump from the high platform straight to C.
+      { q: 'B', x: 470, w: 80, y0: 300, y1: 210, need: 0 }, // next to the high platform
+      { q: 'C', x: 610, w: 80, y0: 300, y1: 210, need: 1 }, // next to the landing
     ],
     terminals: [
-      { id: 'T1', x: 200, y: 470, ops: [{ gate: 'x', q: ['A'] }] },
-      { id: 'T2', x: 455, y: 320, ops: [{ gate: 'x', q: ['C'] }, { gate: 'swap', q: ['B', 'C'] }] },
+      { id: 'T1', x: 150, y: 470, ops: [{ gate: 'x', q: ['A'] }] },
+      { id: 'T2', x: 395, y: 320, ops: [{ gate: 'x', q: ['B'] }, { gate: 'swap', q: ['B', 'C'] }] },
       { id: 'T3', x: 790, y: 170, ops: [{ gate: 'x', q: ['D'] }] },
     ],
     intercoms: [
       {
         id: 'I1',
-        x: 110,
+        x: 100,
         y: 470,
         zone: [0, 300],
         lines: ["Thank heavens you're here! We're almost ready for the experiment, please make your way to the stairs. You'll need to use the terminals to flip some platforms to get here."],
         // At T1, the Professor moves on to how to use it (and H at this box says so from then on).
         then: { at: 'T1', lines: ["Use the terminal to flip the platform's state with an X gate. Stand in front of it and press 1 or Enter to apply the gate."] },
       },
-      { id: 'I2', x: 410, y: 320, zone: [360, 520], lines: ['Oh dear, that is a long jump. Use the terminal to flip the nearest platform, then try swapping them. You can select different operations with the number keys or by clicking at the terminal.'] },
+      { id: 'I2', x: 350, y: 320, zone: [300, 450], lines: ['Oh dear, that is a long jump. Use the terminal to flip the nearest platform, then try swapping them. You can select different operations with the number keys or by clicking at the terminal.'] },
       { id: 'I3', x: 745, y: 170, zone: [716, 960], lines: ['Looks like it is locked, perhaps if you use the terminal to change the code to "1" it will open?'] },
     ],
     blackout: {
@@ -1367,7 +1369,8 @@ const STORY_LEVELS = [
       { type: 'entrance', x: 32, y: 470 },
       { type: 'sign', x: 852, y: 60, lines: ['STAIRS'] },
     ],
-    shortest: 4, // X on A; X on C and SWAP; X on the lock lamp
+    shortest: 4, // X on A; X on B and SWAP; X on the lock lamp
+    luckFree: true, // nothing here is random: the fewest-gates star needs no "no luck"
     deterministic: true,
     goal: 'Make your way to the stairs at the top left.',
     concept:
@@ -2783,7 +2786,7 @@ const KEYS = {
   tiltUp: ['KeyI'],
   tiltDown: ['KeyK'],
   use: ['KeyE'], // and, at a terminal, moves the gate highlight right
-  apply: ['Enter', 'NumpadEnter'], // at a terminal, applies the highlighted gate; elsewhere, as E
+  apply: ['Enter', 'NumpadEnter', 'ArrowDown'], // Enter (or Down): at a terminal, applies the highlighted gate; tries a lock; elsewhere, as E
   selLeft: ['KeyQ', 'BracketLeft', 'Comma'], // q Q [ { , <
   selRight: ['BracketRight', 'Period'], // ] } . > (and E)
   torch: ['KeyF'],
@@ -2817,7 +2820,7 @@ function createInput(canvas, world) {
     const onControl = ev.target && ev.target.closest && ev.target.closest('button, a, summary, [role="button"]');
     if (onControl && (ev.code === 'Enter' || ev.code === 'Space')) return;
     if (!enabled && action !== 'pause' && action !== 'mute') return;
-    if (['left', 'right', 'jump', 'tiltUp', 'tiltDown'].includes(action) || ev.code === 'Space') ev.preventDefault();
+    if (['left', 'right', 'jump', 'tiltUp', 'tiltDown'].includes(action) || ev.code === 'Space' || ev.code === 'ArrowDown') ev.preventDefault(); // Down never scrolls the page
     if (down && !ev.repeat) pressed[action] = true;
     held[action] = down;
   }
@@ -4625,7 +4628,7 @@ function createRenderer(canvas) {
       ctx.arc(c.x, l.y - 13, 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, door.exposure / TORCH.dwell));
       ctx.stroke();
     }
-    if (door.near && !door.unlocked && G.mode === 'play') tag('E', center(l).x, l.y - 14 + (Math.sin(G.t * 5) * 2), C.torch);
+    if (door.near && !door.unlocked && G.mode === 'play') tag('↵', center(l).x, l.y - 14 + (Math.sin(G.t * 5) * 2), C.torch);
     if (door.deniedT > 0) {
       ctx.strokeStyle = C.bad;
       ctx.lineWidth = 2.5;
@@ -7609,7 +7612,8 @@ function starsOf(level) {
     { key: 'noFalls', text: 'No falls' },
   ];
   if (!level.deterministic) return stars;
-  if (level.shortest > 0) stars.push({ key: 'fewest', text: `Fewest gates (${level.shortest}), no luck` });
+  // `luckFree`: nothing on the level is random, so "no luck" would say nothing.
+  if (level.shortest > 0) stars.push({ key: 'fewest', text: `Fewest gates (${level.shortest})${level.luckFree ? '' : ', no luck'}` });
   if (level.beast) stars.push({ key: 'sure', text: level.beast.sureStar });
   else if (level.bonus && level.bonus.sequences) stars.push({ key: 'sequence', text: level.bonus.text });
   else if (level.noLuck) stars.push({ key: 'noLuck', text: 'Solved without luck' });
@@ -9277,8 +9281,9 @@ function startGame() {
     if (!G.intercom || G.mode !== 'play' || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const tag = ev.target && ev.target.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-    if ((ev.code === 'Enter' || ev.code === 'NumpadEnter') && intercomFront()) return; // Enter at the box: see update()
-    if (['KeyE', 'KeyX', 'Enter', 'NumpadEnter'].includes(ev.code)) clearIntercom();
+    const enter = ev.code === 'Enter' || ev.code === 'NumpadEnter' || ev.code === 'ArrowDown'; // Down is Enter
+    if (enter && intercomFront()) return; // Enter at the box: see update()
+    if (enter || ev.code === 'KeyE' || ev.code === 'KeyX') clearIntercom();
   });
 
   // The blackout: the exit unlocks, the building shakes, cables spark and fall from the ceiling,

@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-SXMoX93R2uX3iJNai2ULPugYA7OuY9bKvVc5vrq8GV4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-9kxmP1JT0wERNtzHjX+tbr7kUhkpTsPYQOC9Rdi/rwk='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -272,6 +272,8 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
 .circuit-svg[data-fit] { max-width: 100%; height: auto; }
 .module-head { display: flex; align-items: center; gap: 8px; }
 .module-head .plate { flex: 1; }
+/* Options: Show Circuit off hides the circuit and the Qiskit code altogether. */
+.lab.no-circuit #circuit-module, .lab.no-circuit #code-module { display: none !important; }
 .goal-module { gap: 4px; }
 /* Canister view (developer option): the held canister, enlarged, with its state over it. */
 .module.is-off { display: none; }
@@ -460,6 +462,13 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
                   <span class="opt-choices">
                     <label title="The flashlight points straight ahead, tilted with I and K."><input type="radio" name="opt-mouse" id="opt-mouse-off" value="off" checked> Off</label>
                     <label title="The mouse also aims the flashlight, while the pointer is over the game."><input type="radio" name="opt-mouse" id="opt-mouse-on" value="on"> On</label>
+                  </span>
+                </div>
+                <div class="opt-row" role="radiogroup" aria-labelledby="opt-circuit-name">
+                  <b class="opt-name" id="opt-circuit-name">Show Circuit</b>
+                  <span class="opt-choices">
+                    <label title="The circuit under the game, and this floor as Qiskit code in the rack."><input type="radio" name="opt-circuit" id="opt-circuit-on" value="on" checked> On</label>
+                    <label title="No circuit and no Qiskit code."><input type="radio" name="opt-circuit" id="opt-circuit-off" value="off"> Off</label>
                   </span>
                 </div>
                 <div class="opt-row" role="radiogroup" aria-labelledby="opt-hints-name">
@@ -668,11 +677,12 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
             <canvas id="lock-canvas" role="img" aria-label="The exit lock, magnified"></canvas>
           </div>
         </section>
-        <section class="module" aria-labelledby="mod-circuit-h">
+        <section class="module" id="circuit-module" aria-labelledby="mod-circuit-h">
           <div class="module-head">
             <h2 class="plate" id="mod-circuit-h">Circuit</h2>
-            <button type="button" class="key-btn mini" id="circuit-expand" aria-expanded="true">Collapse</button>
+            <button type="button" class="key-btn mini" id="circuit-expand" aria-expanded="true" aria-controls="circuit-body">Hide</button>
           </div>
+          <div id="circuit-body">
           <div class="circuit" id="circuit">
             <div class="circuit-fixed" id="circuit-labels"></div>
             <div class="circuit-scroll" id="circuit-gates" tabindex="0" aria-label="Gates applied so far, scrolls sideways"></div>
@@ -680,6 +690,7 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
           </div>
           <div class="sr-only" id="circuit-desc"></div>
           <p class="fine" id="stats">0 gates</p>
+          </div>
         </section>
 
         <section class="module" aria-labelledby="mod-probs-h">
@@ -6435,7 +6446,6 @@ function createPanel(dom) {
   let sequential = false;
   const log = [];
   const circuitModule = dom.circuitGates.closest('.module');
-  const home = { parent: circuitModule.parentElement, next: circuitModule.nextElementSibling };
 
   const look = (q) => (lamps.has(q.id) ? 'door' : q.role);
 
@@ -6609,16 +6619,18 @@ function createPanel(dom) {
       .join('');
   }
 
-  // Expanded (the default), the circuit moves under the game, where it has the full width.
+  // The circuit lives under the game, where it has the full width. Hide folds it away to its
+  // heading; Show brings it back.
+  const circuitBody = document.getElementById('circuit-body');
+  dom.dockPlay.closest('.left').appendChild(circuitModule);
+  circuitModule.classList.add('is-expanded');
   function setExpanded(on) {
     expanded = on;
-    if (on) dom.dockPlay.closest('.left').appendChild(circuitModule);
-    else home.parent.insertBefore(circuitModule, home.next);
-    circuitModule.classList.toggle('is-expanded', on);
-    dom.circuitExpand.textContent = on ? 'Collapse' : 'Expand';
+    circuitBody.hidden = !on;
+    dom.circuitExpand.textContent = on ? 'Hide' : 'Show';
     dom.circuitExpand.setAttribute('aria-expanded', on ? 'true' : 'false');
     lastOps = -1;
-    if (level && lastSnap) renderCircuit(lastSnap);
+    if (on && level && lastSnap) renderCircuit(lastSnap);
   }
   dom.circuitExpand.addEventListener('click', (ev) => {
     setExpanded(!expanded);
@@ -7125,6 +7137,8 @@ function createUI(dom, handlers) {
       tryCode();
     }
   });
+  const circuitRadios = Array.from(document.querySelectorAll('input[name="opt-circuit"]'));
+  for (const radio of circuitRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('showCircuit', radio.value === 'on'));
   const mouseRadios = Array.from(document.querySelectorAll('input[name="opt-mouse"]'));
   for (const radio of mouseRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('mouseAim', radio.value === 'on'));
   dom.devSwapDelay.addEventListener('input', () => handlers.dev('swapDelay', Number(dom.devSwapDelay.value)));
@@ -7231,6 +7245,8 @@ function createUI(dom, handlers) {
       for (const radio of torchRadios) radio.checked = radio.value === dev.torchMode;
       for (const radio of mouseRadios) radio.checked = (radio.value === 'on') === !!dev.mouseAim;
       for (const radio of hintRadios) radio.checked = (radio.value === 'on') === !!dev.autoHints;
+      for (const radio of circuitRadios) radio.checked = (radio.value === 'on') === !!dev.showCircuit;
+      dom.lab.classList.toggle('no-circuit', !dev.showCircuit);
       dom.devPhase.value = dev.phaseView;
       dom.devPhaseSize.value = dev.phaseSize;
       dom.devSwapDelay.value = String(dev.swapDelay);
@@ -7364,6 +7380,7 @@ const DEV_DEFAULTS = {
   torchMode: 'hold', // Options: 'hold' (F held shines) or 'switch' (F turns it on and off)
   mouseAim: false, // Options: the mouse aims the flashlight (over the game only); off by default
   autoHints: false, // Options: the Professor speaks by himself at each intercom reached (story mode)
+  showCircuit: true, // Options: the circuit under the game and the Qiskit code in the rack
   swapDelay: 3, // whole seconds between choosing SWAP and the platforms setting off (1 to 5), counted down
   panel: 'right',
   circuitRight: false,
@@ -9087,13 +9104,17 @@ function startGame() {
     const near = intercomNear();
     for (const i of room.intercoms) i.near = i === near;
     const pl = G.player;
-    if (G.intercom || G.titleCard || !pl.onGround) return;
+    if (G.titleCard || !pl.onGround) return;
     const cx = pl.x + PLAYER.w / 2;
     const feet = pl.y + PLAYER.h;
     for (const i of room.intercoms) {
       if (i.heard || !(i.auto || G.dev.autoHints)) continue;
       const [x0, x1] = i.zone || [i.x - 60, i.x + 60];
       if (cx >= x0 && cx <= x1 && Math.abs(feet - i.y) < 6) {
+        // Another intercom's bubble still up (an old "That was lucky!", say) gives way to this
+        // one once it has been read for a moment; until then this one waits its turn.
+        if (G.intercom && (G.intercom.box === i || G.intercom.t < 1)) break;
+        if (G.intercom) clearIntercom();
         speak(i, i.lines);
         break;
       }
@@ -10279,7 +10300,7 @@ function startGame() {
       );
     }
     else if (d && d.open && (d.key || d.item)) ui.setPrompt('The exit is open. Walk through it.');
-    else ui.setPrompt('Walk with <b>&larr;</b> <b>&rarr;</b>, jump with <b>Space</b>, and use terminals with <b>E</b>. The goal is at the top of the panel.');
+    else ui.setPrompt('Walk with <b>&larr;</b> <b>&rarr;</b>, jump with <b>Space</b>, and apply gates at a terminal with <b>Enter</b>. The goal is at the top of the panel.');
   }
 
   function update(dt) {

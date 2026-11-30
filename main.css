@@ -256,6 +256,8 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
 .circuit-svg[data-fit] { max-width: 100%; height: auto; }
 .module-head { display: flex; align-items: center; gap: 8px; }
 .module-head .plate { flex: 1; }
+/* Options: Show Circuit off hides the circuit and the Qiskit code altogether. */
+.lab.no-circuit #circuit-module, .lab.no-circuit #code-module { display: none !important; }
 .goal-module { gap: 4px; }
 /* Canister view (developer option): the held canister, enlarged, with its state over it. */
 .module.is-off { display: none; }

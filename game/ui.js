@@ -315,6 +315,8 @@ export function createUI(dom, handlers) {
       tryCode();
     }
   });
+  const circuitRadios = Array.from(document.querySelectorAll('input[name="opt-circuit"]'));
+  for (const radio of circuitRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('showCircuit', radio.value === 'on'));
   const mouseRadios = Array.from(document.querySelectorAll('input[name="opt-mouse"]'));
   for (const radio of mouseRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('mouseAim', radio.value === 'on'));
   dom.devSwapDelay.addEventListener('input', () => handlers.dev('swapDelay', Number(dom.devSwapDelay.value)));
@@ -421,6 +423,8 @@ export function createUI(dom, handlers) {
       for (const radio of torchRadios) radio.checked = radio.value === dev.torchMode;
       for (const radio of mouseRadios) radio.checked = (radio.value === 'on') === !!dev.mouseAim;
       for (const radio of hintRadios) radio.checked = (radio.value === 'on') === !!dev.autoHints;
+      for (const radio of circuitRadios) radio.checked = (radio.value === 'on') === !!dev.showCircuit;
+      dom.lab.classList.toggle('no-circuit', !dev.showCircuit);
       dom.devPhase.value = dev.phaseView;
       dom.devPhaseSize.value = dev.phaseSize;
       dom.devSwapDelay.value = String(dev.swapDelay);

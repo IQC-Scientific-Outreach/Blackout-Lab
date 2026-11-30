@@ -50,6 +50,7 @@ const DEV_DEFAULTS = {
   torchMode: 'hold', // Options: 'hold' (F held shines) or 'switch' (F turns it on and off)
   mouseAim: false, // Options: the mouse aims the flashlight (over the game only); off by default
   autoHints: false, // Options: the Professor speaks by himself at each intercom reached (story mode)
+  showCircuit: true, // Options: the circuit under the game and the Qiskit code in the rack
   swapDelay: 3, // whole seconds between choosing SWAP and the platforms setting off (1 to 5), counted down
   panel: 'right',
   circuitRight: false,
@@ -1773,13 +1774,17 @@ export function startGame() {
     const near = intercomNear();
     for (const i of room.intercoms) i.near = i === near;
     const pl = G.player;
-    if (G.intercom || G.titleCard || !pl.onGround) return;
+    if (G.titleCard || !pl.onGround) return;
     const cx = pl.x + PLAYER.w / 2;
     const feet = pl.y + PLAYER.h;
     for (const i of room.intercoms) {
       if (i.heard || !(i.auto || G.dev.autoHints)) continue;
       const [x0, x1] = i.zone || [i.x - 60, i.x + 60];
       if (cx >= x0 && cx <= x1 && Math.abs(feet - i.y) < 6) {
+        // Another intercom's bubble still up (an old "That was lucky!", say) gives way to this
+        // one once it has been read for a moment; until then this one waits its turn.
+        if (G.intercom && (G.intercom.box === i || G.intercom.t < 1)) break;
+        if (G.intercom) clearIntercom();
         speak(i, i.lines);
         break;
       }
@@ -2965,7 +2970,7 @@ export function startGame() {
       );
     }
     else if (d && d.open && (d.key || d.item)) ui.setPrompt('The exit is open. Walk through it.');
-    else ui.setPrompt('Walk with <b>&larr;</b> <b>&rarr;</b>, jump with <b>Space</b>, and use terminals with <b>E</b>. The goal is at the top of the panel.');
+    else ui.setPrompt('Walk with <b>&larr;</b> <b>&rarr;</b>, jump with <b>Space</b>, and apply gates at a terminal with <b>Enter</b>. The goal is at the top of the panel.');
   }
 
   function update(dt) {

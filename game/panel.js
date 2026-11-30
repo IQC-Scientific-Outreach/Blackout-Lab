@@ -124,7 +124,6 @@ export function createPanel(dom) {
   let sequential = false;
   const log = [];
   const circuitModule = dom.circuitGates.closest('.module');
-  const home = { parent: circuitModule.parentElement, next: circuitModule.nextElementSibling };
 
   const look = (q) => (lamps.has(q.id) ? 'door' : q.role);
 
@@ -298,16 +297,18 @@ export function createPanel(dom) {
       .join('');
   }
 
-  // Expanded (the default), the circuit moves under the game, where it has the full width.
+  // The circuit lives under the game, where it has the full width. Hide folds it away to its
+  // heading; Show brings it back.
+  const circuitBody = document.getElementById('circuit-body');
+  dom.dockPlay.closest('.left').appendChild(circuitModule);
+  circuitModule.classList.add('is-expanded');
   function setExpanded(on) {
     expanded = on;
-    if (on) dom.dockPlay.closest('.left').appendChild(circuitModule);
-    else home.parent.insertBefore(circuitModule, home.next);
-    circuitModule.classList.toggle('is-expanded', on);
-    dom.circuitExpand.textContent = on ? 'Collapse' : 'Expand';
+    circuitBody.hidden = !on;
+    dom.circuitExpand.textContent = on ? 'Hide' : 'Show';
     dom.circuitExpand.setAttribute('aria-expanded', on ? 'true' : 'false');
     lastOps = -1;
-    if (level && lastSnap) renderCircuit(lastSnap);
+    if (on && level && lastSnap) renderCircuit(lastSnap);
   }
   dom.circuitExpand.addEventListener('click', (ev) => {
     setExpanded(!expanded);

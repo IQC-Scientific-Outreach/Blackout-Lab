@@ -72,6 +72,13 @@
                     <label title="The mouse also aims the flashlight, while the pointer is over the game."><input type="radio" name="opt-mouse" id="opt-mouse-on" value="on"> On</label>
                   </span>
                 </div>
+                <div class="opt-row" role="radiogroup" aria-labelledby="opt-circuit-name">
+                  <b class="opt-name" id="opt-circuit-name">Show Circuit</b>
+                  <span class="opt-choices">
+                    <label title="The circuit under the game, and this floor as Qiskit code in the rack."><input type="radio" name="opt-circuit" id="opt-circuit-on" value="on" checked> On</label>
+                    <label title="No circuit and no Qiskit code."><input type="radio" name="opt-circuit" id="opt-circuit-off" value="off"> Off</label>
+                  </span>
+                </div>
                 <div class="opt-row" role="radiogroup" aria-labelledby="opt-hints-name">
                   <b class="opt-name" id="opt-hints-name">Automatic Hints</b>
                   <span class="opt-choices">
@@ -278,11 +285,12 @@
             <canvas id="lock-canvas" role="img" aria-label="The exit lock, magnified"></canvas>
           </div>
         </section>
-        <section class="module" aria-labelledby="mod-circuit-h">
+        <section class="module" id="circuit-module" aria-labelledby="mod-circuit-h">
           <div class="module-head">
             <h2 class="plate" id="mod-circuit-h">Circuit</h2>
-            <button type="button" class="key-btn mini" id="circuit-expand" aria-expanded="true">Collapse</button>
+            <button type="button" class="key-btn mini" id="circuit-expand" aria-expanded="true" aria-controls="circuit-body">Hide</button>
           </div>
+          <div id="circuit-body">
           <div class="circuit" id="circuit">
             <div class="circuit-fixed" id="circuit-labels"></div>
             <div class="circuit-scroll" id="circuit-gates" tabindex="0" aria-label="Gates applied so far, scrolls sideways"></div>
@@ -290,6 +298,7 @@
           </div>
           <div class="sr-only" id="circuit-desc"></div>
           <p class="fine" id="stats">0 gates</p>
+          </div>
         </section>
 
         <section class="module" aria-labelledby="mod-probs-h">

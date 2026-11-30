@@ -300,6 +300,7 @@ async function main() {
   const storyOffered = await page.$$eval('#title-floors:not([hidden]) button.story', nameOf);
   if (storyOffered[0] !== '0. The Lobby') throw new Error(`"Skip to floor" should list story mode, from Level 0: ${JSON.stringify(storyOffered)}`);
   if (offered.length !== 7 || offered[6] !== '7. Lights Out') throw new Error(`"Skip to floor" should list the seven floors: ${JSON.stringify(offered)}`);
+  if (await page.isHidden('#title-floors')) await page.click('#btn-floors');
   await page.click('#title-floors button[data-floor="0"]');
   await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 0);
   if (await page.$('#opt-motion')) throw new Error('the reduce-motion option should be gone');
@@ -312,8 +313,8 @@ async function main() {
   });
   await page.waitForTimeout(120);
   await shot('01-superposition');
-  // The circuit starts expanded: under the game, drawn whole, with its Qiskit code left in the rack.
-  // Collapse puts it (and the code) back in the rack.
+  // The circuit sits under the game, drawn whole, with its Qiskit code left in the rack.
+  // Hide folds it away (it stays under the game); Show brings it back.
   const circuitBox = () =>
     page.evaluate(() => {
       const mod = document.getElementById('circuit').closest('.module');
@@ -323,20 +324,21 @@ async function main() {
         under: !!mod.closest('.left'),
         fits: gates.scrollWidth <= gates.clientWidth + 1,
         label: document.getElementById('circuit-expand').textContent,
+        shown: !document.getElementById('circuit-body').hidden,
         codeInRack: !!code.closest('.rack') && !!code.offsetParent,
         goalFirst: document.querySelector('.rack-inner > .module:not([hidden])').contains(document.getElementById('goal')),
       };
     });
   let box = await circuitBox();
-  if (!box.under || !box.fits || box.label !== 'Collapse' || !box.codeInRack || !box.goalFirst) throw new Error(`expanded circuit by default: ${JSON.stringify(box)}`);
+  if (!box.under || !box.fits || box.label !== 'Hide' || !box.shown || !box.codeInRack || !box.goalFirst) throw new Error(`circuit shown under the game by default: ${JSON.stringify(box)}`);
   await shot('01b-circuit-expanded');
   await page.click('#circuit-expand');
   box = await circuitBox();
-  if (box.under || box.label !== 'Expand' || !box.codeInRack) throw new Error(`collapsed circuit: ${JSON.stringify(box)}`);
+  if (!box.under || box.shown || box.label !== 'Show' || !box.codeInRack) throw new Error(`hidden circuit: ${JSON.stringify(box)}`);
   await page.click('#circuit-expand');
   box = await circuitBox();
-  if (!box.under || box.label !== 'Collapse') throw new Error(`expanded again: ${JSON.stringify(box)}`);
-  report.push('the circuit starts expanded under the game, the Qiskit code and the goal stay in the rack, and Collapse/Expand both work');
+  if (!box.under || !box.shown || box.label !== 'Hide') throw new Error(`shown again: ${JSON.stringify(box)}`);
+  report.push('the circuit sits under the game, the Qiskit code and the goal stay in the rack, and Hide/Show both work');
   await step('floor 1', async () => {
     let tries = 1;
     while ((await bot.observe('A')) !== 1) {
@@ -856,13 +858,13 @@ async function main() {
   await shot('15b-bonus-cleared');
   // The Main menu button stays usable on the cleared-floor screen (the rest of the page is inert).
   if (await page.evaluate(() => { const m = document.getElementById('btn-menu'); return m.disabled || !!m.closest('[inert]'); })) throw new Error('Main menu should be clickable on the cleared-floor screen');
-  // ...and so are the rack's notes and the circuit's Collapse / Expand.
+  // ...and so are the rack's notes and the circuit's Hide / Show.
   const toggled = [await page.textContent('#circuit-expand')];
   await page.click('#circuit-expand', { timeout: 3000 });
   toggled.push(await page.textContent('#circuit-expand'));
   await page.click('#circuit-expand', { timeout: 3000 });
   toggled.push(await page.textContent('#circuit-expand'));
-  if (toggled[0] === toggled[1] || toggled[0] !== toggled[2]) throw new Error(`the circuit should collapse and expand on the cleared-floor screen: ${toggled}`);
+  if (toggled[0] === toggled[1] || toggled[0] !== toggled[2]) throw new Error(`the circuit should hide and show on the cleared-floor screen: ${toggled}`);
   if (await page.evaluate(() => !!document.querySelector('.rack-inner').closest('[inert]'))) throw new Error('the lab notes should scroll on the cleared-floor screen');
   report.push('on the cleared-floor screen, Main menu, the circuit toggle and the lab notes all work');
   if ((await page.textContent('#btn-next')) !== 'Next bonus level') throw new Error('bonus level 1 should lead on to the next bonus level');
@@ -1874,6 +1876,47 @@ async function main() {
   await page.press('#opt-code', 'Enter');
   if (!/All levels unlocked/.test(await page.textContent('#opt-code-status'))) throw new Error('QUBIT should unlock every level');
   report.push('Options: Automatic Hints off by default and switchable; a wrong code refused, "qUbIt" unlocked every level');
+
+  // Show Circuit (Options): Off hides the circuit and the Qiskit code altogether.
+  if (!(await page.isChecked('#opt-circuit-on'))) throw new Error('Show Circuit should be on by default');
+  await page.check('#opt-circuit-off');
+  if (await page.isHidden('#title-floors')) await page.click('#btn-floors');
+  await page.click('#title-floors button[data-floor="0"]');
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 0);
+  const circuitShown = () => page.evaluate(() => ['circuit-module', 'code-module'].map((id) => getComputedStyle(document.getElementById(id)).display !== 'none'));
+  if ((await circuitShown()).some(Boolean)) throw new Error('Show Circuit off should hide the circuit and the code');
+  await page.click('#btn-menu');
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'title');
+  if (!(await page.isVisible('#opt-circuit-on'))) await page.click('#options summary');
+  await page.check('#opt-circuit-on');
+  if (await page.isHidden('#title-floors')) await page.click('#btn-floors');
+  await page.click('#title-floors button[data-floor="0"]');
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 0);
+  if (!(await circuitShown()).every(Boolean)) throw new Error('Show Circuit on should bring them back');
+  report.push('Options: Show Circuit off hid the circuit and the Qiskit code, on brought them back');
+
+  // Automatic Hints on: an intercom reached while another's bubble is still up (Level 1's "That
+  // was lucky!" as the player crosses to T2) takes over once that bubble has been read a moment.
+  await page.click('#btn-menu');
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'title');
+  if (!(await page.isVisible('#opt-hints-on'))) await page.click('#options summary');
+  await page.check('#opt-hints-on');
+  if (await page.isHidden('#title-floors')) await page.click('#btn-floors');
+  await page.click('#title-floors button[data-floor="16"]');
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 16);
+  await step('automatic hints', async () => {
+    const g = bot.G();
+    g.titleCard = null;
+    g.room.intercoms[0].heard = true;
+    g.intercom = { box: g.room.intercoms[0], lines: ['That was lucky!'], index: 0, t: 0 };
+    Object.assign(g.player, { x: 333, y: 340 - 32, vx: 0, vy: 0 }); // on T2's stand, by its intercom
+    await bot.until(() => g.intercom && g.intercom.box.id === 'I2', 3000, "T2's intercom to take over");
+    return 'Automatic Hints: the intercom before T2 spoke even with the last bubble ("That was lucky!") still up';
+  });
+  await page.click('#btn-menu');
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'title');
+  if (!(await page.isVisible('#opt-hints-off'))) await page.click('#options summary');
+  await page.check('#opt-hints-off');
 
   // The title keeps the stars and best times earned above; Reset game (two clicks) clears them.
   if (await page.evaluate(() => window.blackoutLab.state.mode !== 'title')) await page.click('#btn-menu');

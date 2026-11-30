@@ -1737,23 +1737,24 @@ async function main() {
     const stand = g.room.solids[2];
     await jumpTo({ x: stand.x, w: 60, y: stand.y }, A.x + A.w - 12);
     await bot.until(() => g.intercom && g.intercom.box.id === 'I2', 2000, 'the second intercom message');
-    // At T2: X on C, then SWAP. Both start lowered; afterwards B (by the stairs) is raised and C
-    // lowered: a step up from the high platform onto C, then B, then the landing.
+    // At T2: X on C, then SWAP. Both start lowered, level with each other; afterwards B (by the
+    // landing) is raised and C lowered: a step up from the high platform onto C, then B, then the landing.
     const T2 = g.room.terminals.find((t) => t.id === 'T2');
     await bot.walkTo(T2.x);
     await bot.until(() => g.passive === T2, 2000, 'T2 to show its gates');
-    if (!g.intercom || !/flip the nearest platform, then try swapping them/.test(g.intercom.lines[g.intercom.index])) throw new Error('the second message should be up');
+    if (!g.intercom || !/flip the nearest platform, then try swapping them\. You can select different operations with the number keys or by clicking at the terminal\./.test(g.intercom.lines[g.intercom.index])) throw new Error('the second message should be up');
     await bot.terminal('T2', [1, 2]);
     if (g.intercom) throw new Error('using a terminal should clear the bubble');
     const [B, C] = [bot.platform('B'), bot.platform('C')];
     if (B.state !== 1 || C.state !== 0) throw new Error(`X on C then SWAP should leave B 1 and C 0: ${B.state} ${C.state}`);
-    await jumpTo(C, stand.x + 10);
-    await jumpTo(B, C.x + 10);
-    await jumpTo(g.room.solids[1], B.x + 10);
+    if (B.y0 !== C.y0 || B.y1 !== C.y1) throw new Error('B and C should be level with each other');
+    await jumpTo(C, stand.x + stand.w - 10);
+    await jumpTo(B, C.x + C.w - 10);
+    await jumpTo(g.room.solids[1], B.x + B.w - 10);
     await bot.until(() => g.intercom && g.intercom.box.id === 'I3', 2000, 'the lock message');
-    // The landing is reached from the right, so its intercom stands to the right of T3, met first.
+    // Everything runs left to right, so each intercom stands just left of its terminal, met first.
     const I3 = g.room.intercoms[2];
-    if (!(I3.x > g.room.terminals[2].x) || I3.term !== 'T3') throw new Error('the landing intercom should stand just right of T3');
+    if (!(I3.x < g.room.terminals[2].x) || I3.term !== 'T3') throw new Error('the landing intercom should stand just left of T3');
     await bot.tap('KeyH');
     out.push('X raised A; X on C and SWAP left B raised and C lowered, steps up to the stair landing (real jumps)');
     await bot.terminal('T3', [1]);

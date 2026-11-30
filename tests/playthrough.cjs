@@ -226,11 +226,11 @@ function installBot() {
     const d = G().door;
     const left = d.x - 32 - (30 + d.lock.length * 20);
     await walkTo((left + d.x + 22) / 2);
-    // A lock whose lamps are certain and match the key opens by itself (no E needed).
+    // A lock whose lamps are certain and match the key opens by itself (no Enter needed).
     if (d.unlocked) return true;
     await until(() => d.unlocked || (d.near && d.deniedT <= 0 && !d.pending), 4000, 'stand at the lock');
     if (d.unlocked) return true;
-    await tap('KeyE');
+    await tap('Enter'); // Enter tries a lock
     await until(() => d.unlocked || (d.deniedT > 0 && !d.pending), 6000, 'the lock to answer');
     return d.unlocked;
   }
@@ -1737,25 +1737,25 @@ async function main() {
     const stand = g.room.solids[2];
     await jumpTo({ x: stand.x, w: 60, y: stand.y }, A.x + A.w - 12);
     await bot.until(() => g.intercom && g.intercom.box.id === 'I2', 2000, 'the second intercom message');
-    // SWAP from the terminal's screen (key 1), then on to C during the countdown.
+    // At T2: X on C, then SWAP. Both start lowered; afterwards B (by the stairs) is raised and C
+    // lowered: a step up from the high platform onto C, then B, then the landing.
     const T2 = g.room.terminals.find((t) => t.id === 'T2');
     await bot.walkTo(T2.x);
-    await bot.until(() => g.passive === T2, 2000, 'T2 to show its gate');
-    if (!g.intercom) throw new Error('the second message should still be up');
-    await bot.tap('Enter');
-    await bot.until(() => g.swap, 2000, 'the swap countdown');
+    await bot.until(() => g.passive === T2, 2000, 'T2 to show its gates');
+    if (!g.intercom || !/flip the nearest platform, then try swapping them/.test(g.intercom.lines[g.intercom.index])) throw new Error('the second message should be up');
+    await bot.terminal('T2', [1, 2]);
     if (g.intercom) throw new Error('using a terminal should clear the bubble');
-    const C = bot.platform('C');
-    await jumpTo(C, stand.x + 30); // on C before the swap delay runs out
-    await bot.until(() => Math.abs(C.x - 280) < 1 && Math.abs(C.y - 200) < 1, 8000, 'C to carry the player across');
-    if (Math.abs(pl.y + 32 - C.y) > 2) throw new Error('the player should ride C across');
-    await jumpTo(g.room.solids[1], C.x + 10);
+    const [B, C] = [bot.platform('B'), bot.platform('C')];
+    if (B.state !== 1 || C.state !== 0) throw new Error(`X on C then SWAP should leave B 1 and C 0: ${B.state} ${C.state}`);
+    await jumpTo(C, stand.x + 10);
+    await jumpTo(B, C.x + 10);
+    await jumpTo(g.room.solids[1], B.x + 10);
     await bot.until(() => g.intercom && g.intercom.box.id === 'I3', 2000, 'the lock message');
     // The landing is reached from the right, so its intercom stands to the right of T3, met first.
     const I3 = g.room.intercoms[2];
     if (!(I3.x > g.room.terminals[2].x) || I3.term !== 'T3') throw new Error('the landing intercom should stand just right of T3');
     await bot.tap('KeyH');
-    out.push('X raised A, SWAP carried the player across on C, onto the stair landing (real jumps)');
+    out.push('X raised A; X on C and SWAP left B raised and C lowered, steps up to the stair landing (real jumps)');
     await bot.terminal('T3', [1]);
     const d = g.door;
     await bot.until(() => g.blackout, 2000, 'the blackout');

@@ -576,12 +576,14 @@ export const STORY_LEVELS = [
     ],
     platforms: [
       { q: 'A', x: 330, w: 84, y0: 452, y1: 380, need: 1 },
-      { q: 'B', x: 280, w: 80, y0: 200, y1: 120, need: 0 }, // by the stairs
-      { q: 'C', x: 480, w: 80, y0: 230, y1: 150, need: 0 }, // an easy jump up from the high platform
+      // The way to the stairs: C lowered (a step up from the high platform), then B raised, then the
+      // landing. Both start lowered; T2 has only X on C and SWAP: X on C, then SWAP, gives B 1 and C 0.
+      { q: 'B', x: 276, w: 68, y0: 290, y1: 210, need: 1 }, // nearer the stairs
+      { q: 'C', x: 377, w: 68, y0: 255, y1: 175, need: 0 }, // beside the high platform
     ],
     terminals: [
       { id: 'T1', x: 200, y: 470, ops: [{ gate: 'x', q: ['A'] }] },
-      { id: 'T2', x: 640, y: 300, ops: [{ gate: 'swap', q: ['B', 'C'] }] },
+      { id: 'T2', x: 640, y: 300, ops: [{ gate: 'x', q: ['C'] }, { gate: 'swap', q: ['B', 'C'] }] },
       { id: 'T3', x: 60, y: 170, ops: [{ gate: 'x', q: ['D'] }] },
     ],
     intercoms: [
@@ -594,7 +596,7 @@ export const STORY_LEVELS = [
         // At T1, the Professor moves on to how to use it (and H at this box says so from then on).
         then: { at: 'T1', lines: ["Use the terminal to flip the platform's state with an X gate. Stand in front of it and press 1 or Enter to apply the gate."] },
       },
-      { id: 'I2', x: 605, y: 300, zone: [455, 960], lines: ['Oh dear, that is a long jump. Try swapping these two platforms and jumping on while they move.'] },
+      { id: 'I2', x: 605, y: 300, zone: [455, 960], lines: ['Oh dear, that is a long jump. Use the terminal to flip the nearest platform, then try swapping them. You can select different operations with the number keys or by clicking.'] },
       { id: 'I3', x: 95, y: 170, zone: [0, 260], lines: ['Looks like it is locked, perhaps if you use the terminal to change the code to "1" it will open?'] },
     ],
     blackout: {
@@ -606,13 +608,13 @@ export const STORY_LEVELS = [
       { type: 'entrance', x: 32, y: 470 },
       { type: 'sign', x: 186, y: 66, lines: ['STAIRS'] },
     ],
-    shortest: 3,
+    shortest: 4, // X on A; X on C and SWAP; X on the lock lamp
     deterministic: true,
     goal: 'Make your way to the stairs at the top left.',
     concept:
       'X flips a qubit with certainty: a lowered platform rises. SWAP exchanges two qubits, so the platforms trade places. A lock reads its lamps: set them to match the key and it opens.',
     hints: [],
-    takeaway: 'X flipped a platform, SWAP traded two of them, and an X on the lock lamp set the key. Then the lights went out.',
+    takeaway: 'X flipped a platform, then an X and a SWAP set two platforms the way round you needed, and an X on the lock lamp set the key. Then the lights went out.',
   },
   {
     // Started from floor 1 (Superposition): the same idea, with the flashlight found on the floor

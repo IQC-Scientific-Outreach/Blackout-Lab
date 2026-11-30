@@ -2901,7 +2901,7 @@ export function startGame() {
     if (!hit) return '';
     if (hit.type === 'npc') return `Press <b>E</b> to talk to ${esc(hit.obj.name)}.`;
     if (hit.type === 'portal') return `Press <b>E</b> to go through the door marked ${esc(hit.obj.label)}.`;
-    if (hit.type === 'lock') return 'Press <b>E</b> to try the lock.';
+    if (hit.type === 'lock') return 'Press <b>Enter</b> to try the lock.';
     if (hit.type === 'cat') return 'Press <b>E</b> to pet the cat.';
     const term = hit.obj;
     if (term.port && !carrying()) {
@@ -2966,8 +2966,8 @@ export function startGame() {
       const byHand = d.byHand || G.torch.battery === 'dead';
       ui.setPrompt(
         byHand
-          ? 'The exit is locked. Press <b>E</b> at the <b>lock panel</b> to test the key.'
-          : 'The exit is locked. Shine the flashlight on the <b>lock panel</b> beside it, or press <b>E</b> there.'
+          ? 'The exit is locked. Press <b>Enter</b> at the <b>lock panel</b> to test the key.'
+          : 'The exit is locked. Shine the flashlight on the <b>lock panel</b> beside it, or press <b>Enter</b> there.'
       );
     }
     else if (d && d.open && (d.key || d.item)) ui.setPrompt('The exit is open. Walk through it.');
@@ -3090,7 +3090,12 @@ export function startGame() {
       input.take('selLeft');
       input.take('selRight');
     }
-    if (takeUse() && hit) {
+    // Enter tries a lock (E is the gate highlight's partner, with Q); E or Enter does the rest.
+    const pressedE = input.take('use');
+    const pressedEnter = input.take('apply');
+    if (hit && hit.type === 'lock') {
+      if (pressedEnter) tryDoor();
+    } else if ((pressedE || pressedEnter) && hit) {
       if (hit.type === 'terminal' && hit.obj.quick) quickTerminal(hit.obj);
       else if (hit.type === 'terminal') useTerminal(hit.obj);
       else if (hit.type === 'npc') {
@@ -3099,8 +3104,7 @@ export function startGame() {
       } else if (hit.type === 'portal') {
         enterRoom(hit.obj);
         return;
-      } else if (hit.type === 'lock') tryDoor();
-      else if (hit.type === 'cat') petCat();
+      } else if (hit.type === 'cat') petCat();
       if (G.mode !== 'play') return;
     }
     if (story().tick) story().tick(storyCtx(null), dt);

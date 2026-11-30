@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-nLEHb0jyVoBS6JRveqGMEytz0rj/3MNB0kXfeiLdXCk='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-lRb4Zf1rl/qkIPDB/PSCyK5fHiJNF/+Ark7x631PRV0='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -1294,16 +1294,17 @@ const BEAST = {
 //   lit        the room starts with its lights on (no darkness until a blackout)
 //   flashlight { x, y }: the flashlight, lying on the floor (with torch: 'none'); walking over picks it up
 //   events     the Professor's answers to what happens: see the story level that uses them
-//   intercoms  { id, x, y, lines, auto?, zone?, then?, image? }  (image: 'phase-dials' shows two dials, + and -): a speaker box on the wall at x, over the surface
-//              at y. Near it, H calls the Professor, who says `lines`, one radio bubble each.
-//              Put it just before a terminal, on the side the player walks in from (usually the left;
-//              the right on the lobby's landing), within 50 px on its surface, so players meet it
-//              first; H then also calls him from anywhere the terminal can be used.
-//              auto: he speaks by himself the first time the player is in `zone` ([x0, x1] on that
-//              surface; within 60 px of the box if not given). With Automatic Hints on (Options),
-//              every intercom does that. then: { at, lines }: when the player first stands at
-//              terminal `at`, he says `lines` instead (cutting off what he was saying), and from
-//              then on that is what this intercom says.
+//   intercoms  { id, x, y, lines, zone?, then?, image? }: a speaker box on the wall at x, over the
+//              surface at y. Near it, H (or Enter right in front) calls the Professor, who says
+//              `lines`, one radio bubble each. Put it just before a terminal, on the side the player
+//              walks in from (usually the left; the right on the lobby's landing), within 50 px on
+//              its surface, so players meet it first; H then also calls him from anywhere the
+//              terminal can be used. With Automatic Hints on (Options) he also speaks by himself the
+//              first time the player is in `zone` ([x0, x1] on that surface; within 60 px of the box
+//              if not given); otherwise only when called. then: { at, lines }: from when the player
+//              first stands at terminal `at`, this intercom says `lines` (with Automatic Hints on, he
+//              says it then, cutting off what he was saying). image: 'phase-dials' shows two phase
+//              dials, + and -, in the bubble.
 //   blackout   { from, lines }: when the exit unlocks (it opens at once), the building shakes,
 //              cables fall, the lights go out, and intercom `from` says `lines`.
 const STORY_LEVELS = [
@@ -1344,14 +1345,13 @@ const STORY_LEVELS = [
         id: 'I1',
         x: 110,
         y: 470,
-        auto: true,
         zone: [0, 300],
         lines: ["Thank heavens you're here! We're almost ready for the experiment, please make your way to the stairs. You'll need to use the terminals to flip some platforms to get here."],
         // At T1, the Professor moves on to how to use it (and H at this box says so from then on).
         then: { at: 'T1', lines: ["Use the terminal to flip the platform's state with an X gate. Stand in front of it and press 1 or Enter to apply the gate."] },
       },
-      { id: 'I2', x: 605, y: 300, auto: true, zone: [455, 960], lines: ['Oh dear, that is a long jump. Try swapping these two platforms and jumping on while they move.'] },
-      { id: 'I3', x: 95, y: 170, auto: true, zone: [0, 260], lines: ['Looks like it is locked, perhaps if you use the terminal to change the code to "1" it will open?'] },
+      { id: 'I2', x: 605, y: 300, zone: [455, 960], lines: ['Oh dear, that is a long jump. Try swapping these two platforms and jumping on while they move.'] },
+      { id: 'I3', x: 95, y: 170, zone: [0, 260], lines: ['Looks like it is locked, perhaps if you use the terminal to change the code to "1" it will open?'] },
     ],
     blackout: {
       from: 'I3',
@@ -1409,7 +1409,6 @@ const STORY_LEVELS = [
         id: 'I1',
         x: 50,
         y: 440,
-        auto: true,
         zone: [0, 170],
         lines: ['Uh-oh, these platforms are in a quantum superposition. Take the flashlight to measure them and collapse to one state or the other.'],
       },
@@ -1484,7 +1483,6 @@ const STORY_LEVELS = [
         id: 'I1',
         x: 40,
         y: 440,
-        auto: true,
         zone: [0, 130],
         lines: ['These two qubits are both in superposition, but something seems a little different about them. Try using the terminal to see what the Hadamard does to each.'],
       },
@@ -1492,7 +1490,6 @@ const STORY_LEVELS = [
         id: 'I2',
         x: 393,
         y: 330,
-        auto: true,
         zone: [378, 463],
         lines: ['We have an X and a Hadamard here, and need to raise the platform. Maybe if we get it out of the superposition state, the X gate can do the rest?'],
       },
@@ -1500,7 +1497,6 @@ const STORY_LEVELS = [
         id: 'I3',
         x: 622,
         y: 230,
-        auto: true,
         zone: [607, 692],
         lines: ["The Z gate doesn't seem to do much, but changes something about the superposition. Maybe it changes how it reacts to the Hadamard?"],
       },
@@ -1508,7 +1504,6 @@ const STORY_LEVELS = [
         id: 'I4',
         x: 856,
         y: 135,
-        auto: true,
         zone: [836, 960],
         image: 'phase-dials', // the bubble shows two phase dials, + and -
         lines: ['Great job! There are many possible superposition states that have a different phase. Keep an eye on the dials representing the phase.'],
@@ -4156,13 +4151,13 @@ function createRenderer(canvas) {
 
   // Phase animation (Options): a superposed platform's two dashed outlines shift between the
   // superposition blue and orange (not the yellow of state 1, so a shifting outline does not read
-  // as leaning towards 1), half a cycle a second, at an even brightness: the orange is dimmer, so
-  // the blue is drawn a little see-through to match it, in step with the qubit's coherence (an
-  // outline with no phase to show keeps the plain blue). The raised outline runs behind the
-  // lowered one by the phase: together for +X, opposite for -X, a quarter beat apart for +Y and
-  // -Y. How far they shift is the coherence: fully for any one-qubit superposition, not at all for
-  // a qubit entangled to the full (on its own, a mixture).
-  const PHASE_ANIM = { hz: 0.5, depth: 0.85, blue: [94, 230, 255], orange: [255, 168, 96], blueAlpha: 0.757 };
+  // as leaning towards 1), half a cycle a second. The orange is as bright as an orange can be
+  // while still reading as orange (about 86% of the blue's luminance; any brighter and it turns
+  // peach, towards state 1's yellow), so the blue is drawn as it always is. The raised outline
+  // runs behind the lowered one by the phase: together for +X, opposite for -X, a quarter beat
+  // apart for +Y and -Y. How far they shift is the qubit's coherence: fully for any one-qubit
+  // superposition, not at all for a qubit entangled to the full (on its own, a mixture).
+  const PHASE_ANIM = { hz: 0.5, depth: 0.85, blue: [94, 230, 255], orange: [255, 184, 112] };
   function phaseStroke(G, p, state) {
     if (!G.dev || !G.dev.phaseAnim || !G.q || p.state !== null) return C.qubit;
     const [bx, by] = G.q.bloch[p.qi];
@@ -4173,8 +4168,7 @@ function createRenderer(canvas) {
     const theta = 2 * Math.PI * PHASE_ANIM.hz * G.t - (state ? Math.atan2(by, bx) : 0);
     const w = PHASE_ANIM.depth * coherence * (1 - Math.cos(theta)) / 2;
     const c = PHASE_ANIM.blue.map((v, i) => Math.round(v + (PHASE_ANIM.orange[i] - v) * w));
-    const a0 = 1 - (1 - PHASE_ANIM.blueAlpha) * coherence; // the blue's opacity at this coherence
-    return `rgba(${c[0]},${c[1]},${c[2]},${(a0 + (1 - a0) * w / PHASE_ANIM.depth).toFixed(3)})`;
+    return `rgb(${c[0]},${c[1]},${c[2]})`;
   }
 
   // `fade` (0 to 1) thins the outline for a state close to 0 or 1 (see drawPlatformGlow).
@@ -9243,10 +9237,12 @@ function startGame() {
     if (!room.intercoms.length) return;
     // An intercom's next message, when the player reaches the terminal it is about: it replaces
     // whatever the Professor is saying, and becomes what that intercom says from then on.
+    // (Only with Automatic Hints on does he say it then; either way, H at the box says it after.)
     for (const i of room.intercoms) {
       if (!i.then || i.thenSaid || !G.passive || G.passive.id !== i.then.at) continue;
       i.thenSaid = true;
       i.lines = i.then.lines;
+      if (!G.dev.autoHints) continue;
       G.intercom = null;
       speak(i, i.lines);
     }
@@ -9257,7 +9253,7 @@ function startGame() {
     const cx = pl.x + PLAYER.w / 2;
     const feet = pl.y + PLAYER.h;
     for (const i of room.intercoms) {
-      if (i.heard || !(i.auto || G.dev.autoHints)) continue;
+      if (i.heard || !G.dev.autoHints) continue; // only with Automatic Hints on; otherwise H asks
       const [x0, x1] = i.zone || [i.x - 60, i.x + 60];
       if (cx >= x0 && cx <= x1 && Math.abs(feet - i.y) < 6) {
         // Another intercom's bubble still up (an old "That was lucky!", say) gives way to this

@@ -1651,6 +1651,7 @@ async function main() {
   await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 15);
   await step('story level 0', async () => {
     const g = bot.G();
+    g.dev.autoHints = true; // the lobby with Automatic Hints on: its intercoms speak by themselves
     const pl = g.player;
     const out = [];
     await new Promise((r) => setTimeout(r, 600));
@@ -1784,10 +1785,16 @@ async function main() {
     const said = () => (g.intercom ? g.intercom.lines[g.intercom.index] : '');
     await new Promise((r) => setTimeout(r, 400));
     if (!g.titleCard || g.torch.battery !== 'none') throw new Error('Level 1 opens on its title card, with no flashlight yet');
+    g.dev.autoHints = false; // Level 1 with Automatic Hints off (the default): he speaks only when called
     bot.key('ArrowRight', true);
     await bot.until(() => !g.titleCard, 1000, 'the title card to go');
     bot.key('ArrowRight', false);
-    await bot.until(() => /^Uh-oh, these platforms are in a quantum superposition/.test(said()), 2000, 'the Professor on entry');
+    for (let k = 0; k < 60; k += 1) await bot.frame();
+    if (g.intercom) throw new Error('with Automatic Hints off, the intercom should not speak by itself');
+    await bot.walkTo(g.room.intercoms[0].x);
+    await bot.tap('KeyH');
+    await bot.until(() => /^Uh-oh, these platforms are in a quantum superposition/.test(said()), 2000, 'the Professor, called with H');
+    out.push('with Automatic Hints off, the first intercom stayed quiet until H called it');
     const fl = g.room.flashlight;
     await bot.walkTo(fl.x);
     await bot.until(() => fl.taken, 2000, 'the flashlight');
@@ -1869,6 +1876,7 @@ async function main() {
   await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 17);
   await step('story level 2', async () => {
     const g = bot.G();
+    g.dev.autoHints = true; // Level 2 with Automatic Hints on: each area's intercom speaks on arrival
     const said = () => (g.intercom ? g.intercom.lines[g.intercom.index] : '');
     const out = [];
     await new Promise((r) => setTimeout(r, 300));
@@ -1904,6 +1912,7 @@ async function main() {
   const twoStars = await page.getAttribute('#complete-stars', 'aria-label');
   if (twoStars !== '3 of 3 stars') throw new Error(`Level 2 solved with no luck and no falls earns all three stars: ${twoStars}`);
   report.push(`story level 2: ${twoStars}`);
+  await page.evaluate(() => { window.blackoutLab.state.dev.autoHints = false; }); // back to the default
 
   // Options: Automatic Hints (off by default) and the unlock code.
   await page.click('#btn-menu');

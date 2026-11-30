@@ -1763,10 +1763,12 @@ export function startGame() {
     if (!room.intercoms.length) return;
     // An intercom's next message, when the player reaches the terminal it is about: it replaces
     // whatever the Professor is saying, and becomes what that intercom says from then on.
+    // (Only with Automatic Hints on does he say it then; either way, H at the box says it after.)
     for (const i of room.intercoms) {
       if (!i.then || i.thenSaid || !G.passive || G.passive.id !== i.then.at) continue;
       i.thenSaid = true;
       i.lines = i.then.lines;
+      if (!G.dev.autoHints) continue;
       G.intercom = null;
       speak(i, i.lines);
     }
@@ -1777,7 +1779,7 @@ export function startGame() {
     const cx = pl.x + PLAYER.w / 2;
     const feet = pl.y + PLAYER.h;
     for (const i of room.intercoms) {
-      if (i.heard || !(i.auto || G.dev.autoHints)) continue;
+      if (i.heard || !G.dev.autoHints) continue; // only with Automatic Hints on; otherwise H asks
       const [x0, x1] = i.zone || [i.x - 60, i.x + 60];
       if (cx >= x0 && cx <= x1 && Math.abs(feet - i.y) < 6) {
         // Another intercom's bubble still up (an old "That was lucky!", say) gives way to this

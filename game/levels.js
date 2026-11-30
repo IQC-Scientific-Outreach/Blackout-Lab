@@ -538,16 +538,17 @@ export const BEAST = {
 //   lit        the room starts with its lights on (no darkness until a blackout)
 //   flashlight { x, y }: the flashlight, lying on the floor (with torch: 'none'); walking over picks it up
 //   events     the Professor's answers to what happens: see the story level that uses them
-//   intercoms  { id, x, y, lines, auto?, zone?, then?, image? }  (image: 'phase-dials' shows two dials, + and -): a speaker box on the wall at x, over the surface
-//              at y. Near it, H calls the Professor, who says `lines`, one radio bubble each.
-//              Put it just before a terminal, on the side the player walks in from (usually the left;
-//              the right on the lobby's landing), within 50 px on its surface, so players meet it
-//              first; H then also calls him from anywhere the terminal can be used.
-//              auto: he speaks by himself the first time the player is in `zone` ([x0, x1] on that
-//              surface; within 60 px of the box if not given). With Automatic Hints on (Options),
-//              every intercom does that. then: { at, lines }: when the player first stands at
-//              terminal `at`, he says `lines` instead (cutting off what he was saying), and from
-//              then on that is what this intercom says.
+//   intercoms  { id, x, y, lines, zone?, then?, image? }: a speaker box on the wall at x, over the
+//              surface at y. Near it, H (or Enter right in front) calls the Professor, who says
+//              `lines`, one radio bubble each. Put it just before a terminal, on the side the player
+//              walks in from (usually the left; the right on the lobby's landing), within 50 px on
+//              its surface, so players meet it first; H then also calls him from anywhere the
+//              terminal can be used. With Automatic Hints on (Options) he also speaks by himself the
+//              first time the player is in `zone` ([x0, x1] on that surface; within 60 px of the box
+//              if not given); otherwise only when called. then: { at, lines }: from when the player
+//              first stands at terminal `at`, this intercom says `lines` (with Automatic Hints on, he
+//              says it then, cutting off what he was saying). image: 'phase-dials' shows two phase
+//              dials, + and -, in the bubble.
 //   blackout   { from, lines }: when the exit unlocks (it opens at once), the building shakes,
 //              cables fall, the lights go out, and intercom `from` says `lines`.
 export const STORY_LEVELS = [
@@ -588,14 +589,13 @@ export const STORY_LEVELS = [
         id: 'I1',
         x: 110,
         y: 470,
-        auto: true,
         zone: [0, 300],
         lines: ["Thank heavens you're here! We're almost ready for the experiment, please make your way to the stairs. You'll need to use the terminals to flip some platforms to get here."],
         // At T1, the Professor moves on to how to use it (and H at this box says so from then on).
         then: { at: 'T1', lines: ["Use the terminal to flip the platform's state with an X gate. Stand in front of it and press 1 or Enter to apply the gate."] },
       },
-      { id: 'I2', x: 605, y: 300, auto: true, zone: [455, 960], lines: ['Oh dear, that is a long jump. Try swapping these two platforms and jumping on while they move.'] },
-      { id: 'I3', x: 95, y: 170, auto: true, zone: [0, 260], lines: ['Looks like it is locked, perhaps if you use the terminal to change the code to "1" it will open?'] },
+      { id: 'I2', x: 605, y: 300, zone: [455, 960], lines: ['Oh dear, that is a long jump. Try swapping these two platforms and jumping on while they move.'] },
+      { id: 'I3', x: 95, y: 170, zone: [0, 260], lines: ['Looks like it is locked, perhaps if you use the terminal to change the code to "1" it will open?'] },
     ],
     blackout: {
       from: 'I3',
@@ -653,7 +653,6 @@ export const STORY_LEVELS = [
         id: 'I1',
         x: 50,
         y: 440,
-        auto: true,
         zone: [0, 170],
         lines: ['Uh-oh, these platforms are in a quantum superposition. Take the flashlight to measure them and collapse to one state or the other.'],
       },
@@ -728,7 +727,6 @@ export const STORY_LEVELS = [
         id: 'I1',
         x: 40,
         y: 440,
-        auto: true,
         zone: [0, 130],
         lines: ['These two qubits are both in superposition, but something seems a little different about them. Try using the terminal to see what the Hadamard does to each.'],
       },
@@ -736,7 +734,6 @@ export const STORY_LEVELS = [
         id: 'I2',
         x: 393,
         y: 330,
-        auto: true,
         zone: [378, 463],
         lines: ['We have an X and a Hadamard here, and need to raise the platform. Maybe if we get it out of the superposition state, the X gate can do the rest?'],
       },
@@ -744,7 +741,6 @@ export const STORY_LEVELS = [
         id: 'I3',
         x: 622,
         y: 230,
-        auto: true,
         zone: [607, 692],
         lines: ["The Z gate doesn't seem to do much, but changes something about the superposition. Maybe it changes how it reacts to the Hadamard?"],
       },
@@ -752,7 +748,6 @@ export const STORY_LEVELS = [
         id: 'I4',
         x: 856,
         y: 135,
-        auto: true,
         zone: [836, 960],
         image: 'phase-dials', // the bubble shows two phase dials, + and -
         lines: ['Great job! There are many possible superposition states that have a different phase. Keep an eye on the dials representing the phase.'],

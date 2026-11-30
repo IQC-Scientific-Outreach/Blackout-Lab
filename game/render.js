@@ -1001,13 +1001,13 @@ export function createRenderer(canvas) {
 
   // Phase animation (Options): a superposed platform's two dashed outlines shift between the
   // superposition blue and orange (not the yellow of state 1, so a shifting outline does not read
-  // as leaning towards 1), half a cycle a second, at an even brightness: the orange is dimmer, so
-  // the blue is drawn a little see-through to match it, in step with the qubit's coherence (an
-  // outline with no phase to show keeps the plain blue). The raised outline runs behind the
-  // lowered one by the phase: together for +X, opposite for -X, a quarter beat apart for +Y and
-  // -Y. How far they shift is the coherence: fully for any one-qubit superposition, not at all for
-  // a qubit entangled to the full (on its own, a mixture).
-  const PHASE_ANIM = { hz: 0.5, depth: 0.85, blue: [94, 230, 255], orange: [255, 168, 96], blueAlpha: 0.757 };
+  // as leaning towards 1), half a cycle a second. The orange is as bright as an orange can be
+  // while still reading as orange (about 86% of the blue's luminance; any brighter and it turns
+  // peach, towards state 1's yellow), so the blue is drawn as it always is. The raised outline
+  // runs behind the lowered one by the phase: together for +X, opposite for -X, a quarter beat
+  // apart for +Y and -Y. How far they shift is the qubit's coherence: fully for any one-qubit
+  // superposition, not at all for a qubit entangled to the full (on its own, a mixture).
+  const PHASE_ANIM = { hz: 0.5, depth: 0.85, blue: [94, 230, 255], orange: [255, 184, 112] };
   function phaseStroke(G, p, state) {
     if (!G.dev || !G.dev.phaseAnim || !G.q || p.state !== null) return C.qubit;
     const [bx, by] = G.q.bloch[p.qi];
@@ -1018,8 +1018,7 @@ export function createRenderer(canvas) {
     const theta = 2 * Math.PI * PHASE_ANIM.hz * G.t - (state ? Math.atan2(by, bx) : 0);
     const w = PHASE_ANIM.depth * coherence * (1 - Math.cos(theta)) / 2;
     const c = PHASE_ANIM.blue.map((v, i) => Math.round(v + (PHASE_ANIM.orange[i] - v) * w));
-    const a0 = 1 - (1 - PHASE_ANIM.blueAlpha) * coherence; // the blue's opacity at this coherence
-    return `rgba(${c[0]},${c[1]},${c[2]},${(a0 + (1 - a0) * w / PHASE_ANIM.depth).toFixed(3)})`;
+    return `rgb(${c[0]},${c[1]},${c[2]})`;
   }
 
   // `fade` (0 to 1) thins the outline for a state close to 0 or 1 (see drawPlatformGlow).

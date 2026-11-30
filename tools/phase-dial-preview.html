@@ -88,8 +88,7 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
 .prob-row.is-entangled .phase-dial .face { stroke: var(--link); }
 .phase-dial .ticks { stroke: var(--dim); stroke-width: 1.2; fill: none; }
 .phase-dial .half { fill: #a78bfa; }
-.phase-dial .hand { stroke: var(--torch); stroke-width: 1.8; }
-.phase-dial .tip { fill: var(--torch); }
+.phase-dial .hand { stroke: var(--torch); stroke-width: 2; }
 .joint { border: 1px dashed var(--link); border-radius: 8px; padding: 8px 10px; display: grid; gap: 5px; }
 .joint-title { font: 700 12px var(--mono); color: var(--link); }
 .joint-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 46px; gap: 8px; align-items: center; font: 500 12px var(--mono); }
@@ -224,7 +223,7 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
       <div class="note"><b>Still between gates</b><span>Nothing turns while nothing acts on the qubit. A gate changes it at once; only a drive (Rabi) moves it steadily.</span></div>
       <div class="note"><b>Gone when certain</b><span>A platform in exactly 0 or 1 has no dial. A driven platform passing through keeps it for 0.35 s.</span></div>
       <div class="note"><b>Half-filled when entangled</b><span>A maximally entangled qubit has no state of its own, so no hand. Its purple half shows what it shares, on the platform and in the panel.</span></div>
-      <div class="note"><b>Same in the panel</b><span>The panel's dial reads the same; a certain qubit shows just the dot at the centre.</span></div>
+      <div class="note"><b>Same in the panel</b><span>The panel's dial reads the same; a certain qubit's dial is empty.</span></div>
     </div>
   </section>
 </div>
@@ -434,7 +433,6 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
     if (!empty) {
       const tip = dialPoint(m, bx, by, R - 3);
       ctx.strokeStyle = COL.torch; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(tip.x, tip.y); ctx.stroke();
-      ctx.fillStyle = COL.torch; ctx.beginPath(); ctx.arc(tip.x, tip.y, R > 10 ? 3 : 2.4, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
   }
@@ -491,9 +489,9 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
   const rows = NAMES.map((n) => {
     const row = document.createElement('div');
     row.className = 'prob-row';
-    row.innerHTML = `<span class="q-chip">${n}</span><svg class="phase-dial" viewBox="-12 -12 24 24" aria-hidden="true"><circle class="face" r="10"/><path class="half" d=""/><path class="ticks" d="M0 -10V-7.5M10 0H7.5M0 10V7.5M-10 0H-7.5"/><line class="hand" x1="0" y1="0" x2="0" y2="0"/><circle class="tip" r="2.2"/></svg><span class="track"><span class="seg0"></span><span class="seg1"></span></span><span class="prob-text"></span>`;
+    row.innerHTML = `<span class="q-chip">${n}</span><svg class="phase-dial" viewBox="-12 -12 24 24" aria-hidden="true"><circle class="face" r="10"/><path class="half" d=""/><path class="ticks" d="M0 -10V-7.5M10 0H7.5M0 10V7.5M-10 0H-7.5"/><line class="hand" x1="0" y1="0" x2="0" y2="0"/></svg><span class="track"><span class="seg0"></span><span class="seg1"></span></span><span class="prob-text"></span>`;
     rowsEl.appendChild(row);
-    return { row, seg0: row.querySelector('.seg0'), seg1: row.querySelector('.seg1'), text: row.querySelector('.prob-text'), hand: row.querySelector('.hand'), tip: row.querySelector('.tip'), half: row.querySelector('.half') };
+    return { row, seg0: row.querySelector('.seg0'), seg1: row.querySelector('.seg1'), text: row.querySelector('.prob-text'), hand: row.querySelector('.hand'), half: row.querySelector('.half') };
   });
   function renderRack() {
     document.getElementById('rack').classList.toggle('no-phase', !phaseOn('panel'));
@@ -504,13 +502,13 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
       r.text.textContent = d !== null ? `${d} · 100%` : `0: ${Math.round((1 - v) * 100)}%  1: ${Math.round(v * 100)}%`;
       const [bx, by] = bloch(q);
       const empty = entangled() && Math.hypot(bx, by) < 1e-6; // no phase of its own: an empty dial
-      r.hand.style.display = r.tip.style.display = empty ? 'none' : '';
+      r.hand.style.display = empty ? 'none' : '';
       const h = half(q);
       const at = (t) => `${(Math.sin(t) * 9).toFixed(2)} ${(-Math.cos(t) * 9).toFixed(2)}`;
       r.half.setAttribute('d', h ? `M0 0L${at(h.angle - Math.PI / 2)}A9 9 0 0 1 ${at(h.angle + Math.PI / 2)}Z` : '');
       r.half.style.opacity = h ? h.alpha.toFixed(2) : '0';
       const hx = (by * 7.5).toFixed(2), hy = (-bx * 7.5).toFixed(2);
-      r.hand.setAttribute('x2', hx); r.hand.setAttribute('y2', hy); r.tip.setAttribute('cx', hx); r.tip.setAttribute('cy', hy);
+      r.hand.setAttribute('x2', hx); r.hand.setAttribute('y2', hy);
     });
     const joint = document.getElementById('joint');
     if (!entangled()) { joint.innerHTML = ''; return; }
@@ -666,9 +664,9 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
   const soloRow = (() => {
     const row = document.createElement('div');
     row.className = 'prob-row';
-    row.innerHTML = `<span class="q-chip">C</span><svg class="phase-dial" viewBox="-12 -12 24 24" aria-hidden="true"><circle class="face" r="10"/><path class="ticks" d="M0 -10V-7.5M10 0H7.5M0 10V7.5M-10 0H-7.5"/><line class="hand" x1="0" y1="0" x2="0" y2="0"/><circle class="tip" r="2.2"/></svg><span class="track"><span class="seg0"></span><span class="seg1"></span></span><span class="prob-text"></span>`;
+    row.innerHTML = `<span class="q-chip">C</span><svg class="phase-dial" viewBox="-12 -12 24 24" aria-hidden="true"><circle class="face" r="10"/><path class="ticks" d="M0 -10V-7.5M10 0H7.5M0 10V7.5M-10 0H-7.5"/><line class="hand" x1="0" y1="0" x2="0" y2="0"/></svg><span class="track"><span class="seg0"></span><span class="seg1"></span></span><span class="prob-text"></span>`;
     document.getElementById('solo-rows').appendChild(row);
-    return { row, seg0: row.querySelector('.seg0'), seg1: row.querySelector('.seg1'), text: row.querySelector('.prob-text'), hand: row.querySelector('.hand'), tip: row.querySelector('.tip') };
+    return { row, seg0: row.querySelector('.seg0'), seg1: row.querySelector('.seg1'), text: row.querySelector('.prob-text'), hand: row.querySelector('.hand') };
   })();
   function soloRack() {
     document.getElementById('solo-rack').classList.toggle('no-phase', !phaseOn('panel'));
@@ -678,7 +676,7 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
     soloRow.text.textContent = d !== null ? `${d} · 100%` : `0: ${Math.round((1 - v) * 100)}%  1: ${Math.round(v * 100)}%`;
     const [bx, by] = soloBloch();
     const hx = (by * 7.5).toFixed(2), hy = (-bx * 7.5).toFixed(2);
-    soloRow.hand.setAttribute('x2', hx); soloRow.hand.setAttribute('y2', hy); soloRow.tip.setAttribute('cx', hx); soloRow.tip.setAttribute('cy', hy);
+    soloRow.hand.setAttribute('x2', hx); soloRow.hand.setAttribute('y2', hy);
   }
   function soloRender() {
     document.getElementById('solo-ket').textContent = soloKet();

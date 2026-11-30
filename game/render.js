@@ -1085,8 +1085,8 @@ export function createRenderer(canvas) {
       ctx.lineTo(mid.x + dx * R, mid.y + dy * R);
     }
     ctx.stroke();
-    // The hand: a line out from the centre, with a dot at its tip. A qubit entangled to the
-    // full has no state of its own, so no hand at all (its half-disk says what it shares).
+    // The hand: a yellow line out from the centre. A qubit entangled to the full has no state
+    // of its own, so no hand at all (its half-disk says what it shares).
     if (!(entangled && Math.hypot(bx, by) < 1e-6)) {
       const tip = dialPoint(mid, bx, by, R - 3);
       ctx.strokeStyle = C.torch;
@@ -1095,10 +1095,6 @@ export function createRenderer(canvas) {
       ctx.moveTo(mid.x, mid.y);
       ctx.lineTo(tip.x, tip.y);
       ctx.stroke();
-      ctx.fillStyle = C.torch;
-      ctx.beginPath();
-      ctx.arc(tip.x, tip.y, R > 10 ? 3 : 2.4, 0, Math.PI * 2);
-      ctx.fill();
     }
     ctx.restore();
     return true;

@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-SxJ3IE0eRh78HT+PH/EWYl26vx/H5M0KS4FRzkXrMCE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-3p3NDQowoomefIJjQ6Fg4brosJhYp8cnHjG5lp3LCcw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -336,8 +336,7 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
 .phase-dial .face { fill: var(--panel-2); stroke: var(--line); stroke-width: 1.5; }
 .phase-dial .half { fill: var(--entangle); }
 .phase-dial .ticks { stroke: var(--dim); stroke-width: 1.2; fill: none; }
-.phase-dial .hand { stroke: var(--torch); stroke-width: 1.8; }
-.phase-dial .tip { fill: var(--torch); stroke: none; }
+.phase-dial .hand { stroke: var(--torch); stroke-width: 2; }
 .prob-row.is-superposed .phase-dial .face { stroke: var(--qubit); }
 .prob-row.is-entangled .phase-dial .face { stroke: var(--link); }
 .q-chip { font: 700 12px var(--mono); text-align: center; padding: 2px 0; border-radius: 4px; border: 1px solid var(--line); }
@@ -4143,8 +4142,8 @@ function createRenderer(canvas) {
       ctx.lineTo(mid.x + dx * R, mid.y + dy * R);
     }
     ctx.stroke();
-    // The hand: a line out from the centre, with a dot at its tip. A qubit entangled to the
-    // full has no state of its own, so no hand at all (its half-disk says what it shares).
+    // The hand: a yellow line out from the centre. A qubit entangled to the full has no state
+    // of its own, so no hand at all (its half-disk says what it shares).
     if (!(entangled && Math.hypot(bx, by) < 1e-6)) {
       const tip = dialPoint(mid, bx, by, R - 3);
       ctx.strokeStyle = C.torch;
@@ -4153,10 +4152,6 @@ function createRenderer(canvas) {
       ctx.moveTo(mid.x, mid.y);
       ctx.lineTo(tip.x, tip.y);
       ctx.stroke();
-      ctx.fillStyle = C.torch;
-      ctx.beginPath();
-      ctx.arc(tip.x, tip.y, R > 10 ? 3 : 2.4, 0, Math.PI * 2);
-      ctx.fill();
     }
     ctx.restore();
     return true;
@@ -6449,7 +6444,7 @@ function createPanel(dom) {
       const what = lamps.has(q.id) && q.role !== 'door' ? `${ROLE_NAME[q.role]}, read by the exit lock` : ROLE_NAME[q.role];
       row.innerHTML =
         `<span class="q-chip q-${look(q)}" title="${esc(what)}">${esc(q.id)}</span>` +
-        `<svg class="phase-dial" viewBox="-12 -12 24 24" aria-hidden="true"><circle class="face" r="10"/><path class="half" d=""/><path class="ticks" d="M0 -10V-7.5M10 0H7.5M0 10V7.5M-10 0H-7.5"/><line class="hand" x1="0" y1="0" x2="0" y2="0"/><circle class="tip" r="2.2"/></svg>` +
+        `<svg class="phase-dial" viewBox="-12 -12 24 24" aria-hidden="true"><circle class="face" r="10"/><path class="half" d=""/><path class="ticks" d="M0 -10V-7.5M10 0H7.5M0 10V7.5M-10 0H-7.5"/><line class="hand" x1="0" y1="0" x2="0" y2="0"/></svg>` +
         `<span class="track" aria-hidden="true"><span class="seg seg0"></span><span class="seg seg1"></span></span>` +
         `<span class="prob-text"></span>`;
       dom.probs.appendChild(row);
@@ -6460,7 +6455,6 @@ function createPanel(dom) {
         text: row.querySelector('.prob-text'),
         hand: row.querySelector('.hand'),
         half: row.querySelector('.half'),
-        tip: row.querySelector('.tip'),
         role: q.role,
       };
     });
@@ -6570,13 +6564,11 @@ function createPanel(dom) {
         r.half.style.opacity = half.alpha.toFixed(2);
       } else r.half.setAttribute('d', '');
       const empty = d.kind === 'entangled' && Math.hypot(bx, by) < 1e-6;
-      r.hand.style.display = r.tip.style.display = empty ? 'none' : '';
+      r.hand.style.display = empty ? 'none' : '';
       const hx = (by * 7.5).toFixed(2);
       const hy = (-bx * 7.5).toFixed(2);
       r.hand.setAttribute('x2', hx);
       r.hand.setAttribute('y2', hy);
-      r.tip.setAttribute('cx', hx);
-      r.tip.setAttribute('cy', hy);
       const names = ROLE_WORDS[r.role];
       const [zero, one] = shares([1 - p1, p1]);
       if (d.kind === 'definite') {

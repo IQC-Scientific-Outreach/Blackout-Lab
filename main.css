@@ -320,8 +320,7 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
 .phase-dial .face { fill: var(--panel-2); stroke: var(--line); stroke-width: 1.5; }
 .phase-dial .half { fill: var(--entangle); }
 .phase-dial .ticks { stroke: var(--dim); stroke-width: 1.2; fill: none; }
-.phase-dial .hand { stroke: var(--torch); stroke-width: 1.8; }
-.phase-dial .tip { fill: var(--torch); stroke: none; }
+.phase-dial .hand { stroke: var(--torch); stroke-width: 2; }
 .prob-row.is-superposed .phase-dial .face { stroke: var(--qubit); }
 .prob-row.is-entangled .phase-dial .face { stroke: var(--link); }
 .q-chip { font: 700 12px var(--mono); text-align: center; padding: 2px 0; border-radius: 4px; border: 1px solid var(--line); }

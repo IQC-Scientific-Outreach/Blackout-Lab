@@ -111,7 +111,7 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
     <h1>Platform Phase Markers</h1>
     <p>One platform, <strong>C</strong>, then two, <strong>A</strong> and <strong>B</strong>, with every gate the game uses. The <strong>phase dial</strong> sits between each superposed platform's outlines and beside each bar in the panel: its angle is the phase (12 o'clock +, 6 o'clock −), its length how far from certain the state is.</p>
     <p>Entangle A and B (H on A, then CNOT A→B, or a preset). Each dial then fills half in purple: A, first in the circuit, its top half; B the half facing where it would point if A were found at +X (top for agree, bottom for disagree, right or left for X with Y). Pink threads show the correlations in heights: outline to outline, or outline to the other dial where X goes with Z. Turn on the Rabi drive to watch a hand shrink through |1⟩ and come back pointing the other way.</p>
-    <p><strong>Fade</strong> (set "Phase on the platforms" above) shows phase without a dial: a superposed platform's two dashed outlines fade in and out, together for +X, in turn for −X, a quarter beat apart for +Y and −Y. How deeply they fade is the qubit's coherence: fully for any one-qubit superposition, not at all for a qubit entangled to the full, which on its own is a mixture. A partly entangled qubit fades part way only if it keeps some coherence: "Partly entangled (CZ)" does, while "Partly entangled" (cos(π/8)|00⟩ + sin(π/8)|11⟩) leaves each qubit an 85/15 mixture with none, so it stays steady.</p>
+    <p><strong>Fade</strong> (set "Phase on the platforms" above) shows phase without a dial: a superposed platform's two dashed outlines shift between blue and white at an even brightness, together for +X, in turn for −X, a quarter beat apart for +Y and −Y. How far they shift is the qubit's coherence: fully for any one-qubit superposition, not at all for a qubit entangled to the full, which on its own is a mixture. A partly entangled qubit shifts part way only if it keeps some coherence: "Partly entangled (CZ)" does, while "Partly entangled" (cos(π/8)|00⟩ + sin(π/8)|11⟩) leaves each qubit an 85/15 mixture with none, so it stays blue.</p>
   </header>
 
   <div class="settings">
@@ -129,7 +129,7 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
     </select>
     <label class="label" for="fade-hz">Fade rate</label>
     <span class="slider"><input type="range" id="fade-hz" min="0.2" max="3" step="0.1" value="1"><output id="fade-hz-out" for="fade-hz">1.0 Hz</output></span>
-    <label class="label" for="fade-depth">Fade depth</label>
+    <label class="label" for="fade-depth">Fade: how far to white</label>
     <span class="slider"><input type="range" id="fade-depth" min="0.2" max="1" step="0.05" value="0.85"><output id="fade-depth-out" for="fade-depth">85%</output></span>
     <label class="label" for="gate-layout">Gate layout, with a platform dial</label>
     <select id="gate-layout">
@@ -377,20 +377,29 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
   // Phase on the platforms: 'dial', 'fade', 'both' or 'neither'; the side panel's dial: on or off.
   let phaseDisplay = 'dial', panelDial = true;
   const phaseOn = (where) => (where === 'panel' ? panelDial : phaseDisplay === 'dial' || phaseDisplay === 'both');
-  // Fade: a superposed platform's two dashed outlines fade in and out, fadeHz times a second.
-  // The raised outline runs behind the lowered one by the phase: together for +X, opposite for
-  // -X, a quarter beat apart for +Y and -Y. How deep they fade is the qubit's coherence: full
-  // for any one-qubit superposition, none for a qubit entangled to the full (a mixture), part
-  // way for one partly entangled.
+  // Fade: a superposed platform's two dashed outlines shift between the game's blue and white,
+  // fadeHz times a second, at an even brightness (white is drawn a little see-through to match
+  // the blue's luminance, about 0.66). The raised outline runs behind the lowered one by the
+  // phase: together for +X, opposite for -X, a quarter beat apart for +Y and -Y. How far they
+  // shift is the qubit's coherence: fully for any one-qubit superposition, not at all for a
+  // qubit entangled to the full (a mixture), part way for one partly entangled that keeps some.
   let fadeHz = 1, fadeDepth = 0.85;
   const fadeOn = () => phaseDisplay === 'fade' || phaseDisplay === 'both';
-  function fadeMul(bx, by, p, v) {
-    if (!fadeOn()) return 1;
+  const BLUE = [94, 230, 255], WHITE_ALPHA = 0.66;
+  // How far towards white an outline is now: 0 (blue) to fadeDepth.
+  function fadeMix(bx, by, p, v) {
+    if (!fadeOn()) return 0;
     const pp = p * (1 - p);
-    if (pp < 1e-6) return 1;
+    if (pp < 1e-6) return 0;
     const coherence = Math.min(1, Math.hypot(bx, by) / (2 * Math.sqrt(pp)));
     const theta = 2 * Math.PI * fadeHz * (performance.now() / 1000) - (v ? Math.atan2(by, bx) : 0);
-    return 1 - fadeDepth * coherence * (1 - Math.cos(theta)) / 2;
+    return fadeDepth * coherence * (1 - Math.cos(theta)) / 2;
+  }
+  // The outline's colour at that mix: blue to white, with white's opacity lowered to keep the
+  // brightness even.
+  function fadeStroke(w) {
+    const c = BLUE.map((x) => Math.round(x + (255 - x) * w));
+    return `rgba(${c[0]},${c[1]},${c[2]},${(1 - w * (1 - WHITE_ALPHA)).toFixed(3)})`;
   }
 
   function setup(cv) {
@@ -431,10 +440,10 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
       const r = slot(q, v);
       ctx.save();
       const [bx, by] = bloch(q);
-      ctx.globalAlpha = (0.3 + 0.7 * (near > 0.02 ? 0.5 : p)) * fade * fadeMul(bx, by, v1, v);
+      ctx.globalAlpha = (0.3 + 0.7 * (near > 0.02 ? 0.5 : p)) * fade;
       ctx.fillStyle = 'rgba(94,230,255,0.10)';
       ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 3); ctx.fill();
-      ctx.setLineDash([5, 4]); ctx.strokeStyle = COL.qubit; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.setLineDash([5, 4]); ctx.strokeStyle = fadeStroke(fadeMix(bx, by, v1, v)); ctx.lineWidth = 1.8; ctx.stroke();
       ctx.restore();
       tag(ctx, `${v} · ${Math.round(p * 100)}%`, r.x + r.w / 2, r.y - 10, COL.qubit);
     });
@@ -769,9 +778,9 @@ canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120;
       [[0, 1 - v1], [1, v1]].forEach(([v, pv]) => {
         const r = slotC(v);
         const [sbx, sby] = soloBloch();
-        ctx.save(); ctx.globalAlpha = (0.3 + 0.7 * (near > 0.02 ? 0.5 : pv)) * fade * fadeMul(sbx, sby, v1, v);
+        ctx.save(); ctx.globalAlpha = (0.3 + 0.7 * (near > 0.02 ? 0.5 : pv)) * fade;
         ctx.fillStyle = 'rgba(94,230,255,0.10)'; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 3); ctx.fill();
-        ctx.setLineDash([5, 4]); ctx.strokeStyle = COL.qubit; ctx.lineWidth = 1.8; ctx.stroke(); ctx.restore();
+        ctx.setLineDash([5, 4]); ctx.strokeStyle = fadeStroke(fadeMix(sbx, sby, v1, v)); ctx.lineWidth = 1.8; ctx.stroke(); ctx.restore();
         tag(ctx, `${v} · ${Math.round(pv * 100)}%`, r.x + r.w / 2, r.y - 10, COL.qubit);
       });
     }

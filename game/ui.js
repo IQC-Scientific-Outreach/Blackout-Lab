@@ -144,16 +144,16 @@ export function createUI(dom, handlers) {
     dom.live.textContent = text;
   }
 
+  // An angle as a fraction of pi where it is one (π/2, π/8), else in hundredths of pi.
+  function piText(angle) {
+    const n = Math.PI / angle;
+    return Math.abs(n - Math.round(n)) < 1e-6 ? (Math.round(n) === 1 ? 'π' : `π/${Math.round(n)}`) : `${(angle / Math.PI).toFixed(2)}π`;
+  }
+
   function opLabel(op) {
     if (op.gate === 'cx') return `${op.q[0]} → ${op.q[1]}`;
     if (op.gate === 'cz') return `${op.q[0]} · ${op.q[1]}`;
     if (op.gate === 'swap') return `${op.q[0]} ↔ ${op.q[1]}`;
-    if (op.gate === 'ry') {
-      // The angle as a fraction of pi where it is one (pi/2, pi/8), else in hundredths of pi.
-      const n = Math.PI / op.angle;
-      const angle = Math.abs(n - Math.round(n)) < 1e-6 ? (Math.round(n) === 1 ? 'π' : `π/${Math.round(n)}`) : `${(op.angle / Math.PI).toFixed(2)}π`;
-      return `${op.q[0]}, ${angle}`;
-    }
     return op.q.join(', ');
   }
 
@@ -174,7 +174,7 @@ export function createUI(dom, handlers) {
       .map((op, i) => {
         const info = GATE_INFO[op.gate];
         const locked = op.needsCanister && !carrying;
-        const what = locked ? 'needs the canister' : op.gate === 'cx' ? 'control → target' : op.gate === 'cz' ? 'phase if both are 1' : op.gate === 'swap' ? 'trade places' : info.name;
+        const what = locked ? 'needs the canister' : op.gate === 'cx' ? 'control → target' : op.gate === 'cz' ? 'phase if both are 1' : op.gate === 'swap' ? 'trade places' : op.gate === 'ry' ? `${piText(op.angle)} rotation` : info.name;
         const on = op.gate === 'cx' ? `from ${op.q[0]} to ${op.q[1]}` : `on ${op.q.join(' and ')}`;
         return (
           `<button type="button" class="op-btn" data-op="${i}" data-locked="${locked ? 1 : 0}" title="${esc(info.text)}" aria-label="${esc(`${info.name} ${on}. ${locked ? 'Needs the canister. ' : ''}${info.text}`)}"${locked ? ' disabled' : ''}>` +

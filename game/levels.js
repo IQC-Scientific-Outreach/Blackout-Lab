@@ -800,26 +800,28 @@ export const STORY_LEVELS = [
     solids: [
       { kind: 'ground', x: 0, y: 480, w: 140, h: 60 },
       { kind: 'stand', x: 270, y: 340, w: 140, h: 14 }, // T2's platform
-      { kind: 'stand', x: 660, y: 200, w: 110, h: 14 }, // T3's platform
-      { kind: 'ground', x: 905, y: 110, w: 55, h: 430 }, // the stairs
+      { kind: 'stand', x: 680, y: 215, w: 90, h: 14 }, // T3's platform
+      { kind: 'ground', x: 905, y: 125, w: 55, h: 415 }, // the stairs
     ],
     platforms: [
       // A: eight R_y(pi/8) turns take it from 0 to 1, with certainty.
       { q: 'A', x: 165, w: 80, y0: 500, y1: 400, need: 1 },
-      // B and C start |00> and must be |01>: B lowered (a step up from T2's platform), then C
-      // raised. T2 has R_y on B and SWAP: eight R_y on B, then SWAP. B raised is in reach from
-      // T2's platform too, but no use on its own (T3's platform is too far from it): ride it
-      // across in the SWAP instead, for the Qubit Rider star.
-      { q: 'B', x: 430, w: 80, y0: 320, y1: 280, need: 0 },
-      { q: 'C', x: 540, w: 90, y0: 360, y1: 240, need: 1 },
+      // B and C start |00> and must be |01>, and sit level, at the same two heights: lowered a
+      // 20 px step up from T2's platform, raised 60 above that (80 above T2's platform, still in
+      // reach). Way on: B lowered, then C raised, then T3's platform (45 up). T2 has R_y on B and
+      // SWAP: eight R_y on B, then SWAP. B raised is in reach from T2's platform too, but no use
+      // on its own (T3's platform is 160 px away from it) and C lowered is 105 below T3's platform
+      // (out of reach): ride raised B across in the SWAP instead, for the Qubit Rider star.
+      { q: 'B', x: 430, w: 90, y0: 320, y1: 260, need: 0 },
+      { q: 'C', x: 555, w: 90, y0: 320, y1: 260, need: 1 },
       // D: under the light, which measures it 5.5 s into any superposition: eight R_y, quickly.
-      { q: 'D', x: 800, w: 80, y0: 270, y1: 150, need: 1 },
+      { q: 'D', x: 800, w: 80, y0: 285, y1: 165, need: 1 },
     ],
     lights: [{ x: 840, y: 40, angle: Math.PI / 2, spread: 0.2, range: 300, kind: 'normal', dwell: 5.5 }],
     terminals: [
       { id: 'T1', x: 92, y: 480, ops: [{ gate: 'ry', q: ['A'], angle: Math.PI / 8 }] },
       { id: 'T2', x: 340, y: 340, ops: [{ gate: 'ry', q: ['B'], angle: Math.PI / 8 }, { gate: 'swap', q: ['B', 'C'] }] },
-      { id: 'T3', x: 728, y: 200, ops: [{ gate: 'ry', q: ['D'], angle: Math.PI / 8 }] },
+      { id: 'T3', x: 735, y: 215, ops: [{ gate: 'ry', q: ['D'], angle: Math.PI / 8 }] },
     ],
     intercoms: [
       {
@@ -838,13 +840,13 @@ export const STORY_LEVELS = [
       },
       {
         id: 'I3',
-        x: 680,
-        y: 200,
-        zone: [660, 770],
+        x: 690,
+        y: 215,
+        zone: [680, 770],
         lines: ['The emergency lights stayed on here. They’ll collapse your platform mid-operation if you aren’t careful. You’d better work fast!'],
       },
     ],
-    door: { x: 935, y: 110, key: null, lock: [] },
+    door: { x: 935, y: 125, key: null, lock: [] },
     deterministic: true, // eight R_y on A; eight on B and SWAP; eight on D, quickly
     shortest: 0, // no fewest-gates star: the stars are the exit, no falls, no luck, and Qubit Rider
     noLuck: true,

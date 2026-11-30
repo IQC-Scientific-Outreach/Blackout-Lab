@@ -486,6 +486,33 @@ export function createRenderer(canvas) {
     }
   }
 
+  // The rails again over the darkness, so a platform's path shows about as clearly as the platform.
+  function drawRailsGlow(p) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(129,149,184,0.6)';
+    ctx.fillStyle = 'rgba(129,149,184,0.75)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (p.axis === 'x') {
+      const y = p.y + PLATFORM_H + 4;
+      ctx.moveTo(Math.min(p.x0, p.x1) - 8, y);
+      ctx.lineTo(Math.max(p.x0, p.x1) + p.w + 8, y);
+      ctx.stroke();
+      for (const x of [p.x0, p.x1]) ctx.fillRect(x + p.w / 2 - 5, y - 1, 10, 3);
+    } else {
+      for (const x of [p.x + 9, p.x + p.w - 9]) {
+        ctx.moveTo(x, p.y1 - 14);
+        ctx.lineTo(x, p.y0 + PLATFORM_H + 12);
+      }
+      ctx.stroke();
+      for (const y of [p.y1, p.y0]) {
+        ctx.fillRect(p.x + 4, y + PLATFORM_H, 10, 3);
+        ctx.fillRect(p.x + p.w - 14, y + PLATFORM_H, 10, 3);
+      }
+    }
+    ctx.restore();
+  }
+
   function drawRails(p) {
     ctx.strokeStyle = '#2a3a58';
     ctx.lineWidth = 3;
@@ -2993,6 +3020,7 @@ export function createRenderer(canvas) {
     drawWindows(G, true);
     for (const s of room.solids) drawStandGlow(s);
     drawLinksAway(G);
+    for (const p of room.platforms) drawRailsGlow(p);
     for (const p of room.platforms) drawPlatformGlow(G, p);
     drawEntangleCues(G);
     for (const term of room.terminals) drawTerminalGlow(G, term);

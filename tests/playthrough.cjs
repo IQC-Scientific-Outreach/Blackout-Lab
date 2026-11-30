@@ -1950,7 +1950,7 @@ async function main() {
     await bot.hop(bot.slab('B'));
     if (pl.standing !== B || g.swap.travel) throw new Error('the player should be on raised B before the swap sets off');
     await bot.until(() => !g.swap, 10000, 'the swap to finish');
-    if (pl.standing !== B || Math.abs(B.x - 540) > 1 || !g.stats.rode) throw new Error(`B should have carried the player across: ${JSON.stringify({ x: B.x, rode: g.stats.rode })}`);
+    if (pl.standing !== B || Math.abs(B.x - 555) > 1 || !g.stats.rode) throw new Error(`B should have carried the player across: ${JSON.stringify({ x: B.x, rode: g.stats.rode })}`);
     out.push('eight R_y raised A and then B; riding B across in the SWAP (Qubit Rider)');
     await bot.hop(g.room.solids[2]);
     await bot.until(() => /The emergency lights stayed on here/.test(said()), 2000, 'the third intercom');

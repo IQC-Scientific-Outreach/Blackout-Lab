@@ -1981,6 +1981,8 @@ async function main() {
     const g = bot.G();
     const pl = g.player;
     const out = [];
+    // With Automatic Hints on, note what each intercom says as the player passes it.
+    g.dev.autoHints = true;
     await new Promise((r) => setTimeout(r, 300));
     if (g.torch.battery !== 'low') throw new Error(`the flashlight should start failing: ${g.torch.battery}`);
     bot.key('ArrowRight', true);
@@ -2023,7 +2025,15 @@ async function main() {
     if (pl.standing !== D || Math.abs(D.x - 470) > 1) throw new Error(`D should have carried the player across: ${D.x}`);
     out.push('rode lowered D across in the SWAP');
     await bot.hop(g.room.solids[1]);
+    if (g.door.unlocked) throw new Error('the exit should be locked');
+    await bot.terminal('T4', [1, 3]);
+    if (!(await bot.unlockByHand())) throw new Error('101 on the lock lamps should open the exit');
+    out.push('X on L1 and L3 at T4 set the key, 101, and the lock opened');
     await bot.exit();
+    const heard = g.room.intercoms.filter((box) => box.heard).map((box) => box.lines.join(' '));
+    if (heard.length !== 5 || heard.some((l) => l !== 'Bzzzzzz')) throw new Error(`each of the five intercoms should have said Bzzzzzz: ${JSON.stringify(heard)}`);
+    out.push('all five intercoms (the start and before each terminal) said Bzzzzzz');
+    g.dev.autoHints = false;
     return `story level 4: ${out.join('; ')}`;
   });
   const fourStars = await page.getAttribute('#complete-stars', 'aria-label');

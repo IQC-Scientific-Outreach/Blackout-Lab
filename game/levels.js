@@ -876,6 +876,9 @@ export const STORY_LEVELS = [
       { id: 'C', init: '+', role: 'platform' },
       { id: 'D', init: '+', role: 'platform' },
       { id: 'E', init: '+', role: 'platform' },
+      { id: 'L1', init: '0', role: 'door' },
+      { id: 'L2', init: '0', role: 'door' },
+      { id: 'L3', init: '0', role: 'door' },
     ],
     spawn: { x: 20, y: 480 },
     solids: [
@@ -906,14 +909,24 @@ export const STORY_LEVELS = [
     // lamp measures it after `dwell` seconds, so Z and the second H have to come quickly.
     lights: [{ x: 230, y: 194, angle: Math.PI / 2, spread: 0.2, range: 330, kind: 'normal', dwell: 3 }],
     terminals: [
-      { id: 'T1', x: 110, y: 480, ops: [{ gate: 'h', q: ['A'] }, { gate: 'z', q: ['A'] }] },
+      { id: 'T1', x: 128, y: 480, ops: [{ gate: 'h', q: ['A'] }, { gate: 'z', q: ['A'] }] },
       { id: 'T2', x: 420, y: 340, ops: [{ gate: 'h', q: ['B'] }, { gate: 'z', q: ['C'] }, { gate: 'swap', q: ['B', 'C'] }] },
       { id: 'T3', x: 850, y: 170, ops: [{ gate: 'x', q: ['D'] }, { gate: 'swap', q: ['D', 'E'] }] },
+      // On the exit ledge: X on each of the lock's three lamps. The key is 101.
+      { id: 'T4', x: 290, y: 120, ops: [{ gate: 'x', q: ['L1'] }, { gate: 'x', q: ['L2'] }, { gate: 'x', q: ['L3'] }] },
     ],
     // The spare, at the far end of the wall, past T3.
-    battery: { x: 935, y: 170, diesAt: [90, 150], where: 'at the far right, on top of the wall' },
-    intercoms: [],
-    door: { x: 80, y: 120, key: null, lock: [] },
+    battery: { x: 935, y: 170, diesAt: [105, 150], where: 'at the far right, on top of the wall' },
+    // One at the start and one before each terminal, on the side the player comes from. Their
+    // lines are placeholders for now.
+    intercoms: [
+      { id: 'I1', x: 68, y: 480, zone: [0, 84], lines: ['Bzzzzzz'] },
+      { id: 'I2', x: 100, y: 480, zone: [84, 150], lines: ['Bzzzzzz'] },
+      { id: 'I3', x: 360, y: 340, zone: [330, 460], lines: ['Bzzzzzz'] },
+      { id: 'I4', x: 815, y: 170, zone: [800, 960], lines: ['Bzzzzzz'] },
+      { id: 'I5', x: 340, y: 120, zone: [240, 430], lines: ['Bzzzzzz'] },
+    ],
+    door: { x: 170, y: 120, key: '101', lock: ['L1', 'L2', 'L3'] },
     decor: [{ type: 'entrance', x: 32, y: 480 }],
     windows: { y: 175, xs: [320, 600] }, // below the top ledges
     // D has to be looked at (the flashlight, then X if it came up 1), so the level cannot be

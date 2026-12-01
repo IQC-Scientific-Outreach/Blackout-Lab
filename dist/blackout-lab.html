@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-tpCODZfPyioUvlROZoEHLOAMgCPqjGaNzLFhrKUnbDI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-5NSAL7n/WC4qaGACFWmSXrijIHYjQbz2/zW8LXyan8c='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -787,8 +787,8 @@ const module_game_levels = (() => {
 //              Any op that touches the canister needs the canister in hand.
 //   door       the exit: { x, y, key, lock, check?, reprep?, byHand?, item? }
 //              (byHand: read only with E, never by flashlight; item: needs a key in hand)
-//   canister   { q, x, y }   battery { x, y, diesOnArrival?, range?, where? }   npcs, portals
-//              (battery range: a weak spare, the beam reaching only that far; where: how the
+//   canister   { q, x, y }   battery { x, y, diesOnArrival?, diesAt?, range?, where? }   npcs, portals
+//              (battery diesAt: [x0, x1], where a failing ('low') flashlight gives out; range: a weak spare, the beam reaching only that far; where: how the
 //              prompt tells a player with a dead flashlight where to find it)
 //   cavities   Rabi drives: { x, w, y, to, dir: 'down' | 'up', rate }, a band of waves between
 //              an emitting cap at height y and a far cap at `to`, turning every platform in it
@@ -1618,14 +1618,17 @@ const STORY_LEVELS = [
     takeaway: 'Eight small R_y turns add up to a flip. SWAP moved a state to the platform you could not reach, and the light showed why a qubit should be left unwatched until it is done.',
   },  {
     // The last one-qubit level before the canister and controlled gates. The exit is above the
-    // entrance (as on Lights Out): climb right, then come back left along the top. Work in
-    // progress: only the first test is built (H, Z, H on A, under a lamp that hangs from beneath
-    // the exit ledge); the rest is plain platforming for now, and the intercoms are still to come.
-    id: 'story-five',
-    name: 'Lamplight', // a working title
-    tag: 'Level 5',
-    title: ['LEVEL FIVE', 'LAMPLIGHT'],
+    // entrance (as on Lights Out): climb right, then come back left along the top. The flashlight
+    // starts failing and dies at T1, so the first test has to be done without looking: H, Z, H on
+    // A (or let the lamp, which hangs from beneath the exit ledge, measure it, and retry). A spare
+    // battery waits at the far right. Work in progress: the rest is plain platforming for now, and
+    // the intercoms are still to come.
+    id: 'story-dark',
+    name: 'Alone in the Dark',
+    tag: 'Level 4',
+    title: ['LEVEL FOUR', 'ALONE IN THE DARK'],
     story: true,
+    torch: 'low', // flickering: it gives out at T1 (battery.diesAt)
     gates: ['h', 'z'],
     qubits: [{ id: 'A', init: '0', role: 'platform' }],
     spawn: { x: 20, y: 480 },
@@ -1648,6 +1651,8 @@ const STORY_LEVELS = [
     // lamp measures it after `dwell` seconds, so Z and the second H have to come quickly.
     lights: [{ x: 230, y: 194, angle: Math.PI / 2, spread: 0.2, range: 330, kind: 'normal', dwell: 3 }],
     terminals: [{ id: 'T1', x: 110, y: 480, ops: [{ gate: 'h', q: ['A'] }, { gate: 'z', q: ['A'] }] }],
+    // The spare, on top of the far wall where the climb turns back.
+    battery: { x: 930, y: 170, diesAt: [90, 150], where: 'at the far right, on top of the wall' },
     intercoms: [],
     door: { x: 80, y: 120, key: null, lock: [] },
     decor: [{ type: 'entrance', x: 32, y: 480 }],
@@ -7949,7 +7954,7 @@ function startGame() {
     };
     const floors = LEVELS.map((level, i) => entry(level, `${i + 1}. ${level.name}`, i));
     const bonus = [...BONUS_LEVELS, BEAST].map((level, i) => entry(level, `Bonus ${i + 1}. ${level.name}`, BONUS_FROM + i));
-    const story = STORY_LEVELS.map((level, i) => ({ ...entry(level, `${String(level.tag).replace(/^Level /, '')}. ${level.name}`, STORY_FROM + i), locked: !storyUnlocked(i) }));
+    const story = STORY_LEVELS.map((level, i) => ({ ...entry(level, `${i}. ${level.name}`, STORY_FROM + i), locked: !storyUnlocked(i) }));
     ui.setFloors(floors, `Ending: ${TERRACE.name}`, bonus, story);
     const all = [...floors, ...bonus, ...story];
     ui.setStarTotal(all.reduce((n, f) => n + f.got, 0), all.reduce((n, f) => n + f.of, 0));
@@ -9044,7 +9049,10 @@ function startGame() {
     }
     const b = G.room.battery;
     if (!b || b.taken) return;
-    if (b.diesOnArrival && G.torch.battery === 'low' && pl.onGround && Math.abs(feet - b.y) < 2) {
+    // A failing flashlight gives out on reaching the battery's ledge (diesOnArrival) or on
+    // standing anywhere in the stretch diesAt: [x0, x1].
+    const dies = b.diesOnArrival ? Math.abs(feet - b.y) < 2 : b.diesAt ? cx >= b.diesAt[0] && cx <= b.diesAt[1] : false;
+    if (dies && G.torch.battery === 'low' && pl.onGround) {
       G.torch.battery = 'dead';
       audio.play('denied');
       updateHud();

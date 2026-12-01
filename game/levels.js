@@ -27,8 +27,8 @@
 //              Any op that touches the canister needs the canister in hand.
 //   door       the exit: { x, y, key, lock, check?, reprep?, byHand?, item? }
 //              (byHand: read only with E, never by flashlight; item: needs a key in hand)
-//   canister   { q, x, y }   battery { x, y, diesOnArrival?, range?, where? }   npcs, portals
-//              (battery range: a weak spare, the beam reaching only that far; where: how the
+//   canister   { q, x, y }   battery { x, y, diesOnArrival?, diesAt?, range?, where? }   npcs, portals
+//              (battery diesAt: [x0, x1], where a failing ('low') flashlight gives out; range: a weak spare, the beam reaching only that far; where: how the
 //              prompt tells a player with a dead flashlight where to find it)
 //   cavities   Rabi drives: { x, w, y, to, dir: 'down' | 'up', rate }, a band of waves between
 //              an emitting cap at height y and a far cap at `to`, turning every platform in it
@@ -858,14 +858,17 @@ export const STORY_LEVELS = [
     takeaway: 'Eight small R_y turns add up to a flip. SWAP moved a state to the platform you could not reach, and the light showed why a qubit should be left unwatched until it is done.',
   },  {
     // The last one-qubit level before the canister and controlled gates. The exit is above the
-    // entrance (as on Lights Out): climb right, then come back left along the top. Work in
-    // progress: only the first test is built (H, Z, H on A, under a lamp that hangs from beneath
-    // the exit ledge); the rest is plain platforming for now, and the intercoms are still to come.
-    id: 'story-five',
-    name: 'Lamplight', // a working title
-    tag: 'Level 5',
-    title: ['LEVEL FIVE', 'LAMPLIGHT'],
+    // entrance (as on Lights Out): climb right, then come back left along the top. The flashlight
+    // starts failing and dies at T1, so the first test has to be done without looking: H, Z, H on
+    // A (or let the lamp, which hangs from beneath the exit ledge, measure it, and retry). A spare
+    // battery waits at the far right. Work in progress: the rest is plain platforming for now, and
+    // the intercoms are still to come.
+    id: 'story-dark',
+    name: 'Alone in the Dark',
+    tag: 'Level 4',
+    title: ['LEVEL FOUR', 'ALONE IN THE DARK'],
     story: true,
+    torch: 'low', // flickering: it gives out at T1 (battery.diesAt)
     gates: ['h', 'z'],
     qubits: [{ id: 'A', init: '0', role: 'platform' }],
     spawn: { x: 20, y: 480 },
@@ -888,6 +891,8 @@ export const STORY_LEVELS = [
     // lamp measures it after `dwell` seconds, so Z and the second H have to come quickly.
     lights: [{ x: 230, y: 194, angle: Math.PI / 2, spread: 0.2, range: 330, kind: 'normal', dwell: 3 }],
     terminals: [{ id: 'T1', x: 110, y: 480, ops: [{ gate: 'h', q: ['A'] }, { gate: 'z', q: ['A'] }] }],
+    // The spare, on top of the far wall where the climb turns back.
+    battery: { x: 930, y: 170, diesAt: [90, 150], where: 'at the far right, on top of the wall' },
     intercoms: [],
     door: { x: 80, y: 120, key: null, lock: [] },
     decor: [{ type: 'entrance', x: 32, y: 480 }],

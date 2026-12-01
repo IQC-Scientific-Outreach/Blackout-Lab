@@ -290,7 +290,7 @@ async function main() {
   // Each level shows its stars (none earned yet) and the title shows the total.
   // A locked story level shows a lock instead (it opens once the level before it is cleared).
   const locked = await page.$$eval('#title-floors button.locked', (els) => els.map((el) => [el.dataset.floor, el.disabled, !!el.querySelector('.floor-lock')]));
-  if (JSON.stringify(locked) !== JSON.stringify([['16', true, true], ['17', true, true], ['18', true, true], ['19', true, true]])) throw new Error(`story levels 1 to 5 should start locked, showing a lock: ${JSON.stringify(locked)}`);
+  if (JSON.stringify(locked) !== JSON.stringify([['16', true, true], ['17', true, true], ['18', true, true], ['19', true, true]])) throw new Error(`story levels 1 to 4 should start locked, showing a lock: ${JSON.stringify(locked)}`);
   const shown = await page.$$eval('#title-floors button:not(.locked)', (els) => els.map((el) => { const all = el.querySelector('.floor-stars'); const off = all.querySelector('.off'); return all.textContent.length > 0 && !!off && off.textContent.length === all.textContent.length; }));
   if (!shown.length || !shown.every(Boolean)) throw new Error('every level should show its stars, all blank to start');
   if (!/^★ 0 of \d+ stars$/.test((await page.textContent('#star-total')).trim())) throw new Error(`the title should show the star total: ${await page.textContent('#star-total')}`);
@@ -1970,33 +1970,38 @@ async function main() {
   const threeStars = await page.getAttribute('#complete-stars', 'aria-label');
   if (threeStars !== '4 of 4 stars') throw new Error(`Level 3 with no falls, no luck and a ride earns all four stars: ${threeStars}`);
   report.push(`story level 3: ${threeStars}`);
-  // Story mode, Level 5 (work in progress): "Next level" from Level 3. H, Z, H raises A before the
-  // lamp under the exit ledge can measure it, then plain platforming right and back left along
-  // the top to the exit above the entrance.
-  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 3 should lead on to Level 5');
+  // Story mode, Level 4: Alone in the Dark (work in progress). "Next level" from Level 3. The
+  // flashlight flickers and dies at T1; H, Z, H raises A before the lamp under the exit ledge can
+  // measure it; the spare battery on the far wall; back along the top to the exit over the entrance.
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 3 should lead on to Level 4');
   await page.click('#btn-next');
   await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 19);
-  await step('story level 5', async () => {
+  await step('story level 4', async () => {
     const g = bot.G();
     await new Promise((r) => setTimeout(r, 300));
+    if (g.torch.battery !== 'low') throw new Error(`the flashlight should start failing: ${g.torch.battery}`);
     bot.key('ArrowRight', true);
     await bot.until(() => !g.titleCard, 1000, 'the title card to go');
     bot.key('ArrowRight', false);
     const A = bot.platform('A');
+    await bot.walkTo(g.room.terminals[0].x);
+    await bot.until(() => g.torch.battery === 'dead', 2000, 'the flashlight to die at T1');
     const t0 = performance.now();
     await bot.terminal('T1', [1, 2, 1]);
     if (A.state !== 1) throw new Error(`H, Z, H should raise A before the lamp catches it: ${A.state}`);
     const took = ((performance.now() - t0) / 1000).toFixed(1);
     await bot.until(() => Math.abs(A.y - A.y1) < 1, 3000, 'A to rise');
     await bot.hop(bot.slab('A'));
-    for (const i of [2, 3, 4, 5, 6, 7, 1]) await bot.hop(g.room.solids[i]);
+    for (const i of [2, 3, 4, 5]) await bot.hop(g.room.solids[i]);
+    await bot.until(() => g.room.battery.taken && g.torch.battery === 'ok', 2000, 'the spare battery on the far wall');
+    for (const i of [6, 7, 1]) await bot.hop(g.room.solids[i]);
     await bot.exit();
     if (g.stats.chance !== 0) throw new Error(`nothing should have been left to chance: ${g.stats.chance}`);
-    return `story level 5: H, Z, H raised A in ${took} s, before the lamp (3 s) caught it; up the right and back along the top to the exit over the entrance`;
+    return `story level 4: the flashlight flickered and died at T1; H, Z, H raised A in ${took} s, before the lamp (3 s) caught it; the spare battery on the far wall; back along the top to the exit over the entrance`;
   });
-  const fiveStars = await page.getAttribute('#complete-stars', 'aria-label');
-  if (fiveStars !== '3 of 3 stars') throw new Error(`Level 5 with no falls and no luck earns all three stars: ${fiveStars}`);
-  report.push(`story level 5: ${fiveStars}`);
+  const fourStars = await page.getAttribute('#complete-stars', 'aria-label');
+  if (fourStars !== '3 of 3 stars') throw new Error(`Level 4 with no falls and no luck earns all three stars: ${fourStars}`);
+  report.push(`story level 4: ${fourStars}`);
 
 
   // Options: Automatic Hints (off by default) and the unlock code.

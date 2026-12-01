@@ -949,6 +949,84 @@ export const STORY_LEVELS = [
     hints: [],
     takeaway: '',
   },
+  {
+    // Control: loosely based on The Sealed Canister. The canister qubit, CX and CZ, and the
+    // Professor in person: he waits at the start (he cannot go further without a flashlight), with
+    // the canister on the floor to his right. Talk to him and he hands it over; run past and you
+    // pick it up anyway. The intercoms still call him, but his words come straight from him.
+    id: 'story-control',
+    name: 'Control',
+    tag: 'Level 5',
+    title: ['LEVEL FIVE', 'CONTROL'],
+    story: true,
+    gates: ['x', 'h', 'cx', 'cz'],
+    qubits: [
+      { id: 'Q', init: '0', role: 'canister' }, // always first: the top line of the circuit
+      { id: 'A', init: '0', role: 'platform' },
+      { id: 'B', init: '+', role: 'platform' },
+      { id: 'L1', init: '0', role: 'door' },
+      { id: 'L2', init: '0', role: 'door' },
+      { id: 'L3', init: '0', role: 'door' },
+    ],
+    spawn: { x: 16, y: 450 },
+    solids: [
+      { kind: 'ground', x: 0, y: 450, w: 260, h: 90 }, // the Professor's floor, with T1
+      { kind: 'stand', x: 430, y: 330, w: 140, h: 14 }, // T2's platform
+      { kind: 'ground', x: 700, y: 200, w: 260, h: 340 }, // T3, the lock and the exit
+    ],
+    platforms: [
+      // A: X on Q, then CNOT Q to A, raises it (50 px up from the floor; lowered it is no use).
+      { q: 'A', x: 300, w: 80, y0: 520, y1: 400, need: 1 },
+      // B starts |+>: with Q in state 1, CZ flips its phase (|->), and H raises it.
+      { q: 'B', x: 610, w: 80, y0: 400, y1: 260, need: 1 },
+    ],
+    professor: { x: 120, y: 450 },
+    canister: { q: 'Q', x: 168, y: 450 }, // on the floor to the Professor's right
+    terminals: [
+      { id: 'T1', x: 235, y: 450, ops: [{ gate: 'x', q: ['Q'] }, { gate: 'cx', q: ['Q', 'A'] }] },
+      { id: 'T2', x: 530, y: 330, ops: [{ gate: 'x', q: ['Q'] }, { gate: 'h', q: ['B'] }, { gate: 'cz', q: ['Q', 'B'] }] },
+      {
+        id: 'T3',
+        x: 760,
+        y: 200,
+        ops: [{ gate: 'x', q: ['Q'] }, { gate: 'cx', q: ['Q', 'L1'] }, { gate: 'cx', q: ['Q', 'L2'] }, { gate: 'cx', q: ['Q', 'L3'] }],
+      },
+    ],
+    intercoms: [
+      // The Professor himself (`person`): only when spoken to (`manual`), even with Automatic Hints.
+      {
+        id: 'P',
+        x: 120,
+        y: 450,
+        person: true,
+        manual: true,
+        lines: [
+          'You made it! You’re halfway to the generator on the roof now.',
+          'I can’t go any further without a flashlight, but it’s dangerous to go alone. Here, take this!',
+          'This is your own quantum bit to carry with you. Some platforms can be controlled with it using control gates. Try it with the next platform.',
+        ],
+        gives: { at: 2, item: 'canister' }, // handed over with the third line
+      },
+      { id: 'I1', x: 205, y: 450, zone: [190, 260], lines: ['The platform will only flip if your qubit is in the state |1>. Try flipping your qubit and using it to control the platform.'] },
+      { id: 'I2', x: 455, y: 330, zone: [430, 570], lines: ['You can control more than just flips. Try using your qubit to control a phase shift on the platform, then use a Hadamard to go on your way.'] },
+      { id: 'I3', x: 725, y: 200, zone: [700, 960], lines: ['You can also use your qubit to control a lock. Make sure it’s in the |1> state to flip these bits!'] },
+    ],
+    door: { x: 925, y: 200, key: '011', lock: ['L1', 'L2', 'L3'] },
+    decor: [
+      { type: 'entrance', x: 32, y: 450 },
+      { type: 'candle', x: 88, y: 400 }, // the Professor's light
+    ],
+    // At the exit, before the end screen (the clock already stopped).
+    outro: { lines: ['Good luck, young scientist.', 'May the dice roll in your favour.'] },
+    deterministic: true,
+    // X on Q, CNOT Q to A; CZ, H on B; CNOT Q to L2 and L3.
+    shortest: 6,
+    goal: 'Cross the three areas to the exit.',
+    concept:
+      'Control. The canister holds your own qubit, Q. A controlled gate acts on its target only when the control is in state 1: CX flips it, CZ flips its phase.',
+    hints: [],
+    takeaway: 'Your qubit decided what happened to each platform and to the lock: a controlled gate only acts when its control is 1.',
+  },
 ];
 
 // Bonus levels: only in "Skip to floor", after the climb's floors and the terrace.

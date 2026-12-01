@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-am31ZzUQKVAWeH5Sg5nuWnP3eHxzKxz8VyOsy4LJo44='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-DwFxUox5h496AUWPUSvd7HJPaOsGSWwhxJ/eZP61LUw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -1708,6 +1708,84 @@ const STORY_LEVELS = [
     concept: '',
     hints: [],
     takeaway: '',
+  },
+  {
+    // Control: loosely based on The Sealed Canister. The canister qubit, CX and CZ, and the
+    // Professor in person: he waits at the start (he cannot go further without a flashlight), with
+    // the canister on the floor to his right. Talk to him and he hands it over; run past and you
+    // pick it up anyway. The intercoms still call him, but his words come straight from him.
+    id: 'story-control',
+    name: 'Control',
+    tag: 'Level 5',
+    title: ['LEVEL FIVE', 'CONTROL'],
+    story: true,
+    gates: ['x', 'h', 'cx', 'cz'],
+    qubits: [
+      { id: 'Q', init: '0', role: 'canister' }, // always first: the top line of the circuit
+      { id: 'A', init: '0', role: 'platform' },
+      { id: 'B', init: '+', role: 'platform' },
+      { id: 'L1', init: '0', role: 'door' },
+      { id: 'L2', init: '0', role: 'door' },
+      { id: 'L3', init: '0', role: 'door' },
+    ],
+    spawn: { x: 16, y: 450 },
+    solids: [
+      { kind: 'ground', x: 0, y: 450, w: 260, h: 90 }, // the Professor's floor, with T1
+      { kind: 'stand', x: 430, y: 330, w: 140, h: 14 }, // T2's platform
+      { kind: 'ground', x: 700, y: 200, w: 260, h: 340 }, // T3, the lock and the exit
+    ],
+    platforms: [
+      // A: X on Q, then CNOT Q to A, raises it (50 px up from the floor; lowered it is no use).
+      { q: 'A', x: 300, w: 80, y0: 520, y1: 400, need: 1 },
+      // B starts |+>: with Q in state 1, CZ flips its phase (|->), and H raises it.
+      { q: 'B', x: 610, w: 80, y0: 400, y1: 260, need: 1 },
+    ],
+    professor: { x: 120, y: 450 },
+    canister: { q: 'Q', x: 168, y: 450 }, // on the floor to the Professor's right
+    terminals: [
+      { id: 'T1', x: 235, y: 450, ops: [{ gate: 'x', q: ['Q'] }, { gate: 'cx', q: ['Q', 'A'] }] },
+      { id: 'T2', x: 530, y: 330, ops: [{ gate: 'x', q: ['Q'] }, { gate: 'h', q: ['B'] }, { gate: 'cz', q: ['Q', 'B'] }] },
+      {
+        id: 'T3',
+        x: 760,
+        y: 200,
+        ops: [{ gate: 'x', q: ['Q'] }, { gate: 'cx', q: ['Q', 'L1'] }, { gate: 'cx', q: ['Q', 'L2'] }, { gate: 'cx', q: ['Q', 'L3'] }],
+      },
+    ],
+    intercoms: [
+      // The Professor himself (`person`): only when spoken to (`manual`), even with Automatic Hints.
+      {
+        id: 'P',
+        x: 120,
+        y: 450,
+        person: true,
+        manual: true,
+        lines: [
+          'You made it! You’re halfway to the generator on the roof now.',
+          'I can’t go any further without a flashlight, but it’s dangerous to go alone. Here, take this!',
+          'This is your own quantum bit to carry with you. Some platforms can be controlled with it using control gates. Try it with the next platform.',
+        ],
+        gives: { at: 2, item: 'canister' }, // handed over with the third line
+      },
+      { id: 'I1', x: 205, y: 450, zone: [190, 260], lines: ['The platform will only flip if your qubit is in the state |1>. Try flipping your qubit and using it to control the platform.'] },
+      { id: 'I2', x: 455, y: 330, zone: [430, 570], lines: ['You can control more than just flips. Try using your qubit to control a phase shift on the platform, then use a Hadamard to go on your way.'] },
+      { id: 'I3', x: 725, y: 200, zone: [700, 960], lines: ['You can also use your qubit to control a lock. Make sure it’s in the |1> state to flip these bits!'] },
+    ],
+    door: { x: 925, y: 200, key: '011', lock: ['L1', 'L2', 'L3'] },
+    decor: [
+      { type: 'entrance', x: 32, y: 450 },
+      { type: 'candle', x: 88, y: 400 }, // the Professor's light
+    ],
+    // At the exit, before the end screen (the clock already stopped).
+    outro: { lines: ['Good luck, young scientist.', 'May the dice roll in your favour.'] },
+    deterministic: true,
+    // X on Q, CNOT Q to A; CZ, H on B; CNOT Q to L2 and L3.
+    shortest: 6,
+    goal: 'Cross the three areas to the exit.',
+    concept:
+      'Control. The canister holds your own qubit, Q. A controlled gate acts on its target only when the control is in state 1: CX flips it, CZ flips its phase.',
+    hints: [],
+    takeaway: 'Your qubit decided what happened to each platform and to the lock: a controlled gate only acts when its control is 1.',
   },
 ];
 
@@ -6365,6 +6443,8 @@ function createRenderer(canvas) {
     drawIntercoms(G);
     drawPickups(G);
     drawNpcs(G);
+    // A story level's Professor, in the room in person (`professor`): his words come from him.
+    if (G.level.professor) drawPerson(G.level.professor.x, G.level.professor.y, PEOPLE.professor, {});
     if (G.player.visible) drawPlayer(G);
 
     // A lit room (story mode) has no darkness, until its blackout (which flickers first).
@@ -6460,6 +6540,7 @@ function createRenderer(canvas) {
   // An intercom: a small speaker box on the wall, at head height over its surface.
   function drawIntercoms(G) {
     for (const i of G.room.intercoms || []) {
+      if (i.person) continue; // the Professor himself, not a box
       const x = i.x;
       const y = i.y - 50;
       ctx.fillStyle = '#1b2740';
@@ -6481,6 +6562,10 @@ function createRenderer(canvas) {
       const x = i.x;
       const y = i.y - 50;
       const on = speaking === i;
+      if (i.person) {
+        if (i.near && !G.intercom && G.mode === 'play') tag('H', x, y - 30 + Math.sin(G.t * 5) * 2, C.torch);
+        continue;
+      }
       const blink = on ? 0.6 + 0.4 * Math.sin(G.t * 14) : 1;
       ctx.globalAlpha = blink;
       ctx.fillStyle = on ? '#7dffa8' : i.heard ? '#3f6b52' : '#ffd98a';
@@ -6508,15 +6593,38 @@ function createRenderer(canvas) {
     const lineH = 18;
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width), 170) + 34 + pic;
     const h = Math.max(lines.length * lineH + 40, pic ? 92 : 0);
-    const bx = Math.max(10, Math.min(WORLD.w - w - 10, box.x - w / 2));
-    const high = box.y < WORLD.h / 2; // a speaker high up: the bubble goes low, clear of the player
-    const by = high ? WORLD.h - h - 16 : 12;
+    // With the Professor in the room (`professor`), every bubble is his own speech: a plain bubble
+    // with a pointed tail to his head, whichever intercom was used to call him.
+    const prof = G.level.professor;
+    const who = prof ? { x: prof.x, y: prof.y } : box;
+    const bx = Math.max(10, Math.min(WORLD.w - w - 10, who.x - w / 2));
+    const high = who.y < WORLD.h / 2; // a speaker high up: the bubble goes low, clear of the player
+    // In person, the bubble sits just above his head, with a short tail.
+    const by = prof ? Math.max(12, prof.y - 46 - 34 - h) : high ? WORLD.h - h - 16 : 12;
     const pop = Math.min(1, ic.t / 0.15);
     ctx.globalAlpha = pop;
-    // The tail: a zigzag from the bubble down to the speaker.
-    const sx = box.x;
-    const sy = box.y - 66;
+    const sx = who.x;
+    const sy = who.y - 66;
     const tx = Math.max(bx + 20, Math.min(bx + w - 20, sx));
+    if (prof) {
+      const headY = prof.y - 46;
+      const y0 = high ? by : by + h;
+      ctx.fillStyle = 'rgba(243,246,251,0.97)';
+      ctx.strokeStyle = TERMINAL_BLUE;
+      ctx.lineWidth = 2;
+      rr(ctx, bx, by, w, h, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(tx - 9, y0);
+      ctx.lineTo(sx, high ? headY + 52 : headY);
+      ctx.lineTo(tx + 9, y0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(tx - 8, high ? y0 - 1 : y0 - 3, 16, 4); // no seam where the tail meets the bubble
+    } else {
+    // The tail: a zigzag from the bubble down to the speaker.
     ctx.strokeStyle = TERMINAL_BLUE;
     ctx.lineWidth = 3;
     ctx.lineJoin = 'miter';
@@ -6555,6 +6663,7 @@ function createRenderer(canvas) {
     ctx.strokeStyle = TERMINAL_BLUE;
     ctx.lineWidth = 2;
     ctx.stroke();
+    }
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     ctx.font = `700 10px ${MONO_FONT}`;
@@ -8341,6 +8450,7 @@ function startGame() {
     G.intercom = null; // the Professor's radio bubble, while he is speaking
     G.titleCard = null; // a story level's name, over the screen until the player first moves
     G.blackout = null; // a story level's blackout, once its exit unlocks
+    G.outro = null; // a story level's parting words at the exit (`outro`)
     G.sel = 0;
     G.opQueue = [];
   }
@@ -9042,7 +9152,50 @@ function startGame() {
         }
       }
     }
-    if (d.open && pl.onGround && overlap({ x: pl.x, y: pl.y, w: PLAYER.w, h: PLAYER.h }, doorRect(d))) completeFloor();
+    if (d.open && pl.onGround && overlap({ x: pl.x, y: pl.y, w: PLAYER.w, h: PLAYER.h }, doorRect(d))) {
+      if (G.level.outro && !G.outro) startOutro();
+      else completeFloor();
+    }
+  }
+
+  // A story level's `outro`: at the exit the clock stops, and after a moment the Professor says
+  // his lines, with a pause between them, before the end screen. Space, E or Enter hurries it on.
+  const OUTRO = { first: 0.9, line: 2.6, gap: 1.4, last: 2.6 };
+  function startOutro() {
+    G.outro = { t: 0, step: 0 };
+    G.player.vx = 0;
+    clearIntercom();
+    setMode('cutscene');
+  }
+
+  function updateOutro(dt) {
+    const o = G.outro;
+    const lines = G.level.outro.lines;
+    const box = G.room.intercoms.find((i) => i.person) || G.room.intercoms[0];
+    if (G.intercom) G.intercom.t += dt;
+    o.t += dt;
+    const hurry = input.take('jump') || takeUse() || input.take('apply');
+    // Steps: 0 waiting, then for each line k: 2k+1 speaking, 2k+2 the pause after it.
+    const speakingLine = (o.step - 1) / 2;
+    const due = o.step === 0 ? OUTRO.first : o.step % 2 ? (speakingLine === lines.length - 1 ? OUTRO.last : OUTRO.line) : OUTRO.gap;
+    if (!hurry && o.t < due) return;
+    o.t = 0;
+    o.step += 1;
+    if (o.step % 2) {
+      const k = (o.step - 1) / 2;
+      if (k >= lines.length) return finishOutro();
+      G.intercom = null;
+      speak(box, [lines[k]]);
+    } else {
+      G.intercom = null;
+      if (o.step / 2 >= lines.length) finishOutro();
+    }
+  }
+
+  function finishOutro() {
+    G.intercom = null;
+    setMode('play');
+    completeFloor();
   }
 
   // -- things in reach --------------------------------------------------------------
@@ -9081,12 +9234,7 @@ function startGame() {
     const cx = pl.x + PLAYER.w / 2;
     const feet = pl.y + PLAYER.h;
     const c = G.canister;
-    if (c && !c.carried && c.roomId === G.room.id && Math.abs(cx - c.x) < 16 && Math.abs(feet - c.y) < 8) {
-      c.carried = true;
-      audio.play('gate');
-      say(`You picked up the canister. It holds the sealed qubit ${c.q}.`, 'info', LONG_TOAST);
-      if (story().onCanister) story().onCanister(storyCtx(null));
-    }
+    if (c && !c.carried && c.roomId === G.room.id && Math.abs(cx - c.x) < 16 && Math.abs(feet - c.y) < 8) giveCanister();
     const fl = G.room.flashlight;
     if (fl && !fl.taken && Math.abs(cx - fl.x) < 18 && Math.abs(feet - fl.y) < 8) {
       fl.taken = true;
@@ -9121,6 +9269,24 @@ function startGame() {
       updateHud();
       if (story().onBattery) story().onBattery(storyCtx(null));
     }
+  }
+
+  // The canister: walked into, or (story mode) handed over by the Professor.
+  function giveCanister() {
+    const c = G.canister;
+    if (!c || c.carried) return;
+    c.carried = true;
+    if (G.level.story) {
+      audio.play('success');
+      G.banner = { text: 'QUBIT CANISTER ACQUIRED!', t: 0, dur: 2.2 };
+      panel.log(`Qubit canister acquired: your own qubit, ${c.q}, in state 0.`, 'good');
+      ui.announce(`Qubit canister acquired! Your own qubit, ${c.q}, starts in state 0.`);
+    } else {
+      audio.play('gate');
+      say(`You picked up the canister. It holds the sealed qubit ${c.q}.`, 'info', LONG_TOAST);
+    }
+    updateHud();
+    if (story().onCanister) story().onCanister(storyCtx(null));
   }
 
   function petCat() {
@@ -9457,7 +9623,10 @@ function startGame() {
     const ic = G.intercom;
     const line = ic.lines[ic.index];
     panel.log(`Professor: ${line}`, 'info');
-    ui.announce(`The Professor, on the intercom: ${line.replace(/R_y/g, 'R y')}`);
+    ui.announce(`The Professor${G.level.professor ? '' : ', on the intercom'}: ${line.replace(/R_y/g, 'R y')}`);
+    // `gives: { at, item: 'canister' }`: he hands something over as he says line `at`.
+    const g = ic.box.gives;
+    if (g && ic.index === g.at && g.item === 'canister') giveCanister();
   }
 
   function speak(box, lines, done) {
@@ -9542,7 +9711,7 @@ function startGame() {
     const cx = pl.x + PLAYER.w / 2;
     const feet = pl.y + PLAYER.h;
     for (const i of room.intercoms) {
-      if (i.heard || !G.dev.autoHints) continue; // only with Automatic Hints on; otherwise H asks
+      if (i.heard || !G.dev.autoHints || i.manual) continue; // only with Automatic Hints on; otherwise H asks (`manual`: only ever asked)
       const [x0, x1] = i.zone || [i.x - 60, i.x + 60];
       if (cx >= x0 && cx <= x1 && Math.abs(feet - i.y) < 6) {
         // Another intercom's bubble still up (an old "That was lucky!", say) gives way to this
@@ -10697,6 +10866,10 @@ function startGame() {
         ui.setPrompt('Walk with <b>&larr;</b> <b>&rarr;</b> and jump with <b>Space</b>.');
         return;
       }
+      if (near && near.person && !G.passive) {
+        ui.setPrompt('Press <b>H</b> or <b>Enter</b> to talk to the Professor.');
+        return;
+      }
       if (near && !G.passive) {
         ui.setPrompt(intercomFront() ? 'Press <b>H</b> or <b>Enter</b> to call the Professor on the intercom.' : 'Press <b>H</b> to call the Professor on the intercom.');
         return;
@@ -10792,6 +10965,10 @@ function startGame() {
       if (input.take('pause')) advanceDialogue(true);
       else if (takeUse() || input.take('jump')) advanceDialogue(false);
       updateTorch(dt);
+      return;
+    }
+    if (G.outro && G.mode === 'cutscene') {
+      updateOutro(dt);
       return;
     }
     if (G.level && G.level.outdoor && (G.mode === 'play' || G.mode === 'cutscene')) {

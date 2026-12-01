@@ -3025,6 +3025,8 @@ export function createRenderer(canvas) {
     drawIntercoms(G);
     drawPickups(G);
     drawNpcs(G);
+    // A story level's Professor, in the room in person (`professor`): his words come from him.
+    if (G.level.professor) drawPerson(G.level.professor.x, G.level.professor.y, PEOPLE.professor, {});
     if (G.player.visible) drawPlayer(G);
 
     // A lit room (story mode) has no darkness, until its blackout (which flickers first).
@@ -3120,6 +3122,7 @@ export function createRenderer(canvas) {
   // An intercom: a small speaker box on the wall, at head height over its surface.
   function drawIntercoms(G) {
     for (const i of G.room.intercoms || []) {
+      if (i.person) continue; // the Professor himself, not a box
       const x = i.x;
       const y = i.y - 50;
       ctx.fillStyle = '#1b2740';
@@ -3141,6 +3144,10 @@ export function createRenderer(canvas) {
       const x = i.x;
       const y = i.y - 50;
       const on = speaking === i;
+      if (i.person) {
+        if (i.near && !G.intercom && G.mode === 'play') tag('H', x, y - 30 + Math.sin(G.t * 5) * 2, C.torch);
+        continue;
+      }
       const blink = on ? 0.6 + 0.4 * Math.sin(G.t * 14) : 1;
       ctx.globalAlpha = blink;
       ctx.fillStyle = on ? '#7dffa8' : i.heard ? '#3f6b52' : '#ffd98a';
@@ -3168,15 +3175,38 @@ export function createRenderer(canvas) {
     const lineH = 18;
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width), 170) + 34 + pic;
     const h = Math.max(lines.length * lineH + 40, pic ? 92 : 0);
-    const bx = Math.max(10, Math.min(WORLD.w - w - 10, box.x - w / 2));
-    const high = box.y < WORLD.h / 2; // a speaker high up: the bubble goes low, clear of the player
-    const by = high ? WORLD.h - h - 16 : 12;
+    // With the Professor in the room (`professor`), every bubble is his own speech: a plain bubble
+    // with a pointed tail to his head, whichever intercom was used to call him.
+    const prof = G.level.professor;
+    const who = prof ? { x: prof.x, y: prof.y } : box;
+    const bx = Math.max(10, Math.min(WORLD.w - w - 10, who.x - w / 2));
+    const high = who.y < WORLD.h / 2; // a speaker high up: the bubble goes low, clear of the player
+    // In person, the bubble sits just above his head, with a short tail.
+    const by = prof ? Math.max(12, prof.y - 46 - 34 - h) : high ? WORLD.h - h - 16 : 12;
     const pop = Math.min(1, ic.t / 0.15);
     ctx.globalAlpha = pop;
-    // The tail: a zigzag from the bubble down to the speaker.
-    const sx = box.x;
-    const sy = box.y - 66;
+    const sx = who.x;
+    const sy = who.y - 66;
     const tx = Math.max(bx + 20, Math.min(bx + w - 20, sx));
+    if (prof) {
+      const headY = prof.y - 46;
+      const y0 = high ? by : by + h;
+      ctx.fillStyle = 'rgba(243,246,251,0.97)';
+      ctx.strokeStyle = TERMINAL_BLUE;
+      ctx.lineWidth = 2;
+      rr(ctx, bx, by, w, h, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(tx - 9, y0);
+      ctx.lineTo(sx, high ? headY + 52 : headY);
+      ctx.lineTo(tx + 9, y0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(tx - 8, high ? y0 - 1 : y0 - 3, 16, 4); // no seam where the tail meets the bubble
+    } else {
+    // The tail: a zigzag from the bubble down to the speaker.
     ctx.strokeStyle = TERMINAL_BLUE;
     ctx.lineWidth = 3;
     ctx.lineJoin = 'miter';
@@ -3215,6 +3245,7 @@ export function createRenderer(canvas) {
     ctx.strokeStyle = TERMINAL_BLUE;
     ctx.lineWidth = 2;
     ctx.stroke();
+    }
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     ctx.font = `700 10px ${MONO_FONT}`;

@@ -290,7 +290,7 @@ async function main() {
   // Each level shows its stars (none earned yet) and the title shows the total.
   // A locked story level shows a lock instead (it opens once the level before it is cleared).
   const locked = await page.$$eval('#title-floors button.locked', (els) => els.map((el) => [el.dataset.floor, el.disabled, !!el.querySelector('.floor-lock')]));
-  if (JSON.stringify(locked) !== JSON.stringify([['16', true, true], ['17', true, true], ['18', true, true], ['19', true, true]])) throw new Error(`story levels 1 to 4 should start locked, showing a lock: ${JSON.stringify(locked)}`);
+  if (JSON.stringify(locked) !== JSON.stringify([['16', true, true], ['17', true, true], ['18', true, true], ['19', true, true], ['20', true, true]])) throw new Error(`story levels 1 to 5 should start locked, showing a lock: ${JSON.stringify(locked)}`);
   const shown = await page.$$eval('#title-floors button:not(.locked)', (els) => els.map((el) => { const all = el.querySelector('.floor-stars'); const off = all.querySelector('.off'); return all.textContent.length > 0 && !!off && off.textContent.length === all.textContent.length; }));
   if (!shown.length || !shown.every(Boolean)) throw new Error('every level should show its stars, all blank to start');
   if (!/^★ 0 of \d+ stars$/.test((await page.textContent('#star-total')).trim())) throw new Error(`the title should show the star total: ${await page.textContent('#star-total')}`);
@@ -2041,6 +2041,64 @@ async function main() {
   const fourStars = await page.getAttribute('#complete-stars', 'aria-label');
   if (fourStars !== '3 of 3 stars') throw new Error(`Level 4 with no falls in the fewest gates (13, the one look at D allowed) earns all three stars: ${fourStars}`);
   report.push(`story level 4: ${fourStars}`);
+  // Story mode, Level 5: Control. "Next level" from Level 4. The Professor, in person, hands over
+  // the canister (Q, state 0); X on Q and CNOT Q to A; CZ and H on B; CNOT Q to L2 and L3 (011);
+  // at the exit the clock stops and he says goodbye before the end screen.
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 4 should lead on to Level 5');
+  await page.click('#btn-next');
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 20);
+  await step('story level 5', async () => {
+    const g = bot.G();
+    const out = [];
+    const said = () => (g.intercom ? g.intercom.lines[g.intercom.index] : '');
+    await new Promise((r) => setTimeout(r, 300));
+    bot.key('ArrowRight', true);
+    await bot.until(() => !g.titleCard, 1000, 'the title card to go');
+    bot.key('ArrowRight', false);
+    if (g.canister.carried) throw new Error('the canister should still be on the floor');
+    await bot.walkTo(g.level.professor.x);
+    await bot.tap('Enter');
+    await bot.until(() => /You made it! You’re halfway/.test(said()), 2000, 'the Professor to speak');
+    await bot.tap('Enter');
+    await bot.until(() => /dangerous to go alone/.test(said()), 2000, 'his second line');
+    if (g.canister.carried) throw new Error('the canister should come with his third line');
+    await bot.tap('Enter');
+    await bot.until(() => /your own quantum bit/.test(said()), 2000, 'his third line');
+    if (!g.canister.carried || !g.banner || g.banner.text !== 'QUBIT CANISTER ACQUIRED!') throw new Error('the Professor should hand over the canister, with a banner');
+    if (g.qIndex.Q !== 0) throw new Error('Q should be the first qubit, at the top of the circuit');
+    await bot.tap('Enter');
+    await bot.until(() => !g.intercom, 2000, 'his bubble to close');
+    out.push('talked to the Professor: three lines, and the canister (QUBIT CANISTER ACQUIRED!) with the third');
+    await bot.terminal('T1', [1, 2]);
+    const A = bot.platform('A');
+    if (A.state !== 1) throw new Error(`X on Q then CNOT Q to A should raise A: ${A.state}`);
+    await bot.settle('A');
+    await bot.hop(bot.slab('A'));
+    await bot.hop(g.room.solids[1]);
+    await bot.terminal('T2', [3, 2]);
+    const B = bot.platform('B');
+    if (B.state !== 1) throw new Error(`CZ (Q in state 1), then H, should raise B: ${B.state}`);
+    out.push('X on Q and CNOT raised A; CZ then H raised B');
+    await bot.settle('B');
+    await bot.hop(bot.slab('B'));
+    await bot.hop(g.room.solids[2]);
+    await bot.terminal('T3', [3, 4]);
+    if (!(await bot.unlockByHand())) throw new Error('CNOT Q to L2 and L3 should set 011 and open the lock');
+    out.push('CNOT Q to L2 and L3 set the key, 011');
+    const clock = g.floorTime;
+    await bot.walkTo(g.door.x);
+    await bot.until(() => g.mode === 'cutscene' && g.outro, 2000, 'the outro');
+    await bot.until(() => /Good luck, young scientist/.test(said()), 3000, 'his first parting line');
+    await bot.until(() => !g.intercom, 5000, 'the pause');
+    await bot.until(() => /May the dice roll in your favour/.test(said()), 4000, 'his last line');
+    await bot.until(() => g.mode === 'complete', 6000, 'the end screen');
+    if (Math.abs(g.floorTime - clock) > 0.5) throw new Error(`the clock should stop at the exit: ${clock} then ${g.floorTime}`);
+    out.push('at the exit the clock stopped, and the Professor said his goodbye before the end screen');
+    return `story level 5: ${out.join('; ')}`;
+  });
+  const fiveStars = await page.getAttribute('#complete-stars', 'aria-label');
+  if (fiveStars !== '3 of 3 stars') throw new Error(`Level 5 with no falls in the fewest gates (6) earns all three stars: ${fiveStars}`);
+  report.push(`story level 5: ${fiveStars}`);
 
 
   // Options: Automatic Hints (off by default) and the unlock code.

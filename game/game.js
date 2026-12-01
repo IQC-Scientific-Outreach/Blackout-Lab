@@ -608,6 +608,7 @@ export function startGame() {
     G.intercom = null; // the Professor's radio bubble, while he is speaking
     G.titleCard = null; // a story level's name, over the screen until the player first moves
     G.blackout = null; // a story level's blackout, once its exit unlocks
+    G.outro = null; // a story level's parting words at the exit (`outro`)
     G.sel = 0;
     G.opQueue = [];
   }
@@ -1309,7 +1310,50 @@ export function startGame() {
         }
       }
     }
-    if (d.open && pl.onGround && overlap({ x: pl.x, y: pl.y, w: PLAYER.w, h: PLAYER.h }, doorRect(d))) completeFloor();
+    if (d.open && pl.onGround && overlap({ x: pl.x, y: pl.y, w: PLAYER.w, h: PLAYER.h }, doorRect(d))) {
+      if (G.level.outro && !G.outro) startOutro();
+      else completeFloor();
+    }
+  }
+
+  // A story level's `outro`: at the exit the clock stops, and after a moment the Professor says
+  // his lines, with a pause between them, before the end screen. Space, E or Enter hurries it on.
+  const OUTRO = { first: 0.9, line: 2.6, gap: 1.4, last: 2.6 };
+  function startOutro() {
+    G.outro = { t: 0, step: 0 };
+    G.player.vx = 0;
+    clearIntercom();
+    setMode('cutscene');
+  }
+
+  function updateOutro(dt) {
+    const o = G.outro;
+    const lines = G.level.outro.lines;
+    const box = G.room.intercoms.find((i) => i.person) || G.room.intercoms[0];
+    if (G.intercom) G.intercom.t += dt;
+    o.t += dt;
+    const hurry = input.take('jump') || takeUse() || input.take('apply');
+    // Steps: 0 waiting, then for each line k: 2k+1 speaking, 2k+2 the pause after it.
+    const speakingLine = (o.step - 1) / 2;
+    const due = o.step === 0 ? OUTRO.first : o.step % 2 ? (speakingLine === lines.length - 1 ? OUTRO.last : OUTRO.line) : OUTRO.gap;
+    if (!hurry && o.t < due) return;
+    o.t = 0;
+    o.step += 1;
+    if (o.step % 2) {
+      const k = (o.step - 1) / 2;
+      if (k >= lines.length) return finishOutro();
+      G.intercom = null;
+      speak(box, [lines[k]]);
+    } else {
+      G.intercom = null;
+      if (o.step / 2 >= lines.length) finishOutro();
+    }
+  }
+
+  function finishOutro() {
+    G.intercom = null;
+    setMode('play');
+    completeFloor();
   }
 
   // -- things in reach --------------------------------------------------------------
@@ -1348,12 +1392,7 @@ export function startGame() {
     const cx = pl.x + PLAYER.w / 2;
     const feet = pl.y + PLAYER.h;
     const c = G.canister;
-    if (c && !c.carried && c.roomId === G.room.id && Math.abs(cx - c.x) < 16 && Math.abs(feet - c.y) < 8) {
-      c.carried = true;
-      audio.play('gate');
-      say(`You picked up the canister. It holds the sealed qubit ${c.q}.`, 'info', LONG_TOAST);
-      if (story().onCanister) story().onCanister(storyCtx(null));
-    }
+    if (c && !c.carried && c.roomId === G.room.id && Math.abs(cx - c.x) < 16 && Math.abs(feet - c.y) < 8) giveCanister();
     const fl = G.room.flashlight;
     if (fl && !fl.taken && Math.abs(cx - fl.x) < 18 && Math.abs(feet - fl.y) < 8) {
       fl.taken = true;
@@ -1388,6 +1427,24 @@ export function startGame() {
       updateHud();
       if (story().onBattery) story().onBattery(storyCtx(null));
     }
+  }
+
+  // The canister: walked into, or (story mode) handed over by the Professor.
+  function giveCanister() {
+    const c = G.canister;
+    if (!c || c.carried) return;
+    c.carried = true;
+    if (G.level.story) {
+      audio.play('success');
+      G.banner = { text: 'QUBIT CANISTER ACQUIRED!', t: 0, dur: 2.2 };
+      panel.log(`Qubit canister acquired: your own qubit, ${c.q}, in state 0.`, 'good');
+      ui.announce(`Qubit canister acquired! Your own qubit, ${c.q}, starts in state 0.`);
+    } else {
+      audio.play('gate');
+      say(`You picked up the canister. It holds the sealed qubit ${c.q}.`, 'info', LONG_TOAST);
+    }
+    updateHud();
+    if (story().onCanister) story().onCanister(storyCtx(null));
   }
 
   function petCat() {
@@ -1724,7 +1781,10 @@ export function startGame() {
     const ic = G.intercom;
     const line = ic.lines[ic.index];
     panel.log(`Professor: ${line}`, 'info');
-    ui.announce(`The Professor, on the intercom: ${line.replace(/R_y/g, 'R y')}`);
+    ui.announce(`The Professor${G.level.professor ? '' : ', on the intercom'}: ${line.replace(/R_y/g, 'R y')}`);
+    // `gives: { at, item: 'canister' }`: he hands something over as he says line `at`.
+    const g = ic.box.gives;
+    if (g && ic.index === g.at && g.item === 'canister') giveCanister();
   }
 
   function speak(box, lines, done) {
@@ -1809,7 +1869,7 @@ export function startGame() {
     const cx = pl.x + PLAYER.w / 2;
     const feet = pl.y + PLAYER.h;
     for (const i of room.intercoms) {
-      if (i.heard || !G.dev.autoHints) continue; // only with Automatic Hints on; otherwise H asks
+      if (i.heard || !G.dev.autoHints || i.manual) continue; // only with Automatic Hints on; otherwise H asks (`manual`: only ever asked)
       const [x0, x1] = i.zone || [i.x - 60, i.x + 60];
       if (cx >= x0 && cx <= x1 && Math.abs(feet - i.y) < 6) {
         // Another intercom's bubble still up (an old "That was lucky!", say) gives way to this
@@ -2964,6 +3024,10 @@ export function startGame() {
         ui.setPrompt('Walk with <b>&larr;</b> <b>&rarr;</b> and jump with <b>Space</b>.');
         return;
       }
+      if (near && near.person && !G.passive) {
+        ui.setPrompt('Press <b>H</b> or <b>Enter</b> to talk to the Professor.');
+        return;
+      }
       if (near && !G.passive) {
         ui.setPrompt(intercomFront() ? 'Press <b>H</b> or <b>Enter</b> to call the Professor on the intercom.' : 'Press <b>H</b> to call the Professor on the intercom.');
         return;
@@ -3059,6 +3123,10 @@ export function startGame() {
       if (input.take('pause')) advanceDialogue(true);
       else if (takeUse() || input.take('jump')) advanceDialogue(false);
       updateTorch(dt);
+      return;
+    }
+    if (G.outro && G.mode === 'cutscene') {
+      updateOutro(dt);
       return;
     }
     if (G.level && G.level.outdoor && (G.mode === 'play' || G.mode === 'cutscene')) {

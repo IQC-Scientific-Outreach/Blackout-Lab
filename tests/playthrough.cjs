@@ -1972,7 +1972,7 @@ async function main() {
   report.push(`story level 3: ${threeStars}`);
   // Story mode, Level 4: Alone in the Dark (work in progress). "Next level" from Level 3. The
   // flashlight flickers and dies at T1; H, Z, H raises A before the lamp under the exit ledge can
-  // measure it; with no light, H on B, Z on C, SWAP, H on B raise both; the spare battery on the
+  // measure it; with no light, Z on C, SWAP, H on B, twice, raise B and C from |++>; the spare battery on the
   // far wall; look at D, X if it came up 1, then ride lowered D across in the SWAP to the exit.
   if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 3 should lead on to Level 4');
   await page.click('#btn-next');
@@ -1998,9 +1998,9 @@ async function main() {
     await bot.until(() => Math.abs(A.y - A.y1) < 1, 3000, 'A to rise');
     await bot.hop(bot.slab('A'));
     await bot.hop(g.room.solids[2]);
-    await bot.terminal('T2', [1, 2, 3, 1]);
-    if (bot.platform('B').state !== 1 || bot.platform('C').state !== 1) throw new Error(`H on B, Z on C, SWAP, H on B should raise both: ${bot.platform('B').state} ${bot.platform('C').state}`);
-    out.push('H on B, Z on C, SWAP, H on B raised B and C with no light');
+    await bot.terminal('T2', [2, 3, 1, 2, 3, 1]);
+    if (bot.platform('B').state !== 1 || bot.platform('C').state !== 1) throw new Error(`Z on C, SWAP, H on B, twice, should raise both: ${bot.platform('B').state} ${bot.platform('C').state}`);
+    out.push('B and C from |++>: Z on C, SWAP, H on B, twice, raised both with no light');
     await bot.settle('B');
     await bot.settle('C');
     await bot.hop(bot.slab('B'));
@@ -2030,6 +2030,7 @@ async function main() {
     if (!(await bot.unlockByHand())) throw new Error('101 on the lock lamps should open the exit');
     out.push('X on L1 and L3 at T4 set the key, 101, and the lock opened');
     await bot.exit();
+    out.push(`${g.stats.gates} gates (fewest: 13), ${g.stats.chanceElse || 0} outcomes left to chance other than the looks at D and E`);
     const heard = g.room.intercoms.filter((box) => box.heard).map((box) => box.lines.join(' '));
     if (heard.length !== 5 || heard.some((l) => l !== 'Bzzzzzz')) throw new Error(`each of the five intercoms should have said Bzzzzzz: ${JSON.stringify(heard)}`);
     out.push('all five intercoms (the start and before each terminal) said Bzzzzzz');
@@ -2037,7 +2038,7 @@ async function main() {
     return `story level 4: ${out.join('; ')}`;
   });
   const fourStars = await page.getAttribute('#complete-stars', 'aria-label');
-  if (fourStars !== '2 of 2 stars') throw new Error(`Level 4 with no falls earns both stars: ${fourStars}`);
+  if (fourStars !== '3 of 3 stars') throw new Error(`Level 4 with no falls in the fewest gates (13, the one look at D allowed) earns all three stars: ${fourStars}`);
   report.push(`story level 4: ${fourStars}`);
 
 

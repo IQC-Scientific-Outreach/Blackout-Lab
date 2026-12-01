@@ -872,7 +872,7 @@ export const STORY_LEVELS = [
     gates: ['h', 'z', 'x', 'swap'],
     qubits: [
       { id: 'A', init: '0', role: 'platform' },
-      { id: 'B', init: '-', role: 'platform' },
+      { id: 'B', init: '+', role: 'platform' },
       { id: 'C', init: '+', role: 'platform' },
       { id: 'D', init: '+', role: 'platform' },
       { id: 'E', init: '+', role: 'platform' },
@@ -892,11 +892,12 @@ export const STORY_LEVELS = [
       // entrance floor); raised, T2's platform is in reach.
       { q: 'A', x: 190, w: 80, y0: 500, y1: 400, need: 1 },
       // B and C, level with each other, both raised are the way to the far wall: raised B is 90 px
-      // up from T2's platform, C level with it, and the wall 80 px up from raised C. Lowered, either
-      // one leaves the next step out of reach (the wall is 80 px on from raised C). B starts |->, C |+>, and T2 has H on B, Z on C and
-      // SWAP: H on B (1), Z on C (|->), SWAP (B |->, C 1), H on B (1). No flashlight needed.
+      // up from T2's platform, C level with it (105 px on), and the wall 80 px up and 55 px on from
+      // raised C. Lowered, either one leaves the next step out of reach. Both start |+>,
+      // and T2 has H on B, Z on C and SWAP: Z on C, SWAP, H on B, then the same again (six gates,
+      // the fewest). No flashlight needed.
       { q: 'B', x: 480, w: 80, y0: 360, y1: 250, need: 1 },
-      { q: 'C', x: 640, w: 80, y0: 360, y1: 250, need: 1 },
+      { q: 'C', x: 665, w: 80, y0: 360, y1: 250, need: 1 },
       // D and E, level with each other, both starting |+>. Lowered D is a 35 px step up from the
       // wall; raised, 135 (out of reach); from raised C, lowered D is 115 up (out of reach too).
       // Lowered E is a 15 px step up to the exit ledge, but E is too far from the wall to reach.
@@ -930,7 +931,12 @@ export const STORY_LEVELS = [
     decor: [{ type: 'entrance', x: 32, y: 480 }],
     windows: { y: 175, xs: [320, 600] }, // below the top ledges
     // D has to be looked at (the flashlight, then X if it came up 1), so the level cannot be
-    // solved without luck: the stars are the exit and no falls.
+    // solved without luck. Stars: the exit, no falls, and the fewest gates, 13, allowing looks at
+    // D and E (the flashlight stays on after the new battery) and counting the X D may need:
+    // H, Z, H; Z on C, SWAP, H on B, twice; X on D and SWAP; X on L1 and L3. Luck anywhere else
+    // (the lamp measuring A, say) loses it.
+    shortest: 13,
+    fewestLuck: ['D', 'E'],
     goal: 'Climb to the exit, above the entrance.',
     concept: '',
     hints: [],

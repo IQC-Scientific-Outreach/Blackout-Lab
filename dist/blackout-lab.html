@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-R1SUPDeYTPMH/VOSprOFrxspEv01nPbAUYxxHUzQJiQ='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-UUrq/xwxLgVvha2tgDRGj9gXO5TRUt5U7WBNSv+cfuQ='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -1632,7 +1632,7 @@ const STORY_LEVELS = [
     gates: ['h', 'z', 'x', 'swap'],
     qubits: [
       { id: 'A', init: '0', role: 'platform' },
-      { id: 'B', init: '-', role: 'platform' },
+      { id: 'B', init: '+', role: 'platform' },
       { id: 'C', init: '+', role: 'platform' },
       { id: 'D', init: '+', role: 'platform' },
       { id: 'E', init: '+', role: 'platform' },
@@ -1652,11 +1652,12 @@ const STORY_LEVELS = [
       // entrance floor); raised, T2's platform is in reach.
       { q: 'A', x: 190, w: 80, y0: 500, y1: 400, need: 1 },
       // B and C, level with each other, both raised are the way to the far wall: raised B is 90 px
-      // up from T2's platform, C level with it, and the wall 80 px up from raised C. Lowered, either
-      // one leaves the next step out of reach (the wall is 80 px on from raised C). B starts |->, C |+>, and T2 has H on B, Z on C and
-      // SWAP: H on B (1), Z on C (|->), SWAP (B |->, C 1), H on B (1). No flashlight needed.
+      // up from T2's platform, C level with it (105 px on), and the wall 80 px up and 55 px on from
+      // raised C. Lowered, either one leaves the next step out of reach. Both start |+>,
+      // and T2 has H on B, Z on C and SWAP: Z on C, SWAP, H on B, then the same again (six gates,
+      // the fewest). No flashlight needed.
       { q: 'B', x: 480, w: 80, y0: 360, y1: 250, need: 1 },
-      { q: 'C', x: 640, w: 80, y0: 360, y1: 250, need: 1 },
+      { q: 'C', x: 665, w: 80, y0: 360, y1: 250, need: 1 },
       // D and E, level with each other, both starting |+>. Lowered D is a 35 px step up from the
       // wall; raised, 135 (out of reach); from raised C, lowered D is 115 up (out of reach too).
       // Lowered E is a 15 px step up to the exit ledge, but E is too far from the wall to reach.
@@ -1690,7 +1691,12 @@ const STORY_LEVELS = [
     decor: [{ type: 'entrance', x: 32, y: 480 }],
     windows: { y: 175, xs: [320, 600] }, // below the top ledges
     // D has to be looked at (the flashlight, then X if it came up 1), so the level cannot be
-    // solved without luck: the stars are the exit and no falls.
+    // solved without luck. Stars: the exit, no falls, and the fewest gates, 13, allowing looks at
+    // D and E (the flashlight stays on after the new battery) and counting the X D may need:
+    // H, Z, H; Z on C, SWAP, H on B, twice; X on D and SWAP; X on L1 and L3. Luck anywhere else
+    // (the lamp measuring A, say) loses it.
+    shortest: 13,
+    fewestLuck: ['D', 'E'],
     goal: 'Climb to the exit, above the entrance.',
     concept: '',
     hints: [],
@@ -7849,7 +7855,13 @@ function starsOf(level) {
     { key: 'cleared', text: level.firstStar || 'Reached the exit' },
     { key: 'noFalls', text: 'No falls' },
   ];
-  if (!level.deterministic) return stars;
+  // `fewestLuck`: a level that needs a measurement still gets a fewest-gates star. It lists the
+  // qubits whose outcomes may be left to chance (the look that has to be made); any other outcome
+  // left to chance loses the star, and `shortest` counts the gates the unlucky outcome costs.
+  if (!level.deterministic) {
+    if (level.shortest > 0 && level.fewestLuck) stars.push({ key: 'fewest', text: `Fewest gates (${level.shortest})` });
+    return stars;
+  }
   // `riderStar`: a star for riding a raised platform across in a SWAP.
   // `luckFree`: nothing on the level is random, so "no luck" would say nothing.
   if (level.shortest > 0) stars.push({ key: 'fewest', text: `Fewest gates (${level.shortest})${level.luckFree ? '' : ', no luck'}` });
@@ -8795,6 +8807,8 @@ function startGame() {
     for (const e of measured) {
       if (!e.random) continue;
       G.stats.chance += 1; // an outcome left to chance (see the "no luck" star)
+      // ...and one on a qubit whose look the fewest-gates star does not allow (`fewestLuck`).
+      if (!(G.level.fewestLuck || []).includes(e.label)) G.stats.chanceElse = (G.stats.chanceElse || 0) + 1;
       if (e.by === 'torch') G.stats.looks += 1;
       const platform = G.platforms.find((p) => p.qi === e.qubit);
       const pt = renderer.anchorOf(G, e.qubit);
@@ -10301,7 +10315,7 @@ function startGame() {
     const got = {
       cleared: true,
       noFalls: s.falls === 0,
-      fewest: s.gates <= level.shortest && s.chance === 0,
+      fewest: s.gates <= level.shortest && (level.deterministic ? s.chance : s.chanceElse || 0) === 0,
       sure: !!(G.beast && G.beast.deterministic),
       sequence: G.bonusDone,
       noLuck: s.chance === 0,

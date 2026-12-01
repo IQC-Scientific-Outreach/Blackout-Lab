@@ -859,7 +859,7 @@ export const STORY_LEVELS = [
   },  {
     // The last one-qubit level before the canister and controlled gates. The exit is above the
     // entrance (as on Lights Out): climb right, then come back left along the top. The flashlight
-    // starts failing and dies at T1, so the first test has to be done without looking: H, Z, H on
+    // starts failing and dies a few steps in, so the first test has to be done without looking: H, Z, H on
     // A (or let the lamp, which hangs from beneath the exit ledge, measure it, and retry). A spare
     // battery waits at the far right. Work in progress: the rest is plain platforming for now, and
     // the intercoms are still to come.
@@ -868,7 +868,7 @@ export const STORY_LEVELS = [
     tag: 'Level 4',
     title: ['LEVEL FOUR', 'ALONE IN THE DARK'],
     story: true,
-    torch: 'low', // flickering: it gives out at T1 (battery.diesAt)
+    torch: 'low', // flickering: it gives out a few steps in (battery.diesAt)
     gates: ['h', 'z', 'x', 'swap'],
     qubits: [
       { id: 'A', init: '0', role: 'platform' },
@@ -917,15 +917,22 @@ export const STORY_LEVELS = [
       { id: 'T4', x: 290, y: 120, ops: [{ gate: 'x', q: ['L1'] }, { gate: 'x', q: ['L2'] }, { gate: 'x', q: ['L3'] }] },
     ],
     // The spare, at the far end of the wall, past T3.
-    battery: { x: 935, y: 170, diesAt: [105, 150], where: 'at the far right, on top of the wall' },
-    // One at the start and one before each terminal, on the side the player comes from. Their
-    // lines are placeholders for now.
+    battery: { x: 935, y: 170, diesAt: [45, 150], where: 'at the far right, on top of the wall' },
+    // One before each terminal, on the side the player comes from.
     intercoms: [
-      { id: 'I1', x: 68, y: 480, zone: [0, 84], lines: ['Bzzzzzz'] },
-      { id: 'I2', x: 100, y: 480, zone: [84, 150], lines: ['Bzzzzzz'] },
-      { id: 'I3', x: 360, y: 340, zone: [330, 460], lines: ['Bzzzzzz'] },
-      { id: 'I4', x: 815, y: 170, zone: [800, 960], lines: ['Bzzzzzz'] },
-      { id: 'I5', x: 340, y: 120, zone: [240, 430], lines: ['Bzzzzzz'] },
+      {
+        id: 'I1',
+        x: 62, // close enough to the spawn point for H to reach it from there
+        y: 480,
+        zone: [45, 150], // a few steps in, where the flashlight gives out
+        lines: [
+          'Uh-oh, the flashlight is out. Try to make it to that battery on the other side.',
+          'You can use H and Z together to flip this platform, but do it fast before the light causes it to collapse.',
+        ],
+      },
+      { id: 'I2', x: 360, y: 340, zone: [330, 460], lines: ['You can only use H on the first platform and Z on the second. Try swapping between the two to flip both.'] },
+      { id: 'I3', x: 815, y: 170, zone: [800, 960], lines: ['Get that battery for your flashlight! Then collapse this platform and take it for a ride with SWAP!'] },
+      { id: 'I4', x: 340, y: 120, zone: [240, 430], lines: ['One more lock to get through. Use the terminal to flip the bits to match the key pattern ‘101’.'] },
     ],
     door: { x: 170, y: 120, key: '101', lock: ['L1', 'L2', 'L3'] },
     decor: [{ type: 'entrance', x: 32, y: 480 }],

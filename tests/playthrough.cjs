@@ -1971,7 +1971,7 @@ async function main() {
   if (threeStars !== '4 of 4 stars') throw new Error(`Level 3 with no falls, no luck and a ride earns all four stars: ${threeStars}`);
   report.push(`story level 3: ${threeStars}`);
   // Story mode, Level 4: Alone in the Dark (work in progress). "Next level" from Level 3. The
-  // flashlight flickers and dies at T1; H, Z, H raises A before the lamp under the exit ledge can
+  // flashlight flickers and dies a few steps in; H, Z, H raises A before the lamp under the exit ledge can
   // measure it; with no light, Z on C, SWAP, H on B, twice, raise B and C from |++>; the spare battery on the
   // far wall; look at D, X if it came up 1, then ride lowered D across in the SWAP to the exit.
   if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 3 should lead on to Level 4');
@@ -1989,12 +1989,12 @@ async function main() {
     await bot.until(() => !g.titleCard, 1000, 'the title card to go');
     bot.key('ArrowRight', false);
     await bot.walkTo(g.room.terminals[0].x);
-    await bot.until(() => g.torch.battery === 'dead', 2000, 'the flashlight to die at T1');
+    await bot.until(() => g.torch.battery === 'dead', 2000, 'the flashlight to die a few steps in');
     const t0 = performance.now();
     await bot.terminal('T1', [1, 2, 1]);
     const A = bot.platform('A');
     if (A.state !== 1) throw new Error(`H, Z, H should raise A before the lamp catches it: ${A.state}`);
-    out.push(`the flashlight died at T1; H, Z, H raised A in ${((performance.now() - t0) / 1000).toFixed(1)} s, before the lamp (3 s) caught it`);
+    out.push(`the flashlight died a few steps in; H, Z, H raised A in ${((performance.now() - t0) / 1000).toFixed(1)} s, before the lamp (3 s) caught it`);
     await bot.until(() => Math.abs(A.y - A.y1) < 1, 3000, 'A to rise');
     await bot.hop(bot.slab('A'));
     await bot.hop(g.room.solids[2]);
@@ -2031,9 +2031,10 @@ async function main() {
     out.push('X on L1 and L3 at T4 set the key, 101, and the lock opened');
     await bot.exit();
     out.push(`${g.stats.gates} gates (fewest: 13), ${g.stats.chanceElse || 0} outcomes left to chance other than the looks at D and E`);
-    const heard = g.room.intercoms.filter((box) => box.heard).map((box) => box.lines.join(' '));
-    if (heard.length !== 5 || heard.some((l) => l !== 'Bzzzzzz')) throw new Error(`each of the five intercoms should have said Bzzzzzz: ${JSON.stringify(heard)}`);
-    out.push('all five intercoms (the start and before each terminal) said Bzzzzzz');
+    const heard = g.room.intercoms.filter((box) => box.heard).map((box) => box.lines[0].slice(0, 12));
+    const want = ['Uh-oh, the f', 'You can only', 'Get that bat', 'One more loc'];
+    if (JSON.stringify(heard) !== JSON.stringify(want)) throw new Error(`each of the four intercoms (before each terminal) should have spoken: ${JSON.stringify(heard)}`);
+    out.push('the intercom before each of the four terminals spoke');
     g.dev.autoHints = false;
     return `story level 4: ${out.join('; ')}`;
   });

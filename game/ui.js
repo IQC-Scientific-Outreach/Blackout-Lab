@@ -395,8 +395,16 @@ export function createUI(dom, handlers) {
     btn.addEventListener('pointerleave', set(false));
   }
 
+  // Bring the game into view: opening a level from a long level list (or a tall circuit under the
+  // game) can leave the page scrolled down past it.
+  function showGame() {
+    const r = dom.viewport.getBoundingClientRect();
+    if (r.top < 0 || r.top > window.innerHeight * 0.4) window.scrollTo({ top: Math.max(0, window.scrollY + r.top - 64), behavior: 'auto' });
+  }
+
   return {
     showScreen,
+    showGame,
     screen: () => screen,
     enableStart(label) {
       dom.btnStart.disabled = false;

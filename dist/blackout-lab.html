@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-09rhTQIuTzmFAT79CQfiE/0RGMSHhRRLkD2jIOCeepE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-MQU6lyspyLKVNo6J+RAxF5cSteqbcDd3e4Uww8yjjrg='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -4472,7 +4472,7 @@ function createRenderer(canvas) {
 
     const p = G.player;
     const dead = G.torch.battery === 'dead';
-    hole(p.x + PLAYER.w / 2, p.y + PLAYER.h / 2, dead ? 58 : 84, 0.72);
+    if (p.visible) hole(p.x + PLAYER.w / 2, p.y + PLAYER.h / 2, dead ? 58 : 84, 0.72); // gone (up the stairs): no glow
     for (const term of room.terminals) {
       if (term.box) hole(term.x, term.y - 14, 40, 0.45);
       else hole(term.x, term.y - 50, term.port ? 30 : 46, term.port ? 0.32 : 0.5);
@@ -4889,7 +4889,7 @@ function createRenderer(canvas) {
   function drawPickupGlow(G) {
     const c = G.canister;
     const at = canisterAnchor(G);
-    if (c && at) {
+    if (c && at && (!c.carried || G.player.visible)) { // carried by a player gone up the stairs: gone too
       const definite = G.q ? G.q.definite[c.qi] : 0;
       ctx.save();
       ctx.strokeStyle = definite === null ? C.qubit : 'rgba(219,231,245,0.6)';
@@ -7798,8 +7798,16 @@ function createUI(dom, handlers) {
     btn.addEventListener('pointerleave', set(false));
   }
 
+  // Bring the game into view: opening a level from a long level list (or a tall circuit under the
+  // game) can leave the page scrolled down past it.
+  function showGame() {
+    const r = dom.viewport.getBoundingClientRect();
+    if (r.top < 0 || r.top > window.innerHeight * 0.4) window.scrollTo({ top: Math.max(0, window.scrollY + r.top - 64), behavior: 'auto' });
+  }
+
   return {
     showScreen,
+    showGame,
     screen: () => screen,
     enableStart(label) {
       dom.btnStart.disabled = false;
@@ -8588,6 +8596,7 @@ function startGame() {
     updateHud();
     if (backdrop) return true;
     ui.showScreen(null);
+    if (!carry) ui.showGame(); // a level just opened: the game in view, not wherever the page was scrolled
     setMode('play');
     if (carry === 'fall') {
       say(`You fell. The floor reset to its starting state. Lives left: ${G.infinite ? 'unlimited' : G.lives}.`, 'bad', true);
@@ -9268,6 +9277,8 @@ function startGame() {
   function startOutro() {
     G.outro = { t: 0, step: 0 };
     G.player.vx = 0;
+    G.player.visible = false; // gone up the stairs
+    G.torch.active = false;
     clearIntercom();
     setMode('cutscene');
   }

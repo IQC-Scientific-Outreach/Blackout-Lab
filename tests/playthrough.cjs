@@ -1927,11 +1927,13 @@ async function main() {
     await bot.walkTo(g.door.x);
     await bot.until(() => g.mode === 'cutscene' && g.outro, 2000, 'the outro');
     await bot.until(() => /Good luck, young scientist/.test(said()), 3000, 'his first parting line');
+    if (g.player.visible || g.torch.active) throw new Error('the player should have gone up the stairs (out of sight, flashlight and all) when he speaks');
+    if (window.__outroShot) await window.__outroShot();
     await bot.until(() => !g.intercom, 5000, 'the pause');
     await bot.until(() => /May the dice roll in your favour/.test(said()), 4000, 'his last line');
     await bot.until(() => g.mode === 'complete', 6000, 'the end screen');
     if (Math.abs(g.floorTime - clock) > 0.5) throw new Error(`the clock should stop at the exit: ${clock} then ${g.floorTime}`);
-    out.push('at the exit the clock stopped, and the Professor said his goodbye before the end screen');
+    out.push('at the exit the player went up the stairs (out of sight), the clock stopped, and the Professor said his goodbye before the end screen');
     return `story level 5: ${out.join('; ')}`;
   });
   const fiveStars = await page.getAttribute('#complete-stars', 'aria-label');

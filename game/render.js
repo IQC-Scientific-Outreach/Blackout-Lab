@@ -1034,7 +1034,7 @@ export function createRenderer(canvas) {
 
     const p = G.player;
     const dead = G.torch.battery === 'dead';
-    hole(p.x + PLAYER.w / 2, p.y + PLAYER.h / 2, dead ? 58 : 84, 0.72);
+    if (p.visible) hole(p.x + PLAYER.w / 2, p.y + PLAYER.h / 2, dead ? 58 : 84, 0.72); // gone (up the stairs): no glow
     for (const term of room.terminals) {
       if (term.box) hole(term.x, term.y - 14, 40, 0.45);
       else hole(term.x, term.y - 50, term.port ? 30 : 46, term.port ? 0.32 : 0.5);
@@ -1451,7 +1451,7 @@ export function createRenderer(canvas) {
   function drawPickupGlow(G) {
     const c = G.canister;
     const at = canisterAnchor(G);
-    if (c && at) {
+    if (c && at && (!c.carried || G.player.visible)) { // carried by a player gone up the stairs: gone too
       const definite = G.q ? G.q.definite[c.qi] : 0;
       ctx.save();
       ctx.strokeStyle = definite === null ? C.qubit : 'rgba(219,231,245,0.6)';

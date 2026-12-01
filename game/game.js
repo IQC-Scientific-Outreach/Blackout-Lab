@@ -656,6 +656,7 @@ export function startGame() {
     updateHud();
     if (backdrop) return true;
     ui.showScreen(null);
+    if (!carry) ui.showGame(); // a level just opened: the game in view, not wherever the page was scrolled
     setMode('play');
     if (carry === 'fall') {
       say(`You fell. The floor reset to its starting state. Lives left: ${G.infinite ? 'unlimited' : G.lives}.`, 'bad', true);
@@ -1336,6 +1337,8 @@ export function startGame() {
   function startOutro() {
     G.outro = { t: 0, step: 0 };
     G.player.vx = 0;
+    G.player.visible = false; // gone up the stairs
+    G.torch.active = false;
     clearIntercom();
     setMode('cutscene');
   }

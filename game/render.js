@@ -295,13 +295,14 @@ export function paintCat(ctx, x, y, dead) {
   ctx.restore();
 }
 
-// The player's looks (Options, Character): two men and two women, with different skin tones.
+// The player's looks (Options, Character): two men and two women, with different skin tones,
+// in no particular order (the first is the default).
 // hair: 'short', or 'long' (to the shoulders) or 'bun' for the women.
 export const PLAYER_LOOKS = [
   { name: 'Character 1', words: 'short brown hair, light skin, teal hoodie', skin: '#eec3a0', hair: '#4a3324', style: 'short', top: '#3f8f9a', pocket: '#35777f' },
-  { name: 'Character 2', words: 'short black hair, dark skin, orange hoodie', skin: '#8a5a3c', hair: '#18120e', style: 'short', top: '#c46a3a', pocket: '#a85a30' },
+  { name: 'Character 2', words: 'black hair in a bun, brown skin, green hoodie', skin: '#a06a45', hair: '#1c140f', style: 'bun', top: '#3f9a63', pocket: '#368454' },
   { name: 'Character 3', words: 'long auburn hair, light skin, purple hoodie', skin: '#f3cdb0', hair: '#9a4a28', style: 'long', top: '#7a5cc0', pocket: '#684ea6' },
-  { name: 'Character 4', words: 'black hair in a bun, brown skin, green hoodie', skin: '#a06a45', hair: '#1c140f', style: 'bun', top: '#3f9a63', pocket: '#368454' },
+  { name: 'Character 4', words: 'short black hair, dark skin, orange hoodie', skin: '#8a5a3c', hair: '#18120e', style: 'short', top: '#c46a3a', pocket: '#a85a30' },
 ];
 const lookOf = (i) => PLAYER_LOOKS[Number.isInteger(i) && PLAYER_LOOKS[i] ? i : 0];
 

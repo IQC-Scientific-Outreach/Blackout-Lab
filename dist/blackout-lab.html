@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-MQU6lyspyLKVNo6J+RAxF5cSteqbcDd3e4Uww8yjjrg='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-XDF5wovZhKDR5fdlG08Fqfuhd9tr26Lqln2/XBdlJXA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -462,9 +462,9 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
                   <b class="opt-name" id="opt-char-name">Character</b>
                   <span class="opt-choices">
                     <label title="Short brown hair, light skin, teal hoodie"><input type="radio" name="opt-char" id="opt-char-0" value="0" checked> 1</label>
-                    <label title="Short black hair, dark skin, orange hoodie"><input type="radio" name="opt-char" id="opt-char-1" value="1"> 2</label>
+                    <label title="Black hair in a bun, brown skin, green hoodie"><input type="radio" name="opt-char" id="opt-char-1" value="1"> 2</label>
                     <label title="Long auburn hair, light skin, purple hoodie"><input type="radio" name="opt-char" id="opt-char-2" value="2"> 3</label>
-                    <label title="Black hair in a bun, brown skin, green hoodie"><input type="radio" name="opt-char" id="opt-char-3" value="3"> 4</label>
+                    <label title="Short black hair, dark skin, orange hoodie"><input type="radio" name="opt-char" id="opt-char-3" value="3"> 4</label>
                   </span>
                   <canvas class="char-preview" id="opt-char-preview" width="120" height="160" role="img" aria-label="Your character"></canvas>
                 </div>
@@ -3733,13 +3733,14 @@ function paintCat(ctx, x, y, dead) {
   ctx.restore();
 }
 
-// The player's looks (Options, Character): two men and two women, with different skin tones.
+// The player's looks (Options, Character): two men and two women, with different skin tones,
+// in no particular order (the first is the default).
 // hair: 'short', or 'long' (to the shoulders) or 'bun' for the women.
 const PLAYER_LOOKS = [
   { name: 'Character 1', words: 'short brown hair, light skin, teal hoodie', skin: '#eec3a0', hair: '#4a3324', style: 'short', top: '#3f8f9a', pocket: '#35777f' },
-  { name: 'Character 2', words: 'short black hair, dark skin, orange hoodie', skin: '#8a5a3c', hair: '#18120e', style: 'short', top: '#c46a3a', pocket: '#a85a30' },
+  { name: 'Character 2', words: 'black hair in a bun, brown skin, green hoodie', skin: '#a06a45', hair: '#1c140f', style: 'bun', top: '#3f9a63', pocket: '#368454' },
   { name: 'Character 3', words: 'long auburn hair, light skin, purple hoodie', skin: '#f3cdb0', hair: '#9a4a28', style: 'long', top: '#7a5cc0', pocket: '#684ea6' },
-  { name: 'Character 4', words: 'black hair in a bun, brown skin, green hoodie', skin: '#a06a45', hair: '#1c140f', style: 'bun', top: '#3f9a63', pocket: '#368454' },
+  { name: 'Character 4', words: 'short black hair, dark skin, orange hoodie', skin: '#8a5a3c', hair: '#18120e', style: 'short', top: '#c46a3a', pocket: '#a85a30' },
 ];
 const lookOf = (i) => PLAYER_LOOKS[Number.isInteger(i) && PLAYER_LOOKS[i] ? i : 0];
 

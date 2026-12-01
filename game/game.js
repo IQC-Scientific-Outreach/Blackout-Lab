@@ -2298,8 +2298,8 @@ export function startGame() {
     if (b.phase === 'intro') {
       const pl = G.player;
       if (b.step === 'walk') {
-        // Walking to the generator, as on the terrace: Space jumps (over the box, say) and does
-        // not skip; E away from the generator does.
+        // Walking to the generator, as on the terrace: Space jumps (over the box, say), and
+        // nothing skips the scene.
         let left = dt;
         while (left > 1e-6) {
           const step = Math.min(PHYS.step, left);
@@ -2323,24 +2323,21 @@ export function startGame() {
           if (G.intercom) advanceIntercom();
           else callBefore(front);
         }
+        // E or Enter cranks the generator; anywhere else it does nothing (the scene cannot be skipped).
         const used = takeUse();
         if (used && b.near) {
           G.intercom = null;
           b.step = 'crank';
           b.st = 0;
           enterIntroStep('crank');
-        } else if (used) {
-          G.intercom = null;
-          endIntro();
         } else if (box && !G.intercom) ui.setPrompt(front ? 'Press <b>H</b> or <b>Enter</b> to call the Professor on the intercom.' : 'Press <b>H</b> to call the Professor on the intercom.');
-        else ui.setPrompt(b.near ? `Press <b>${useKey()}</b> to crank the generator.` : `The generator is at the far end of the roof: walk there and press <b>${useKey()}</b> to crank it. <b>${useKey()}</b> anywhere else skips the scene.`);
+        else ui.setPrompt(b.near ? `Press <b>${useKey()}</b> to crank the generator.` : `The generator is at the far end of the roof: walk there and press <b>${useKey()}</b> to crank it.`);
         G.torch.active = false;
         return;
       }
-      if (takeUse() || input.take('jump')) {
-        endIntro();
-        return;
-      }
+      // The scene plays through: keys do nothing (skipping by mistake lost the whole scene).
+      takeUse();
+      input.take('jump');
       if (b.step === 'swipe') updatePaws(dt); // the one swipe, moved by the fight's own rules
       updateIntro(dt);
       G.torch.active = false;

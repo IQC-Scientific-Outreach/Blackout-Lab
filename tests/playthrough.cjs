@@ -1954,10 +1954,14 @@ async function main() {
     if (b().phase !== 'intro' || cat() !== 1) throw new Error('it should open on the intro, with the cat a monster (1)');
     // As on the terrace: the power is off, the terminals too, and a box sits in the middle of the roof.
     if (b().power !== 0 || b().termsOn || b().box.state !== 'shut' || g.room.terminals.some((t) => t.near)) throw new Error('the roof should start dark, with the terminals off and the box shut');
-    // Space only jumps here (over the box, say): it does not skip the scene before the generator is on.
+    // Space only jumps here (over the box, say), and E or Enter away from the generator does nothing:
+    // nothing skips the scene before the generator is on.
     await bot.tap('Space');
     for (let k = 0; k < 10; k += 1) await frame();
-    if (b().step !== 'walk' || b().crank !== 0) throw new Error(`Space should not skip the opening, and the crank should not turn before it is used: ${b().step} ${b().crank}`);
+    await bot.tap('KeyE');
+    await bot.tap('Enter');
+    for (let k = 0; k < 10; k += 1) await frame();
+    if (b().phase !== 'intro' || b().step !== 'walk' || b().crank !== 0) throw new Error(`Space, E and Enter should not skip the opening, and the crank should not turn before it is used: ${b().phase} ${b().step} ${b().crank}`);
     await bot.walkTo(700);
     await until(() => b().near, 2000, 'the generator');
     await bot.tap('KeyE');
@@ -1966,9 +1970,14 @@ async function main() {
     if (b().power !== 1 || !b().termsOn || b().cat.state !== 'in' || b().actors.length !== 3 || b().line.text !== "It's OK, here kitty kitty!") {
       throw new Error(`the scene so far: power ${b().power}, terminals ${b().termsOn}, cat ${b().cat.state}, line ${b().line && b().line.text}`);
     }
-    await bot.tap('KeyE'); // skip the rest
-    await until(() => g.mode === 'play' && b().phase === 'fight' && b().rise === 1, 2000, 'the fight to start');
-    if (b().actors.length || !b().lightsBroken || b().box.state !== 'gone') throw new Error('skipping should leave the roof as the scene ends: the others gone, the string lights down');
+    // Keys do not skip the rest: the scene plays through to the fight.
+    await bot.tap('KeyE');
+    await bot.tap('Space');
+    await bot.tap('Enter');
+    for (let k = 0; k < 10; k += 1) await frame();
+    if (b().phase !== 'intro') throw new Error('E, Space and Enter should not skip the scene');
+    await until(() => g.mode === 'play' && b().phase === 'fight' && b().rise === 1, 30000, 'the scene to play through to the fight');
+    if (b().actors.length || !b().lightsBroken || b().box.state !== 'gone') throw new Error('the scene should end with the others gone and the string lights down');
     if (g.floorTime > 0.5) throw new Error(`the clock for the timed star should start with the fight: ${g.floorTime}`);
     await until(() => b().mist === 1 && b().reveal < 0.05, 8000, 'the mist to roll in');
     // Walk to x while keeping clear of any paw that has stopped to drop; until done() holds with no paw about to drop.
@@ -2107,7 +2116,7 @@ async function main() {
     const stars = [...document.querySelectorAll('#complete-star-list li')].map((li) => (li.classList.contains('missed') ? '-' : '+') + li.textContent);
     if (document.getElementById('btn-next').textContent !== 'Back to title') throw new Error('after the finale, Next should lead back to the title');
     if (!stars.includes('+Deterministically made the cat cute')) throw new Error(`eight RY turns in a row should earn the deterministic star: ${stars}`);
-    return `story finale (the beast): Space jumped without skipping; the generator cranked, everyone out, the cat in the box, Bob calling it, then the rest skipped; the mist rolled in; flattened and flung off the roof (a life lost, back at the stair door); ${drops} drops dodged (${dodged} paws stepped away from), ${jumped} swipe(s) jumped; T1 turned the cat to ${(Math.sin(Math.PI / 16) ** 2).toFixed(3)} cute and was smashed; flattened again with the turn kept; a look came out monster (a screech, both paws down, the monster in view for 2 s); eight turns then tamed it with no look; stars ${stars.join(', ')}`;
+    return `story finale (the beast): Space jumped without skipping; the generator cranked, everyone out, the cat in the box, Bob calling it; keys did not skip it, and it played through to the fight; the mist rolled in; flattened and flung off the roof (a life lost, back at the stair door); ${drops} drops dodged (${dodged} paws stepped away from), ${jumped} swipe(s) jumped; T1 turned the cat to ${(Math.sin(Math.PI / 16) ** 2).toFixed(3)} cute and was smashed; flattened again with the turn kept; a look came out monster (a screech, both paws down, the monster in view for 2 s); eight turns then tamed it with no look; stars ${stars.join(', ')}`;
   });
   await shot('15c-beast-cleared');
   await page.click('#btn-next');

@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-KqXxl22eOFHg0IofvJvl8rJn4I+y3ZpN24ctDReT4EQ='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-QDbcVQo+gPmyQ1Ly3nYBRLypJt9C0XCHBaNcWOLPwcg='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -10262,8 +10262,8 @@ function startGame() {
     if (b.phase === 'intro') {
       const pl = G.player;
       if (b.step === 'walk') {
-        // Walking to the generator, as on the terrace: Space jumps (over the box, say) and does
-        // not skip; E away from the generator does.
+        // Walking to the generator, as on the terrace: Space jumps (over the box, say), and
+        // nothing skips the scene.
         let left = dt;
         while (left > 1e-6) {
           const step = Math.min(PHYS.step, left);
@@ -10287,24 +10287,21 @@ function startGame() {
           if (G.intercom) advanceIntercom();
           else callBefore(front);
         }
+        // E or Enter cranks the generator; anywhere else it does nothing (the scene cannot be skipped).
         const used = takeUse();
         if (used && b.near) {
           G.intercom = null;
           b.step = 'crank';
           b.st = 0;
           enterIntroStep('crank');
-        } else if (used) {
-          G.intercom = null;
-          endIntro();
         } else if (box && !G.intercom) ui.setPrompt(front ? 'Press <b>H</b> or <b>Enter</b> to call the Professor on the intercom.' : 'Press <b>H</b> to call the Professor on the intercom.');
-        else ui.setPrompt(b.near ? `Press <b>${useKey()}</b> to crank the generator.` : `The generator is at the far end of the roof: walk there and press <b>${useKey()}</b> to crank it. <b>${useKey()}</b> anywhere else skips the scene.`);
+        else ui.setPrompt(b.near ? `Press <b>${useKey()}</b> to crank the generator.` : `The generator is at the far end of the roof: walk there and press <b>${useKey()}</b> to crank it.`);
         G.torch.active = false;
         return;
       }
-      if (takeUse() || input.take('jump')) {
-        endIntro();
-        return;
-      }
+      // The scene plays through: keys do nothing (skipping by mistake lost the whole scene).
+      takeUse();
+      input.take('jump');
       if (b.step === 'swipe') updatePaws(dt); // the one swipe, moved by the fight's own rules
       updateIntro(dt);
       G.torch.active = false;

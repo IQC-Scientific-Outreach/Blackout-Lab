@@ -961,12 +961,12 @@ export const STORY_LEVELS = [
     decor: [{ type: 'entrance', x: 32, y: 480 }],
     windows: { y: 175, xs: [320, 600] }, // below the top ledges
     // D has to be looked at (the flashlight, then X if it came up 1), so the level cannot be
-    // solved without luck. Stars: the exit, no falls, and the fewest gates, 13, allowing looks at
-    // D and E (the flashlight stays on after the new battery) and counting the X D may need:
-    // H, Z, H; Z on C, SWAP, H on B, twice; X on D and SWAP; X on L1 and L3. Luck anywhere else
-    // (the lamp measuring A, say) loses it.
+    // solved without luck. Stars: the exit, no falls, and the fewest gates, 13 or fewer, however
+    // the measurements came out (`fewestAnyLuck`): H, Z, H on A; Z on C, SWAP, H on B, twice;
+    // X on D (if it came up 1) and SWAP; X on L1 and L3. A lucky A (one H, then the lamp finds it
+    // raised) saves two.
     shortest: 13,
-    fewestLuck: ['D', 'E'],
+    fewestAnyLuck: true,
     goal: 'Climb to the exit, above the entrance.',
     concept: '',
     hints: [],

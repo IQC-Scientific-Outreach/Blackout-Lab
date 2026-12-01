@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-QDbcVQo+gPmyQ1Ly3nYBRLypJt9C0XCHBaNcWOLPwcg='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-skPX36RFUAgg2XuW2FY+o5TqwVIiz4wzpOGPL49aaX4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -1735,12 +1735,12 @@ const STORY_LEVELS = [
     decor: [{ type: 'entrance', x: 32, y: 480 }],
     windows: { y: 175, xs: [320, 600] }, // below the top ledges
     // D has to be looked at (the flashlight, then X if it came up 1), so the level cannot be
-    // solved without luck. Stars: the exit, no falls, and the fewest gates, 13, allowing looks at
-    // D and E (the flashlight stays on after the new battery) and counting the X D may need:
-    // H, Z, H; Z on C, SWAP, H on B, twice; X on D and SWAP; X on L1 and L3. Luck anywhere else
-    // (the lamp measuring A, say) loses it.
+    // solved without luck. Stars: the exit, no falls, and the fewest gates, 13 or fewer, however
+    // the measurements came out (`fewestAnyLuck`): H, Z, H on A; Z on C, SWAP, H on B, twice;
+    // X on D (if it came up 1) and SWAP; X on L1 and L3. A lucky A (one H, then the lamp finds it
+    // raised) saves two.
     shortest: 13,
-    fewestLuck: ['D', 'E'],
+    fewestAnyLuck: true,
     goal: 'Climb to the exit, above the entrance.',
     concept: '',
     hints: [],
@@ -8100,11 +8100,10 @@ function starsOf(level) {
     { key: 'cleared', text: level.firstStar || 'Reached the exit' },
     { key: 'noFalls', text: 'No falls' },
   ];
-  // `fewestLuck`: a level that needs a measurement still gets a fewest-gates star. It lists the
-  // qubits whose outcomes may be left to chance (the look that has to be made); any other outcome
-  // left to chance loses the star, and `shortest` counts the gates the unlucky outcome costs.
+  // `fewestAnyLuck`: a level that needs luck can still give the fewest-gates star: `shortest` or
+  // fewer gates, however the measurements came out (lucky ones included).
   if (!level.deterministic) {
-    if (level.shortest > 0 && level.fewestLuck) stars.push({ key: 'fewest', text: `Fewest gates (${level.shortest})` });
+    if (level.shortest > 0 && level.fewestAnyLuck) stars.push({ key: 'fewest', text: `Fewest gates (${level.shortest})` });
     return stars;
   }
   // `riderStar`: a star for riding a raised platform across in a SWAP.
@@ -9061,8 +9060,6 @@ function startGame() {
     for (const e of measured) {
       if (!e.random) continue;
       G.stats.chance += 1; // an outcome left to chance (see the "no luck" star)
-      // ...and one on a qubit whose look the fewest-gates star does not allow (`fewestLuck`).
-      if (!(G.level.fewestLuck || []).includes(e.label)) G.stats.chanceElse = (G.stats.chanceElse || 0) + 1;
       if (e.by === 'torch') G.stats.looks += 1;
       const platform = G.platforms.find((p) => p.qi === e.qubit);
       const pt = renderer.anchorOf(G, e.qubit);
@@ -10658,7 +10655,7 @@ function startGame() {
     const got = {
       cleared: true,
       noFalls: s.falls === 0,
-      fewest: s.gates <= level.shortest && (level.deterministic ? s.chance : s.chanceElse || 0) === 0,
+      fewest: s.gates <= level.shortest && (!!level.fewestAnyLuck || s.chance === 0),
       sure: !!(G.beast && G.beast.deterministic),
       sequence: G.bonusDone,
       noLuck: s.chance === 0,

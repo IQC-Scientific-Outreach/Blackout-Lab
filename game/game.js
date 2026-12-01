@@ -136,11 +136,10 @@ function starsOf(level) {
     { key: 'cleared', text: level.firstStar || 'Reached the exit' },
     { key: 'noFalls', text: 'No falls' },
   ];
-  // `fewestLuck`: a level that needs a measurement still gets a fewest-gates star. It lists the
-  // qubits whose outcomes may be left to chance (the look that has to be made); any other outcome
-  // left to chance loses the star, and `shortest` counts the gates the unlucky outcome costs.
+  // `fewestAnyLuck`: a level that needs luck can still give the fewest-gates star: `shortest` or
+  // fewer gates, however the measurements came out (lucky ones included).
   if (!level.deterministic) {
-    if (level.shortest > 0 && level.fewestLuck) stars.push({ key: 'fewest', text: `Fewest gates (${level.shortest})` });
+    if (level.shortest > 0 && level.fewestAnyLuck) stars.push({ key: 'fewest', text: `Fewest gates (${level.shortest})` });
     return stars;
   }
   // `riderStar`: a star for riding a raised platform across in a SWAP.
@@ -1097,8 +1096,6 @@ export function startGame() {
     for (const e of measured) {
       if (!e.random) continue;
       G.stats.chance += 1; // an outcome left to chance (see the "no luck" star)
-      // ...and one on a qubit whose look the fewest-gates star does not allow (`fewestLuck`).
-      if (!(G.level.fewestLuck || []).includes(e.label)) G.stats.chanceElse = (G.stats.chanceElse || 0) + 1;
       if (e.by === 'torch') G.stats.looks += 1;
       const platform = G.platforms.find((p) => p.qi === e.qubit);
       const pt = renderer.anchorOf(G, e.qubit);
@@ -2694,7 +2691,7 @@ export function startGame() {
     const got = {
       cleared: true,
       noFalls: s.falls === 0,
-      fewest: s.gates <= level.shortest && (level.deterministic ? s.chance : s.chanceElse || 0) === 0,
+      fewest: s.gates <= level.shortest && (!!level.fewestAnyLuck || s.chance === 0),
       sure: !!(G.beast && G.beast.deterministic),
       sequence: G.bonusDone,
       noLuck: s.chance === 0,

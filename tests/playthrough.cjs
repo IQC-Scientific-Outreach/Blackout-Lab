@@ -1868,7 +1868,7 @@ async function main() {
     if (!(await bot.unlockByHand())) throw new Error('101 on the lock lamps should open the exit');
     out.push('X on L1 and L3 at T4 set the key, 101, and the lock opened');
     await bot.exit();
-    out.push(`${g.stats.gates} gates (fewest: 13), ${g.stats.chanceElse || 0} outcomes left to chance other than the looks at D and E`);
+    out.push(`${g.stats.gates} gates (fewest: 13 or fewer, luck allowed)`);
     const heard = g.room.intercoms.filter((box) => box.heard).map((box) => box.lines[0].slice(0, 12));
     const want = ['Uh-oh, the f', 'You can only', 'Get that bat', 'One more loc'];
     if (JSON.stringify(heard) !== JSON.stringify(want)) throw new Error(`each of the four intercoms (before each terminal) should have spoken: ${JSON.stringify(heard)}`);
@@ -1877,7 +1877,7 @@ async function main() {
     return `story level 4: ${out.join('; ')}`;
   });
   const fourStars = await page.getAttribute('#complete-stars', 'aria-label');
-  if (fourStars !== '3 of 3 stars') throw new Error(`Level 4 with no falls in the fewest gates (13, the one look at D allowed) earns all three stars: ${fourStars}`);
+  if (fourStars !== '3 of 3 stars') throw new Error(`Level 4 with no falls in 13 gates or fewer earns all three stars: ${fourStars}`);
   report.push(`story level 4: ${fourStars}`);
   // Story mode, Level 5: Control. "Next level" from Level 4. The Professor, in person, hands over
   // the canister (Q, state 0); X on Q and CNOT Q to A; CZ and H on B; CNOT Q to L2 and L3 (011);

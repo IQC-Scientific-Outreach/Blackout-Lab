@@ -2308,12 +2308,31 @@ export function startGame() {
         }
         if (Math.abs(pl.vx) > 5) pl.facing = Math.sign(pl.vx);
         b.near = pl.onGround && pl.x + PLAYER.w / 2 > CRANK_X - 30;
+        // The intercom by the stair door, before the generator is cranked: its `before` lines.
+        const box = intercomNear();
+        for (const i of G.room.intercoms) i.near = i === box;
+        if (G.intercom) G.intercom.t += dt;
+        const callBefore = (i) => speak(i, i.before || i.lines);
+        if (input.take('hint')) {
+          if (G.intercom) advanceIntercom();
+          else if (box) callBefore(box);
+          else say('Find an intercom (a speaker box on the wall) and press H there to call the Professor.', 'info', true);
+        }
+        const front = intercomFront();
+        if (front && input.take('apply')) {
+          if (G.intercom) advanceIntercom();
+          else callBefore(front);
+        }
         const used = takeUse();
         if (used && b.near) {
+          G.intercom = null;
           b.step = 'crank';
           b.st = 0;
           enterIntroStep('crank');
-        } else if (used) endIntro();
+        } else if (used) {
+          G.intercom = null;
+          endIntro();
+        } else if (box && !G.intercom) ui.setPrompt(front ? 'Press <b>H</b> or <b>Enter</b> to call the Professor on the intercom.' : 'Press <b>H</b> to call the Professor on the intercom.');
         else ui.setPrompt(b.near ? `Press <b>${useKey()}</b> to crank the generator.` : `The generator is at the far end of the roof: walk there and press <b>${useKey()}</b> to crank it. <b>${useKey()}</b> anywhere else skips the scene.`);
         G.torch.active = false;
         return;

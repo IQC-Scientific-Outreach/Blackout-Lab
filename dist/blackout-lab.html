@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-bKZaqAxlSFaEPKLXq76BLx86l3jo1avsaHq7JPXELqE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-KqXxl22eOFHg0IofvJvl8rJn4I+y3ZpN24ctDReT4EQ='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -1306,8 +1306,9 @@ const BEAST = {
     { id: 'T2', x: 700, y: 330, quick: true, ops: [{ gate: 'ry', q: ['CAT'], angle: Math.PI / 8 }] },
   ],
   scene: TERRACE.scene,
-  // Beside the stair door: the Professor (who went over the edge) on the intercom. One line per
-  // call, in turn (`sequence`), in a bubble low on the screen, clear of the fight (`low`).
+  // Beside the stair door: the Professor on the intercom. Called before the generator is cranked,
+  // he says `before`; in the fight (he went over the edge), one line per call, in turn
+  // (`sequence`), in a bubble low on the screen, clear of the fight (`low`).
   intercoms: [
     {
       id: 'I1',
@@ -1315,6 +1316,7 @@ const BEAST = {
       y: 330,
       sequence: true,
       low: true,
+      before: ['You made it! Turn the crank on the generator to bring power back.'], // called before the generator is cranked
       lines: [
         'Egads, the cat was measured in the state MONSTER! If a quantum evolution did this, maybe another can undo it?',
         'The terminals apply rotations to the cat’s state. Eight should fix it, or use the flashlight to see what it collapses to.',
@@ -10270,12 +10272,31 @@ function startGame() {
         }
         if (Math.abs(pl.vx) > 5) pl.facing = Math.sign(pl.vx);
         b.near = pl.onGround && pl.x + PLAYER.w / 2 > CRANK_X - 30;
+        // The intercom by the stair door, before the generator is cranked: its `before` lines.
+        const box = intercomNear();
+        for (const i of G.room.intercoms) i.near = i === box;
+        if (G.intercom) G.intercom.t += dt;
+        const callBefore = (i) => speak(i, i.before || i.lines);
+        if (input.take('hint')) {
+          if (G.intercom) advanceIntercom();
+          else if (box) callBefore(box);
+          else say('Find an intercom (a speaker box on the wall) and press H there to call the Professor.', 'info', true);
+        }
+        const front = intercomFront();
+        if (front && input.take('apply')) {
+          if (G.intercom) advanceIntercom();
+          else callBefore(front);
+        }
         const used = takeUse();
         if (used && b.near) {
+          G.intercom = null;
           b.step = 'crank';
           b.st = 0;
           enterIntroStep('crank');
-        } else if (used) endIntro();
+        } else if (used) {
+          G.intercom = null;
+          endIntro();
+        } else if (box && !G.intercom) ui.setPrompt(front ? 'Press <b>H</b> or <b>Enter</b> to call the Professor on the intercom.' : 'Press <b>H</b> to call the Professor on the intercom.');
         else ui.setPrompt(b.near ? `Press <b>${useKey()}</b> to crank the generator.` : `The generator is at the far end of the roof: walk there and press <b>${useKey()}</b> to crank it. <b>${useKey()}</b> anywhere else skips the scene.`);
         G.torch.active = false;
         return;

@@ -856,6 +856,49 @@ export const STORY_LEVELS = [
       'R_y turns a qubit part of the way round, from 0 towards 1, without measuring it. Each R_y(pi/8) here is a sixteenth of a full turn, so eight of them take 0 to 1 with certainty. A light watching a superposition measures it, so work fast under one.',
     hints: [],
     takeaway: 'Eight small R_y turns add up to a flip. SWAP moved a state to the platform you could not reach, and the light showed why a qubit should be left unwatched until it is done.',
+  },  {
+    // The last one-qubit level before the canister and controlled gates. The exit is above the
+    // entrance (as on Lights Out): climb right, then come back left along the top. Work in
+    // progress: only the first test is built (H, Z, H on A, under a lamp that hangs from beneath
+    // the exit ledge); the rest is plain platforming for now, and the intercoms are still to come.
+    id: 'story-five',
+    name: 'Lamplight', // a working title
+    tag: 'Level 5',
+    title: ['LEVEL FIVE', 'LAMPLIGHT'],
+    story: true,
+    gates: ['h', 'z'],
+    qubits: [{ id: 'A', init: '0', role: 'platform' }],
+    spawn: { x: 20, y: 480 },
+    solids: [
+      { kind: 'ground', x: 0, y: 480, w: 150, h: 60 }, // the entrance
+      { kind: 'stand', x: 0, y: 120, w: 430, h: 14 }, // the exit ledge, right above the entrance
+      { kind: 'stand', x: 330, y: 340, w: 100, h: 14 },
+      { kind: 'stand', x: 520, y: 300, w: 100, h: 14 },
+      { kind: 'stand', x: 720, y: 240, w: 100, h: 14 },
+      { kind: 'ground', x: 880, y: 170, w: 80, h: 370 }, // the far wall: the climb turns back here
+      { kind: 'stand', x: 720, y: 110, w: 100, h: 14 }, // the way back, along the top
+      { kind: 'stand', x: 520, y: 120, w: 100, h: 14 },
+    ],
+    platforms: [
+      // A starts 0 and needs 1, with only H and Z: H, Z, H. Lowered it is no use (20 px below the
+      // entrance floor); raised, the first stand is in reach.
+      { q: 'A', x: 190, w: 80, y0: 500, y1: 400, need: 1 },
+    ],
+    // The lamp hangs from beneath the exit ledge, its cone on A: H puts A in superposition and the
+    // lamp measures it after `dwell` seconds, so Z and the second H have to come quickly.
+    lights: [{ x: 230, y: 194, angle: Math.PI / 2, spread: 0.2, range: 330, kind: 'normal', dwell: 3 }],
+    terminals: [{ id: 'T1', x: 110, y: 480, ops: [{ gate: 'h', q: ['A'] }, { gate: 'z', q: ['A'] }] }],
+    intercoms: [],
+    door: { x: 80, y: 120, key: null, lock: [] },
+    decor: [{ type: 'entrance', x: 32, y: 480 }],
+    windows: { y: 175, xs: [320, 560] }, // below the top ledges
+    deterministic: true, // H, Z, H: nothing need be left to chance
+    shortest: 0, // the stars are the exit, no falls, and no luck
+    noLuck: true,
+    goal: 'Climb to the exit, above the entrance.',
+    concept: '',
+    hints: [],
+    takeaway: '',
   },
 ];
 

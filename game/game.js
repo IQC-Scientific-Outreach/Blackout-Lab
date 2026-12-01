@@ -265,7 +265,7 @@ export function startGame() {
     };
     const floors = LEVELS.map((level, i) => entry(level, `${i + 1}. ${level.name}`, i));
     const bonus = [...BONUS_LEVELS, BEAST].map((level, i) => entry(level, `Bonus ${i + 1}. ${level.name}`, BONUS_FROM + i));
-    const story = STORY_LEVELS.map((level, i) => ({ ...entry(level, `${i}. ${level.name}`, STORY_FROM + i), locked: !storyUnlocked(i) }));
+    const story = STORY_LEVELS.map((level, i) => ({ ...entry(level, `${String(level.tag).replace(/^Level /, '')}. ${level.name}`, STORY_FROM + i), locked: !storyUnlocked(i) }));
     ui.setFloors(floors, `Ending: ${TERRACE.name}`, bonus, story);
     const all = [...floors, ...bonus, ...story];
     ui.setStarTotal(all.reduce((n, f) => n + f.got, 0), all.reduce((n, f) => n + f.of, 0));

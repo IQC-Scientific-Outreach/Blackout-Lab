@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-5NSAL7n/WC4qaGACFWmSXrijIHYjQbz2/zW8LXyan8c='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-odKQ0HniOEhF5i4Ta+7SuHznOrbyBYRexe1dvNYTx94='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -1629,37 +1629,55 @@ const STORY_LEVELS = [
     title: ['LEVEL FOUR', 'ALONE IN THE DARK'],
     story: true,
     torch: 'low', // flickering: it gives out at T1 (battery.diesAt)
-    gates: ['h', 'z'],
-    qubits: [{ id: 'A', init: '0', role: 'platform' }],
+    gates: ['h', 'z', 'x', 'swap'],
+    qubits: [
+      { id: 'A', init: '0', role: 'platform' },
+      { id: 'B', init: '-', role: 'platform' },
+      { id: 'C', init: '+', role: 'platform' },
+      { id: 'D', init: '+', role: 'platform' },
+      { id: 'E', init: '+', role: 'platform' },
+    ],
     spawn: { x: 20, y: 480 },
     solids: [
       { kind: 'ground', x: 0, y: 480, w: 150, h: 60 }, // the entrance
       { kind: 'stand', x: 0, y: 120, w: 430, h: 14 }, // the exit ledge, right above the entrance
-      { kind: 'stand', x: 330, y: 340, w: 100, h: 14 },
-      { kind: 'stand', x: 520, y: 300, w: 100, h: 14 },
-      { kind: 'stand', x: 720, y: 240, w: 100, h: 14 },
-      { kind: 'ground', x: 880, y: 170, w: 80, h: 370 }, // the far wall: the climb turns back here
-      { kind: 'stand', x: 720, y: 110, w: 100, h: 14 }, // the way back, along the top
-      { kind: 'stand', x: 520, y: 120, w: 100, h: 14 },
+      { kind: 'stand', x: 330, y: 340, w: 130, h: 14 }, // T2's platform
+      { kind: 'ground', x: 800, y: 170, w: 160, h: 370 }, // the far wall: T3 and the spare battery
     ],
     platforms: [
       // A starts 0 and needs 1, with only H and Z: H, Z, H. Lowered it is no use (20 px below the
-      // entrance floor); raised, the first stand is in reach.
+      // entrance floor); raised, T2's platform is in reach.
       { q: 'A', x: 190, w: 80, y0: 500, y1: 400, need: 1 },
+      // B and C, level with each other, both raised are the way to the far wall: raised B is 90 px
+      // up from T2's platform, C level with it, and the wall 80 px up from raised C. Lowered, either
+      // one leaves the next step out of reach (the wall is 80 px on from raised C). B starts |->, C |+>, and T2 has H on B, Z on C and
+      // SWAP: H on B (1), Z on C (|->), SWAP (B |->, C 1), H on B (1). No flashlight needed.
+      { q: 'B', x: 480, w: 80, y0: 360, y1: 250, need: 1 },
+      { q: 'C', x: 640, w: 80, y0: 360, y1: 250, need: 1 },
+      // D and E, level with each other, both starting |+>. Lowered D is a 35 px step up from the
+      // wall; raised, 135 (out of reach); from raised C, lowered D is 115 up (out of reach too).
+      // Lowered E is a 15 px step up to the exit ledge, but E is too far from the wall to reach.
+      // So: look at D with the flashlight (the spare battery), X if it came up 1, stand on lowered D,
+      // and ride it across in the SWAP to E's place, by the exit.
+      { q: 'D', x: 710, w: 80, y0: 135, y1: 35, need: 0 },
+      { q: 'E', x: 470, w: 80, y0: 135, y1: 35, need: 0 },
     ],
     // The lamp hangs from beneath the exit ledge, its cone on A: H puts A in superposition and the
     // lamp measures it after `dwell` seconds, so Z and the second H have to come quickly.
     lights: [{ x: 230, y: 194, angle: Math.PI / 2, spread: 0.2, range: 330, kind: 'normal', dwell: 3 }],
-    terminals: [{ id: 'T1', x: 110, y: 480, ops: [{ gate: 'h', q: ['A'] }, { gate: 'z', q: ['A'] }] }],
-    // The spare, on top of the far wall where the climb turns back.
-    battery: { x: 930, y: 170, diesAt: [90, 150], where: 'at the far right, on top of the wall' },
+    terminals: [
+      { id: 'T1', x: 110, y: 480, ops: [{ gate: 'h', q: ['A'] }, { gate: 'z', q: ['A'] }] },
+      { id: 'T2', x: 420, y: 340, ops: [{ gate: 'h', q: ['B'] }, { gate: 'z', q: ['C'] }, { gate: 'swap', q: ['B', 'C'] }] },
+      { id: 'T3', x: 850, y: 170, ops: [{ gate: 'x', q: ['D'] }, { gate: 'swap', q: ['D', 'E'] }] },
+    ],
+    // The spare, at the far end of the wall, past T3.
+    battery: { x: 935, y: 170, diesAt: [90, 150], where: 'at the far right, on top of the wall' },
     intercoms: [],
     door: { x: 80, y: 120, key: null, lock: [] },
     decor: [{ type: 'entrance', x: 32, y: 480 }],
-    windows: { y: 175, xs: [320, 560] }, // below the top ledges
-    deterministic: true, // H, Z, H: nothing need be left to chance
-    shortest: 0, // the stars are the exit, no falls, and no luck
-    noLuck: true,
+    windows: { y: 175, xs: [320, 600] }, // below the top ledges
+    // D has to be looked at (the flashlight, then X if it came up 1), so the level cannot be
+    // solved without luck: the stars are the exit and no falls.
     goal: 'Climb to the exit, above the entrance.',
     concept: '',
     hints: [],

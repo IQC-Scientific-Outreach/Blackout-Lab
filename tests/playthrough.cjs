@@ -1972,35 +1972,62 @@ async function main() {
   report.push(`story level 3: ${threeStars}`);
   // Story mode, Level 4: Alone in the Dark (work in progress). "Next level" from Level 3. The
   // flashlight flickers and dies at T1; H, Z, H raises A before the lamp under the exit ledge can
-  // measure it; the spare battery on the far wall; back along the top to the exit over the entrance.
+  // measure it; with no light, H on B, Z on C, SWAP, H on B raise both; the spare battery on the
+  // far wall; look at D, X if it came up 1, then ride lowered D across in the SWAP to the exit.
   if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 3 should lead on to Level 4');
   await page.click('#btn-next');
   await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 19);
   await step('story level 4', async () => {
     const g = bot.G();
+    const pl = g.player;
+    const out = [];
     await new Promise((r) => setTimeout(r, 300));
     if (g.torch.battery !== 'low') throw new Error(`the flashlight should start failing: ${g.torch.battery}`);
     bot.key('ArrowRight', true);
     await bot.until(() => !g.titleCard, 1000, 'the title card to go');
     bot.key('ArrowRight', false);
-    const A = bot.platform('A');
     await bot.walkTo(g.room.terminals[0].x);
     await bot.until(() => g.torch.battery === 'dead', 2000, 'the flashlight to die at T1');
     const t0 = performance.now();
     await bot.terminal('T1', [1, 2, 1]);
+    const A = bot.platform('A');
     if (A.state !== 1) throw new Error(`H, Z, H should raise A before the lamp catches it: ${A.state}`);
-    const took = ((performance.now() - t0) / 1000).toFixed(1);
+    out.push(`the flashlight died at T1; H, Z, H raised A in ${((performance.now() - t0) / 1000).toFixed(1)} s, before the lamp (3 s) caught it`);
     await bot.until(() => Math.abs(A.y - A.y1) < 1, 3000, 'A to rise');
     await bot.hop(bot.slab('A'));
-    for (const i of [2, 3, 4, 5]) await bot.hop(g.room.solids[i]);
+    await bot.hop(g.room.solids[2]);
+    await bot.terminal('T2', [1, 2, 3, 1]);
+    if (bot.platform('B').state !== 1 || bot.platform('C').state !== 1) throw new Error(`H on B, Z on C, SWAP, H on B should raise both: ${bot.platform('B').state} ${bot.platform('C').state}`);
+    out.push('H on B, Z on C, SWAP, H on B raised B and C with no light');
+    await bot.settle('B');
+    await bot.settle('C');
+    await bot.hop(bot.slab('B'));
+    await bot.hop(bot.slab('C'));
+    await bot.hop(g.room.solids[3]);
+    await bot.walkTo(g.room.battery.x);
     await bot.until(() => g.room.battery.taken && g.torch.battery === 'ok', 2000, 'the spare battery on the far wall');
-    for (const i of [6, 7, 1]) await bot.hop(g.room.solids[i]);
+    await bot.walkTo(g.room.terminals[2].x);
+    const D = bot.platform('D');
+    const seen = await bot.observe('D');
+    if (seen === 1) await bot.terminal('T3', [1]);
+    if (D.state !== 0) throw new Error(`D should be lowered now: ${D.state}`);
+    out.push(`the spare battery fitted; the flashlight found D ${seen}${seen === 1 ? ', and X lowered it' : ''}`);
+    await bot.settle('D');
+    await bot.terminal('T3', []);
+    for (let k = 0; g.sel !== 1 && k < 4; k += 1) await bot.tap(g.sel < 1 ? 'KeyE' : 'KeyQ');
+    await bot.tap('Enter');
+    await bot.until(() => g.swap, 2000, 'the swap countdown');
+    await bot.hop(bot.slab('D'));
+    if (pl.standing !== D || g.swap.travel) throw new Error('the player should be on lowered D before the swap sets off');
+    await bot.until(() => !g.swap, 10000, 'the swap to finish');
+    if (pl.standing !== D || Math.abs(D.x - 470) > 1) throw new Error(`D should have carried the player across: ${D.x}`);
+    out.push('rode lowered D across in the SWAP');
+    await bot.hop(g.room.solids[1]);
     await bot.exit();
-    if (g.stats.chance !== 0) throw new Error(`nothing should have been left to chance: ${g.stats.chance}`);
-    return `story level 4: the flashlight flickered and died at T1; H, Z, H raised A in ${took} s, before the lamp (3 s) caught it; the spare battery on the far wall; back along the top to the exit over the entrance`;
+    return `story level 4: ${out.join('; ')}`;
   });
   const fourStars = await page.getAttribute('#complete-stars', 'aria-label');
-  if (fourStars !== '3 of 3 stars') throw new Error(`Level 4 with no falls and no luck earns all three stars: ${fourStars}`);
+  if (fourStars !== '2 of 2 stars') throw new Error(`Level 4 with no falls earns both stars: ${fourStars}`);
   report.push(`story level 4: ${fourStars}`);
 
 

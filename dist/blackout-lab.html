@@ -468,6 +468,13 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
                   </span>
                   <canvas class="char-preview" id="opt-char-preview" width="120" height="160" role="img" aria-label="Your character"></canvas>
                 </div>
+                <div class="opt-row" role="radiogroup" aria-labelledby="opt-lives-name">
+                  <b class="opt-name" id="opt-lives-name">Unlimited Lives</b>
+                  <span class="opt-choices">
+                    <label><input type="radio" name="opt-lives" id="opt-lives-off" value="off" checked> Off</label>
+                    <label><input type="radio" name="opt-lives" id="opt-lives" value="on"> On</label>
+                  </span>
+                </div>
                 <div class="opt-row" role="radiogroup" aria-labelledby="opt-torch-name">
                   <b class="opt-name" id="opt-torch-name">Flashlight Switch</b>
                   <span class="opt-choices">
@@ -547,19 +554,18 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
               <h2>Controls</h2>
               <dl class="keys">
                 <div><dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd> or <kbd>A</kbd> <kbd>D</kbd></dt><dd>Walk</dd></div>
-                <div><dt><kbd>Space</kbd> or <kbd>W</kbd></dt><dd>Jump</dd></div>
+                <div><dt><kbd>Space</kbd>, <kbd>&uarr;</kbd> or <kbd>W</kbd></dt><dd>Jump</dd></div>
                 <div><dt><kbd>F</kbd></dt><dd>Flashlight (Hold F or Press F: see Options)</dd></div>
                 <div><dt><kbd>I</kbd> <kbd>K</kbd>, or the mouse (Mouse Aim)</dt><dd>Aim the flashlight</dd></div>
                 <div><dt><kbd>Enter</kbd> or <kbd>&darr;</kbd></dt><dd>Apply the highlighted gate at a terminal; try a lock</dd></div>
-                <div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Move the highlight (also <kbd>[</kbd> <kbd>]</kbd>, <kbd>,</kbd> <kbd>.</kbd>)</dd></div>
-                <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>&hellip;</dt><dd>Apply a gate directly</dd></div>
-                <div><dt><kbd>E</kbd></dt><dd>Talk, open a door, use a port</dd></div>
-                <div><dt><kbd>H</kbd></dt><dd>Show a hint</dd></div>
+                <div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Change highlighted gate at a terminal (also <kbd>[</kbd> <kbd>]</kbd>, <kbd>,</kbd> <kbd>.</kbd>)</dd></div>
+                <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>&hellip;</dt><dd>Apply a gate at a terminal</dd></div>
+                <div><dt><kbd>H</kbd></dt><dd>Use intercom for a hint</dd></div>
                 <div><dt><kbd>P</kbd></dt><dd>Pause and options</dd></div>
               </dl>
               <p class="fine">Fall into the gap and you lose a life, but every qubit stays as you left it. Lose all
                 three on one floor and you start again from floor 1. Stars are for the fewest gates and for solving
-                without luck, never for speed. Unlimited lives are in the pause menu.</p>
+                without luck, never for speed. Unlimited Lives is under Options.</p>
             </div>
           </section>
 
@@ -569,15 +575,8 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
               <div class="pause-main">
                 <fieldset class="options">
                   <legend>This Game</legend>
-                  <div class="opt-row" role="radiogroup" aria-labelledby="opt-lives-name">
-                    <b class="opt-name" id="opt-lives-name">Unlimited Lives</b>
-                    <span class="opt-choices">
-                      <label><input type="radio" name="opt-lives" id="opt-lives-off" value="off" checked> Off</label>
-                      <label><input type="radio" name="opt-lives" id="opt-lives" value="on"> On</label>
-                    </span>
-                  </div>
                   <div class="opt-row">
-                    <label class="opt-name" for="opt-floor">Skip to Floor</label>
+                    <label class="opt-name" for="opt-floor">Choose Level</label>
                     <span class="opt-choices"><select id="opt-floor"></select></span>
                   </div>
                 </fieldset>
@@ -611,7 +610,7 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
             <p class="eyebrow">Out of lives</p>
             <h2 id="over-h">Back to floor 1</h2>
             <p class="lede">Three falls on one floor, and the climb starts again from the first floor. Unlimited
-                lives are in the pause menu if you would rather focus on the puzzles.</p>
+                Lives (under Options) is there if you would rather focus on the puzzles.</p>
             <div class="title-actions">
               <button type="button" class="primary" id="btn-retry">Start again from floor 1</button>
               <button type="button" class="key-btn" id="btn-over-quit">Back to title</button>

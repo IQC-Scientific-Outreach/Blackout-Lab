@@ -295,6 +295,86 @@ export function paintCat(ctx, x, y, dead) {
   ctx.restore();
 }
 
+// The player's looks (Options, Character): two men and two women, with different skin tones.
+// hair: 'short', or 'long' (to the shoulders) or 'bun' for the women.
+export const PLAYER_LOOKS = [
+  { name: 'Character 1', words: 'short brown hair, light skin, teal hoodie', skin: '#eec3a0', hair: '#4a3324', style: 'short', top: '#3f8f9a', pocket: '#35777f' },
+  { name: 'Character 2', words: 'short black hair, dark skin, orange hoodie', skin: '#8a5a3c', hair: '#18120e', style: 'short', top: '#c46a3a', pocket: '#a85a30' },
+  { name: 'Character 3', words: 'long auburn hair, light skin, purple hoodie', skin: '#f3cdb0', hair: '#9a4a28', style: 'long', top: '#7a5cc0', pocket: '#684ea6' },
+  { name: 'Character 4', words: 'black hair in a bun, brown skin, green hoodie', skin: '#a06a45', hair: '#1c140f', style: 'bun', top: '#3f9a63', pocket: '#368454' },
+];
+const lookOf = (i) => PLAYER_LOOKS[Number.isInteger(i) && PLAYER_LOOKS[i] ? i : 0];
+
+// The player's body, facing f (1 right, -1 left), its top-left corner at (cx - 9, y); the arm that
+// holds the flashlight is drawn by the caller. `run` swings the legs.
+function paintPerson(c, cx, y, f, run, look) {
+  const h = PLAYER.h;
+  c.lineCap = 'round';
+  if (look.style === 'long') {
+    c.fillStyle = look.hair; // long hair, behind the head and down to the shoulders
+    rr(c, cx - 6 - f * 1.5, y + 2, 12, 11, 3);
+    c.fill();
+  }
+  c.strokeStyle = '#33456e'; // jeans
+  c.lineWidth = 5;
+  c.beginPath();
+  c.moveTo(cx - 3, y + 21);
+  c.lineTo(cx - 3 + run * 4, y + h - 2);
+  c.moveTo(cx + 3, y + 21);
+  c.lineTo(cx + 3 - run * 4, y + h - 2);
+  c.stroke();
+  c.strokeStyle = '#e9ecf2'; // trainers
+  c.lineWidth = 3;
+  c.beginPath();
+  c.moveTo(cx - 3 + run * 4, y + h - 1);
+  c.lineTo(cx - 3 + run * 4 + f * 2, y + h - 1);
+  c.moveTo(cx + 3 - run * 4, y + h - 1);
+  c.lineTo(cx + 3 - run * 4 + f * 2, y + h - 1);
+  c.stroke();
+  c.fillStyle = look.top; // hoodie
+  rr(c, cx - 7, y + 9, 14, 15, 4);
+  c.fill();
+  c.fillStyle = look.pocket;
+  c.fillRect(cx - 4, y + 18, 8, 4); // pocket
+  c.fillStyle = look.skin;
+  c.beginPath();
+  c.arc(cx, y + 6, 5, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = look.hair;
+  c.beginPath();
+  c.arc(cx, y + 5, 5.6, Math.PI * 1.02, Math.PI * 1.98);
+  c.fill();
+  c.fillRect(cx - 5.5 - (f > 0 ? 0.5 : 0), y + 3, 3, 4);
+  if (look.style === 'long') c.fillRect(cx - f * 5.6 - 1.5, y + 3, 3, 8); // hair falling at the back
+  if (look.style === 'bun') {
+    c.beginPath();
+    c.arc(cx - f * 5, y + 0.5, 3, 0, Math.PI * 2); // a bun at the back of the head
+    c.fill();
+  }
+}
+
+// A larger picture of one of the looks (the Options preview), on its own canvas, facing right and
+// holding the flashlight.
+export function paintAvatar(canvas, index) {
+  const c = canvas.getContext('2d');
+  const look = lookOf(index);
+  const scale = Math.min(canvas.height / (PLAYER.h + 8), canvas.width / 32); // the figure and the flashlight out to its right
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, canvas.width, canvas.height);
+  c.setTransform(scale, 0, 0, scale, canvas.width / 2 - 6.5 * scale, 4 * scale); // centred
+  paintPerson(c, 0, 0, 1, 0, look);
+  c.strokeStyle = look.top; // the arm, holding the flashlight out
+  c.lineWidth = 4;
+  c.beginPath();
+  c.moveTo(1, 13);
+  c.lineTo(11, 14);
+  c.stroke();
+  c.fillStyle = '#2c3954';
+  c.fillRect(10, 11.5, 8, 5);
+  c.fillStyle = '#ffd98a';
+  c.fillRect(17.5, 10.5, 2.5, 7);
+}
+
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   const mask = document.createElement('canvas');
@@ -887,42 +967,14 @@ export function createRenderer(canvas) {
     const f = p.facing;
     const cx = p.x + PLAYER.w / 2;
     const run = p.onGround && Math.abs(p.vx) > 20 ? Math.sin(p.anim * 14) : 0;
+    const look = lookOf(G.dev && G.dev.character);
     ctx.save();
     ctx.lineCap = 'round';
     if (G.canister && G.canister.carried) drawCanister(cx - f * 8, p.y + 27); // on the back
-    ctx.strokeStyle = '#33456e'; // jeans
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(cx - 3, p.y + 21);
-    ctx.lineTo(cx - 3 + run * 4, p.y + PLAYER.h - 2);
-    ctx.moveTo(cx + 3, p.y + 21);
-    ctx.lineTo(cx + 3 - run * 4, p.y + PLAYER.h - 2);
-    ctx.stroke();
-    ctx.strokeStyle = '#e9ecf2'; // trainers
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(cx - 3 + run * 4, p.y + PLAYER.h - 1);
-    ctx.lineTo(cx - 3 + run * 4 + f * 2, p.y + PLAYER.h - 1);
-    ctx.moveTo(cx + 3 - run * 4, p.y + PLAYER.h - 1);
-    ctx.lineTo(cx + 3 - run * 4 + f * 2, p.y + PLAYER.h - 1);
-    ctx.stroke();
-    ctx.fillStyle = '#3f8f9a'; // hoodie
-    rr(ctx, cx - 7, p.y + 9, 14, 15, 4);
-    ctx.fill();
-    ctx.fillStyle = '#35777f';
-    ctx.fillRect(cx - 4, p.y + 18, 8, 4); // pocket
-    ctx.fillStyle = '#eec3a0';
-    ctx.beginPath();
-    ctx.arc(cx, p.y + 6, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#4a3324'; // hair
-    ctx.beginPath();
-    ctx.arc(cx, p.y + 5, 5.6, Math.PI * 1.02, Math.PI * 1.98);
-    ctx.fill();
-    ctx.fillRect(cx - 5.5 - (f > 0 ? 0.5 : 0), p.y + 3, 3, 4);
+    paintPerson(ctx, cx, p.y, f, run, look);
     if (G.scene && G.scene.phase === 'crank') {
       const grip = crankGrip(G);
-      ctx.strokeStyle = '#3f8f9a';
+      ctx.strokeStyle = look.top;
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(cx, p.y + 13);
@@ -937,7 +989,7 @@ export function createRenderer(canvas) {
     }
     const hand = handOf(p);
     const a = G.torch.lowered ? (f > 0 ? 1.2 : Math.PI - 1.2) : G.torch.angle;
-    ctx.strokeStyle = '#3f8f9a';
+    ctx.strokeStyle = look.top; // the sleeve
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(cx, p.y + 13);
@@ -1369,7 +1421,8 @@ export function createRenderer(canvas) {
     const passive = G.dev.passiveTerminal && !catOut && !term.quick;
     if (term.near && G.mode === 'play' && !passive && (!term.port || carrying || catOut)) {
       const bob = Math.sin(G.t * 5) * 2;
-      tag('E', term.x + (catOut ? 3 : 0), s.y - (catOut ? 28 : 14) + bob, C.torch);
+      // Story mode is played with Enter: a quick terminal (the beast's) shows its key.
+      tag(term.quick && G.level.story ? '↵' : 'E', term.x + (catOut ? 3 : 0), s.y - (catOut ? 28 : 14) + bob, C.torch);
     }
     if (term.sealed) {
       const c = cryoRect(term);
@@ -2751,7 +2804,7 @@ export function createRenderer(canvas) {
     if (b.phase === 'intro' && b.step === 'walk') {
       const bob = Math.sin(G.t * 5) * 2;
       tag('GENERATOR', s.generator.x, roof - 108, C.ok);
-      if (b.near) tag('E', s.generator.x - 36, roof - 46 + bob, C.torch);
+      if (b.near) tag(G.level.story ? '↵' : 'E', s.generator.x - 36, roof - 46 + bob, C.torch); // story mode is played with Enter
     }
 
     // Terminals: working, waiting to be smashed, or smashed and rebuilding.
@@ -3007,6 +3060,8 @@ export function createRenderer(canvas) {
     }
     if (G.level.beast && G.beast) {
       drawBeast(G);
+      drawTitleCard(G); // in story mode, its name over the roof until the player first moves
+      drawBanner(G);
       return;
     }
     const room = G.room;

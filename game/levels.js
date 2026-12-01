@@ -500,10 +500,15 @@ export const TERRACE = {
 // the box, and the radiation made it a giant, floating in a mist behind the skyline. The
 // fight itself (paws, smashed terminals, the mist the flashlight parts) is in game.js and
 // render.js; `beast` holds its numbers.
+// Story mode's finale (played after its last level, listed last in story mode), though it is
+// built and numbered with the bonus levels.
 export const BEAST = {
   id: 'beast',
   name: 'The Beast on the Roof',
-  tag: 'Bonus level 7',
+  tag: 'Final Level',
+  title: ['FINAL LEVEL', 'THE BEAST ON THE ROOF'],
+  story: true,
+  final: true,
   beast: {
     head: { x: 480, y: 178 }, // where the head sits once risen, behind the skyline
     face: { x: 405, y: 118, w: 150, h: 120 }, // its face, where the exposure ring shows
@@ -521,7 +526,7 @@ export const BEAST = {
   spawn: { x: 176, y: 330 }, // where the terrace starts too
   solids: [{ kind: 'ground', x: 0, y: 330, w: 880, h: 210 }],
   platforms: [],
-  // quick: E applies the gate at once, with no terminal screen (there is no time).
+  // quick: Enter (or E, or 1) applies the gate at once, with no terminal screen (there is no time).
   terminals: [
     { id: 'T1', x: 236, y: 330, quick: true, ops: [{ gate: 'ry', q: ['CAT'], angle: Math.PI / 8 }] },
     { id: 'T2', x: 700, y: 330, quick: true, ops: [{ gate: 'ry', q: ['CAT'], angle: Math.PI / 8 }] },
@@ -530,11 +535,11 @@ export const BEAST = {
   deterministic: true, // can be solved with nothing left to chance
   shortest: 8,
   firstStar: 'Tamed the beast',
-  goal: 'The cat jumped back into the box, and the radiation turned it into a monster: state 1. Now it hides in a mist that only your flashlight parts. Turn it back to cute, state 0: each terminal turns it a little way with RY(\u03c0/8), and each time the cat smashes that terminal. Dodge the paws.',
+  goal: 'The cat jumped back into the box, and the radiation turned it into a monster: state 1. Now it hides in a mist that only your flashlight parts. Turn it back to cute, state 0: each terminal turns it a little way with R_y(\u03c0/8), and each time the cat smashes that terminal. Dodge the paws.',
   concept:
-    'The mutation was coherent: a rotation, not a mess, so a rotation can undo it. RY(\u03c0/8) turns the cat an eighth of the way from monster (1) to cute (0); eight of them, with nobody looking, make it certainly cute. In the mist you cannot see which it is. Your flashlight on its face is a measurement: it shows a cute cat with the chance the panel gives, and otherwise a monster again.',
+    'The mutation was coherent: a rotation, not a mess, so a rotation can undo it. R_y(\u03c0/8) turns the cat an eighth of the way from monster (1) to cute (0); eight of them, with nobody looking, make it certainly cute. In the mist you cannot see which it is. Your flashlight on its face is a measurement: it shows a cute cat with the chance the panel gives, and otherwise a monster again.',
   hints: [
-    'Press 1 (or E) at a terminal to turn the cat with RY(\u03c0/8), then run at once: the cat brings a paw straight down on that terminal. It comes back after 10 seconds.',
+    'Press 1 (or Enter) at a terminal to turn the cat with R_y(\u03c0/8), then run at once: the cat brings a paw straight down on that terminal. It comes back after 10 seconds.',
     'A raised paw follows you, then stops for a moment before it drops straight down: move as soon as it stops. A paw that comes down at one end of the roof is about to sweep along it: jump over it.',
     'Eight turns make the cat certainly cute (0). Looking earlier is a gamble: after four turns it is 50/50, and a monster result starts the count again. The mist hides the cat until you look, so keep the flashlight off its face until you choose to.',
   ],
@@ -993,13 +998,14 @@ export const STORY_LEVELS = [
       },
     ],
     intercoms: [
-      // The Professor himself (`person`): only when spoken to (`manual`), even with Automatic Hints.
+      // The Professor himself (`person`): H or Enter from beside him; with Automatic Hints on, he
+      // speaks as the player comes up on his left (`zone`), not when they are over him.
       {
         id: 'P',
         x: 120,
         y: 450,
+        zone: [74, 108],
         person: true,
-        manual: true,
         lines: [
           'You made it! You’re halfway to the generator on the roof now.',
           'I can’t go any further without a flashlight, but it’s dangerous to go alone. Here, take this!',
@@ -1029,7 +1035,7 @@ export const STORY_LEVELS = [
   },
 ];
 
-// Bonus levels: only in "Skip to floor", after the climb's floors and the terrace.
+// Bonus levels: only in "Choose level", after the climb's floors and the terrace.
 export const BONUS_LEVELS = [
   {
     id: 'broken',

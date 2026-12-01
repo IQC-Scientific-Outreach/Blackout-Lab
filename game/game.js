@@ -57,6 +57,7 @@ const DEV_DEFAULTS = {
   phaseSize: 'medium', // Options: the platforms' phase dials, 'large' (150%), 'medium' or 'off'
   phaseAnim: true, // Options: a superposed platform's outlines shift colour with its phase (see render.js)
   panelDial: true, // developer option: the phase dial beside each bar in the panel
+  character: 0, // Options: the player's look, 0 to 3 (PLAYER_LOOKS in render.js)
 };
 const PHASE_SIZES = ['off', 'medium', 'large'];
 
@@ -69,6 +70,7 @@ function loadDev() {
     if (dev.torchMode !== 'switch') dev.torchMode = 'hold';
     if (dev.panel !== 'bottom') dev.panel = 'right';
     if (!PHASE_SIZES.includes(dev.phaseSize)) dev.phaseSize = DEV_DEFAULTS.phaseSize;
+    if (![0, 1, 2, 3].includes(dev.character)) dev.character = 0;
     return { ...dev, ...ALWAYS_ON };
   } catch (err) {
     return { ...DEV_DEFAULTS, ...ALWAYS_ON };
@@ -84,25 +86,30 @@ function saveDev(dev) {
 }
 
 // Level numbers: the climb's floors (0 to 6), then the terrace, then the bonus levels,
-// which are reached only from "Skip to floor" and are not part of the climb.
+// which are reached only from "Choose level" and are not part of the climb.
 const BONUS_FROM = LEVELS.length + 1;
 const isBonus = (index) => index >= BONUS_FROM;
 // The last bonus level, the beast on the roof, is its own kind of level (BEAST in levels.js).
 const BEAST_INDEX = BONUS_FROM + BONUS_LEVELS.length;
 // Story mode comes after the bonus levels (and, for the game's flow, counts as one of them).
 const STORY_FROM = BEAST_INDEX + 1;
-const isStory = (index) => index >= STORY_FROM && index < STORY_FROM + STORY_LEVELS.length;
+// Story mode, in the order it is played: its own levels, then the beast on the roof as the finale
+// (more levels will go in before it). The beast keeps its level number, so saved stars stay put.
+const STORY_ORDER = [...STORY_LEVELS.map((_, i) => STORY_FROM + i), BEAST_INDEX];
+const storyPos = (index) => STORY_ORDER.indexOf(index);
+const isStory = (index) => storyPos(index) >= 0;
+const nextStory = (index) => (isStory(index) ? STORY_ORDER[storyPos(index) + 1] : undefined);
 const levelAt = (index) =>
   index < LEVELS.length
     ? LEVELS[index]
     : index === BEAST_INDEX
     ? BEAST
-    : isStory(index)
+    : index >= STORY_FROM && index < STORY_FROM + STORY_LEVELS.length
     ? STORY_LEVELS[index - STORY_FROM]
     : index > LEVELS.length && index < BEAST_INDEX
     ? BONUS_LEVELS[index - BONUS_FROM]
     : null;
-const hasNextBonus = (index) => index + 1 <= BEAST_INDEX;
+const hasNextBonus = (index) => index + 1 < BEAST_INDEX; // the beast is story mode's finale now
 
 // The code that opens every story level (Options), kept in this browser once entered.
 const UNLOCK_KEY = 'blackoutLab.unlockAll';
@@ -221,7 +228,7 @@ export function startGame() {
   };
 
   const ui = createUI(dom, {
-    start: () => startRun(),
+    start: () => startRun(STORY_ORDER[0]), // the game starts with story mode
     reset: () => resetGame(),
     pause: () => pause(),
     resume: () => resume(),
@@ -229,7 +236,7 @@ export function startGame() {
     quit: () => toTitle(),
     next: () => nextFloor(),
     replay: () => loadLevel(G.levelIndex),
-    retry: () => startRun(),
+    retry: () => startRun(isStory(G.levelIndex) ? STORY_ORDER[0] : 0),
     home: () => toTitle(),
     errorRetry: () => loadLevel(G.levelIndex),
     skipTo: (index) => {
@@ -239,7 +246,7 @@ export function startGame() {
       loadLevel(index);
     },
     jump: (index) => {
-      if (isStory(index) && !storyUnlocked(index - STORY_FROM)) return; // locked
+      if (isStory(index) && !storyUnlocked(storyPos(index))) return; // locked
       G.started = true;
       loadLevel(index);
     },
@@ -270,18 +277,22 @@ export function startGame() {
       return { name, index, got, of, best: Number.isFinite(saved.best) ? saved.best : null };
     };
     const floors = LEVELS.map((level, i) => entry(level, `${i + 1}. ${level.name}`, i));
-    const bonus = [...BONUS_LEVELS, BEAST].map((level, i) => entry(level, `Bonus ${i + 1}. ${level.name}`, BONUS_FROM + i));
-    const story = STORY_LEVELS.map((level, i) => ({ ...entry(level, `${i}. ${level.name}`, STORY_FROM + i), locked: !storyUnlocked(i) }));
+    const bonus = BONUS_LEVELS.map((level, i) => entry(level, `Bonus ${i + 1}. ${level.name}`, BONUS_FROM + i));
+    const story = STORY_ORDER.map((index, i) => {
+      const level = levelAt(index);
+      return { ...entry(level, level.final ? `Final: ${level.name}` : `${i}. ${level.name}`, index), locked: !storyUnlocked(i) };
+    });
     ui.setFloors(floors, `Ending: ${TERRACE.name}`, bonus, story);
     const all = [...floors, ...bonus, ...story];
     ui.setStarTotal(all.reduce((n, f) => n + f.got, 0), all.reduce((n, f) => n + f.of, 0));
   }
   listFloors();
 
-  // A story level is open once the one before it has been cleared (Level 0 always is), or with the code.
+  // A story level (by its place in STORY_ORDER) is open once the one before it has been cleared
+  // (Level 0 always is), or with the code.
   function storyUnlocked(i) {
     if (i === 0 || unlockedNow || allUnlocked()) return true;
-    const before = progress[STORY_LEVELS[i - 1].id];
+    const before = progress[levelAt(STORY_ORDER[i - 1]).id];
     return !!(before && before.stars && before.stars.cleared);
   }
 
@@ -656,7 +667,7 @@ export function startGame() {
     if (level.beast) startBeast(!carry); // a restart (R) skips the intro; a fall does not reload at all (respawn)
     G.titleCard = level.title || null;
     G.banner = null;
-    ui.setHintsShown(!level.story); // in story mode, hints come over the intercom
+    ui.setHintsShown(!usesIntercom(level)); // in story mode, hints come over the intercom
     // The opening line is said every time the floor starts, restarts and falls included.
     for (const line of story().intro || []) remark(line, story().introHold);
     return true;
@@ -729,6 +740,9 @@ export function startGame() {
   }
 
   // -- terminals: gates ---------------------------------------------------
+
+  // The key named for "use" in prompts: story mode is played with Enter (E works too).
+  const useKey = () => (G.level && G.level.story ? 'Enter' : 'E');
 
   // E, or Enter away from a terminal: use what is at hand. Both keys are taken.
   function takeUse() {
@@ -1761,7 +1775,7 @@ export function startGame() {
     if (!pl.onGround || !G.room.intercoms) return null;
     const cx = pl.x + PLAYER.w / 2;
     const feet = pl.y + PLAYER.h;
-    const here = G.room.intercoms.find((i) => Math.abs(cx - i.x) < 34 && Math.abs(feet - i.y) < 6);
+    const here = G.room.intercoms.find((i) => Math.abs(cx - i.x) < (i.person ? 46 : 34) && Math.abs(feet - i.y) < 6);
     if (here) return here;
     // Anywhere the terminal beside it can be used.
     const term = G.passive || G.room.terminals.find((t) => t.near);
@@ -1774,7 +1788,8 @@ export function startGame() {
     if (!G.level || !G.level.story || !pl.onGround || !G.room.intercoms) return null;
     const cx = pl.x + PLAYER.w / 2;
     const feet = pl.y + PLAYER.h;
-    return G.room.intercoms.find((i) => Math.abs(cx - i.x) < 16 && Math.abs(feet - i.y) < 6) || null;
+    // The Professor in person: anywhere beside him, either side.
+    return G.room.intercoms.find((i) => Math.abs(cx - i.x) < (i.person ? 46 : 16) && Math.abs(feet - i.y) < 6) || null;
   }
 
   function sayIntercom() {
@@ -2055,6 +2070,7 @@ export function startGame() {
   }
 
   function endIntro() {
+    G.titleCard = null; // the story title card goes with the intro, walked or skipped
     b0Fight();
     G.floorTime = 0; // the clock for the timed star starts with the fight
     G.player.vx = 0;
@@ -2286,7 +2302,7 @@ export function startGame() {
           b.st = 0;
           enterIntroStep('crank');
         } else if (used) endIntro();
-        else ui.setPrompt(b.near ? 'Press <b>E</b> to crank the generator.' : 'The generator is at the far end of the roof: walk there and press <b>E</b> to crank it. <b>E</b> anywhere else skips the scene.');
+        else ui.setPrompt(b.near ? `Press <b>${useKey()}</b> to crank the generator.` : `The generator is at the far end of the roof: walk there and press <b>${useKey()}</b> to crank it. <b>${useKey()}</b> anywhere else skips the scene.`);
         G.torch.active = false;
         return;
       }
@@ -2560,11 +2576,11 @@ export function startGame() {
       // Eight turns with nobody looking: certainly cute, no gamble needed.
       audio.play('collapse0');
       b.deterministic = true; // eight turns in a row with no look: no luck needed
-      tameBeast(`${term.id}: RY(π/8), and the cat is certainly cute: state 0. The mist clears, and the monster shrinks back into a cat.`);
+      tameBeast(`${term.id}: R_y(π/8), and the cat is certainly cute: state 0. The mist clears, and the monster shrinks back into a cat.`);
       return;
     }
     const p0 = 1 - res.state.p1[op.qi[0]];
-    say(`${term.id}: RY(π/8) on the cat. If you looked now it would be cute (0) with chance ${Math.round(p0 * 100)}%. It is coming for ${term.id}: get away!`, 'quantum');
+    say(`${term.id}: R_y(π/8) on the cat. If you looked now it would be cute (0) with chance ${Math.round(p0 * 100)}%. It is coming for ${term.id}: get away!`, 'quantum');
   }
 
   function tameBeast(text) {
@@ -2630,7 +2646,7 @@ export function startGame() {
     const p0 = 1 - G.q.p1[qi];
     const superposed = G.q.definite[qi] === null;
     if (b.exposure > 0) ui.setPrompt('Looking at the cat. Hold the light on its face.');
-    else if (hit && hit.type === 'terminal') ui.setPrompt(`Press <b>1</b> or <b>E</b> to turn the cat with RY(π/8) at <b>${hit.obj.id}</b>. Then run.`);
+    else if (hit && hit.type === 'terminal') ui.setPrompt(`Press <b>1</b> or <b>${useKey()}</b> to turn the cat with R<sub>y</sub>(π/8) at <b>${hit.obj.id}</b>. Then run.`);
     else if (term && term.wreck > 0) ui.setPrompt(`<b>${term.id}</b> is smashed. It comes back in <b>${Math.ceil(term.wreck)}</b> s.`);
     else if (term && term.used) ui.setPrompt(`The cat is going for <b>${term.id}</b>: get away from it!`);
     else if (superposed) {
@@ -2675,7 +2691,7 @@ export function startGame() {
       name: level.name,
       index: G.levelIndex,
       total: LEVELS.length,
-      bonus: bonusLevel ? { tag: level.tag, more: isStory(G.levelIndex) ? !!levelAt(G.levelIndex + 1) && isStory(G.levelIndex + 1) : hasNextBonus(G.levelIndex), next: isStory(G.levelIndex) ? 'Next level' : 'Next bonus level' } : null,
+      bonus: bonusLevel ? { tag: level.tag, more: isStory(G.levelIndex) ? nextStory(G.levelIndex) !== undefined : hasNextBonus(G.levelIndex), next: isStory(G.levelIndex) ? 'Next level' : 'Next bonus level' } : null,
       stars,
       of,
       earned,
@@ -2688,8 +2704,9 @@ export function startGame() {
 
   function nextFloor() {
     if (isStory(G.levelIndex)) {
-      if (isStory(G.levelIndex + 1) && storyUnlocked(G.levelIndex + 1 - STORY_FROM)) loadLevel(G.levelIndex + 1);
-      else toTitle(); // after the last story level so far
+      const next = nextStory(G.levelIndex);
+      if (next !== undefined && storyUnlocked(storyPos(next))) loadLevel(next);
+      else toTitle(); // after the finale
     } else if (isBonus(G.levelIndex) && !hasNextBonus(G.levelIndex)) toTitle(); // after the last bonus level
     else loadLevel(G.levelIndex + 1);
   }
@@ -2909,11 +2926,16 @@ export function startGame() {
     ui.announce('Thank you for playing.');
   }
 
-  function startRun() {
+  // A story level with intercoms: H calls the Professor (on the roof, with none, H gives a hint).
+  function usesIntercom(level) {
+    return !!(level && level.story && roomsOf(level).some((room) => (room.intercoms || []).length));
+  }
+
+  function startRun(index = 0) {
     audio.unlock();
     G.started = true;
     G.results = [];
-    loadLevel(0);
+    loadLevel(index);
   }
 
   function restartFloor() {
@@ -3148,7 +3170,7 @@ export function startGame() {
       return;
     }
     if (input.take('hint')) {
-      if (G.level.story) hintKey(); // H: the intercom
+      if (usesIntercom(G.level)) hintKey(); // H: the intercom
       else showHint();
     }
 

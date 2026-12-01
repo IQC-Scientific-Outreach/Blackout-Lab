@@ -155,7 +155,8 @@ export function createPanel(dom) {
       };
     });
     dom.floorTag.textContent = level.tag || `Floor ${index + 1} of ${total}`;
-    dom.goal.textContent = level.goal;
+    dom.goal.dataset.text = level.goal;
+    dom.goal.innerHTML = richHtml(level.goal); // R_y (or RY) written R with a subscript y
     dom.concept.innerHTML = richHtml(level.concept);
     dom.gateList.innerHTML = level.gates
       .map((g) => `<li><span class="gate-chip">${gateSymbolHtml(GATE_INFO[g].symbol)}</span><span><b>${esc(GATE_INFO[g].name)}.</b> ${esc(GATE_INFO[g].text)}</span></li>`)
@@ -469,7 +470,9 @@ export function createPanel(dom) {
     setHints,
     setTile,
     setGoal(text) {
-      if (dom.goal.textContent !== text) dom.goal.textContent = text;
+      if (dom.goal.dataset.text === text) return;
+      dom.goal.dataset.text = text;
+      dom.goal.innerHTML = richHtml(text); // R_y (or RY) written R with a subscript y
     },
     setSequential(on) {
       sequential = !!on;

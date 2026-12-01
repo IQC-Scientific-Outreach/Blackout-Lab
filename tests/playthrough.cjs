@@ -282,7 +282,7 @@ async function main() {
   let r = await rack();
   if (!r.about || r.circuit) throw new Error(`the title screen should show the About panel, not the instruments: ${JSON.stringify(r)}`);
   await page.evaluate(installBot);
-  // In through "Skip to floor" this time; "Enter the building" is used after the ending.
+  // In through "Choose level" this time; "Enter the building" is used after the ending.
   await page.click('#btn-floors');
   const nameOf = (els) => els.map((el) => el.querySelector('.floor-name').textContent);
   const offered = await page.$$eval('#title-floors:not([hidden]) button:not(.bonus)', nameOf);
@@ -290,16 +290,21 @@ async function main() {
   // Each level shows its stars (none earned yet) and the title shows the total.
   // A locked story level shows a lock instead (it opens once the level before it is cleared).
   const locked = await page.$$eval('#title-floors button.locked', (els) => els.map((el) => [el.dataset.floor, el.disabled, !!el.querySelector('.floor-lock')]));
-  if (JSON.stringify(locked) !== JSON.stringify([['16', true, true], ['17', true, true], ['18', true, true], ['19', true, true], ['20', true, true]])) throw new Error(`story levels 1 to 5 should start locked, showing a lock: ${JSON.stringify(locked)}`);
+  if (JSON.stringify(locked) !== JSON.stringify([['16', true, true], ['17', true, true], ['18', true, true], ['19', true, true], ['20', true, true], ['14', true, true]])) throw new Error(`story levels 1 to 5 and the finale should start locked, showing a lock: ${JSON.stringify(locked)}`);
   const shown = await page.$$eval('#title-floors button:not(.locked)', (els) => els.map((el) => { const all = el.querySelector('.floor-stars'); const off = all.querySelector('.off'); return all.textContent.length > 0 && !!off && off.textContent.length === all.textContent.length; }));
   if (!shown.length || !shown.every(Boolean)) throw new Error('every level should show its stars, all blank to start');
   if (!/^★ 0 of \d+ stars$/.test((await page.textContent('#star-total')).trim())) throw new Error(`the title should show the star total: ${await page.textContent('#star-total')}`);
-  if (!bonusOffered.length || !bonusOffered[0].startsWith('Bonus 1.') || bonusOffered[bonusOffered.length - 1] !== 'Bonus 7. The Beast on the Roof') {
-    throw new Error(`"Skip to floor" should list the seven bonus levels: ${JSON.stringify(bonusOffered)}`);
+  if (bonusOffered.length !== 6 || !bonusOffered[0].startsWith('Bonus 1.') || bonusOffered[5] !== 'Bonus 6. The Watched Qubit') {
+    throw new Error(`"Choose level" should list the six bonus levels: ${JSON.stringify(bonusOffered)}`);
   }
   const storyOffered = await page.$$eval('#title-floors:not([hidden]) button.story', nameOf);
-  if (storyOffered[0] !== '0. The Lobby') throw new Error(`"Skip to floor" should list story mode, from Level 0: ${JSON.stringify(storyOffered)}`);
-  if (offered.length !== 7 || offered[6] !== '7. Lights Out') throw new Error(`"Skip to floor" should list the seven floors: ${JSON.stringify(offered)}`);
+  if (storyOffered[0] !== '0. The Lobby' || storyOffered[storyOffered.length - 1] !== 'Final: The Beast on the Roof') throw new Error(`"Choose level" should list story mode, from Level 0 to the finale: ${JSON.stringify(storyOffered)}`);
+  if (offered.length !== 7 || offered[6] !== '7. Lights Out') throw new Error(`"Choose level" should list the seven original floors: ${JSON.stringify(offered)}`);
+  // Story mode comes first, then the original levels, then the bonus levels.
+  const heads = await page.$$eval('#title-floors .bonus-head', (els) => els.map((el) => el.textContent));
+  if (JSON.stringify(heads) !== '["Story mode","Original levels","Bonus levels"]') throw new Error(`the level list should run story, original, bonus: ${JSON.stringify(heads)}`);
+  const firstGroup = await page.$eval('#opt-floor optgroup', (el) => el.label);
+  if (firstGroup !== 'Story mode') throw new Error(`the pause menu's level list should start with story mode: ${firstGroup}`);
   if (await page.isHidden('#title-floors')) await page.click('#btn-floors');
   await page.click('#title-floors button[data-floor="0"]');
   await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 0);
@@ -718,8 +723,8 @@ async function main() {
   if (!r.about || r.circuit) throw new Error(`back at the title the rack should show the About panel again: ${JSON.stringify(r)}`);
   report.push('replaying floor 3 from the final screen and returning to start both work');
 
-  await page.click('#btn-start');
-  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 0);
+  await page.click('#btn-start'); // "Enter the building" starts story mode now, at Level 0
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 15);
 
   // Three falls on one floor send the player back to floor 1.
   await page.keyboard.press('KeyP');
@@ -1087,182 +1092,15 @@ async function main() {
     await bot.hop(bot.slab('B'));
     await bot.hop(bot.solid(2));
     await bot.exit();
-    if (document.getElementById('btn-next').textContent !== 'Next bonus level') throw new Error('bonus level 6 should lead on to bonus level 7');
+    if (document.getElementById('btn-next').textContent !== 'Back to title') throw new Error('bonus level 6 is the last bonus level now (the beast is story mode\'s finale): Next should lead back to the title');
     return `bonus level 6: P swung between ${lo.toFixed(2)} and ${hi.toFixed(2)} unwatched; frozen lowered after ${freezes} flashlight try, held while stood on; A=0, B=1 after ${rounds} shield round(s)`;
   });
-  // Bonus level 7, the beast on the roof: straight on from bonus level 6.
-  await page.click('#btn-next');
-  await page.waitForFunction(() => window.blackoutLab.state.level && window.blackoutLab.state.level.id === 'beast' && window.blackoutLab.state.beast && window.blackoutLab.state.beast.step === 'walk');
-  await step('bonus level 7', async () => {
-    const g = bot.G();
-    const { key, until, frame } = bot;
-    const b = () => g.beast;
-    const cat = () => g.q.definite[0];
-    const cute = () => 1 - g.q.p1[0];
-    const close = (a, z) => Math.abs(a - z) < 1e-9;
-    if (b().phase !== 'intro' || cat() !== 1) throw new Error('it should open on the intro, with the cat a monster (1)');
-    // As on the terrace: the power is off, the terminals too, and a box sits in the middle of the roof.
-    if (b().power !== 0 || b().termsOn || b().box.state !== 'shut' || g.room.terminals.some((t) => t.near)) throw new Error('the roof should start dark, with the terminals off and the box shut');
-    // Space only jumps here (over the box, say): it does not skip the scene before the generator is on.
-    await bot.tap('Space');
-    for (let k = 0; k < 10; k += 1) await frame();
-    if (b().step !== 'walk' || b().crank !== 0) throw new Error(`Space should not skip the opening, and the crank should not turn before it is used: ${b().step} ${b().crank}`);
-    await bot.walkTo(700);
-    await until(() => b().near, 2000, 'the generator');
-    await bot.tap('KeyE');
-    await until(() => g.mode === 'cutscene' && b().step === 'crank', 1000, 'the crank');
-    await until(() => b().step === 'kitty', 25000, 'everyone out, the cat in the box, and Bob calling it');
-    if (b().power !== 1 || !b().termsOn || b().cat.state !== 'in' || b().actors.length !== 3 || b().line.text !== "It's OK, here kitty kitty!") {
-      throw new Error(`the scene so far: power ${b().power}, terminals ${b().termsOn}, cat ${b().cat.state}, line ${b().line && b().line.text}`);
-    }
-    await bot.tap('KeyE'); // skip the rest
-    await until(() => g.mode === 'play' && b().phase === 'fight' && b().rise === 1, 2000, 'the fight to start');
-    if (b().actors.length || !b().lightsBroken || b().box.state !== 'gone') throw new Error('skipping should leave the roof as the scene ends: the others gone, the string lights down');
-    if (g.floorTime > 0.5) throw new Error(`the clock for the timed star should start with the fight: ${g.floorTime}`);
-    await until(() => b().mist === 1 && b().reveal < 0.05, 8000, 'the mist to roll in');
-    // Walk to x while keeping clear of any paw that has stopped to drop; until done() holds with no paw about to drop.
-    const threat = () => b().paws.find((p) => (p.state === 'windup' || p.state === 'slam') && Math.abs(p.x - (g.player.x + 9)) < 64);
-    let dodged = 0;
-    let jumped = 0;
-    const seenThreat = new Set();
-    const swiping = () => b().paws.some((p) => p.state === 'swipeWind' || p.state === 'swipe');
-    async function go(x, done, ms, what) {
-      await until(() => {
-        const finished = done(); // checked every frame, so a passing moment is not missed
-        if (g.mode !== 'play') return finished;
-        const cx = g.player.x + 9;
-        // A swipe along the roof: jump as it comes close.
-        const sw = b().paws.find((p) => p.state === 'swipe' && (cx - p.x) * p.dir > 0 && (cx - p.x) * p.dir < 105);
-        if (sw && g.player.onGround && !seenThreat.has(sw)) {
-          seenThreat.add(sw);
-          jumped += 1;
-          key('Space', true);
-        } else key('Space', false);
-        const p = threat();
-        let goal = x;
-        if (p) {
-          if (!seenThreat.has(p)) {
-            seenThreat.add(p);
-            dodged += 1;
-          }
-          // Step to whichever side is clearer of every paw about to drop (or rising for a terminal).
-          const danger = b().paws.filter((q) => q.state === 'windup' || q.state === 'slam' || (q.state === 'rise' && q.target)).map((q) => (q.target ? q.target.x : q.x));
-          const room = (gx) => (gx < 20 || gx > 860 ? -1 : Math.min(...danger.map((dx) => Math.abs(gx - dx))));
-          const sides = [p.x - 100, p.x + 100, cx - 100, cx + 100];
-          goal = sides.reduce((best, gx) => (room(gx) > room(best) ? gx : best), sides[0]);
-        } else seenThreat.clear();
-        key('ArrowRight', goal - cx > 4);
-        key('ArrowLeft', goal - cx < -4);
-        return !p && !swiping() && g.player.onGround && Math.abs(goal - cx) <= 6 && finished;
-      }, ms, what);
-      key('ArrowRight', false);
-      key('ArrowLeft', false);
-      key('Space', false);
-    }
-    // Flattened: stand still under the paws until one comes down on the player.
-    const lives = g.lives;
-    await until(() => g.mode === 'falling', 15000, 'a paw to land on the player');
-    if (!g.flung || g.lives !== lives - 1) throw new Error('a paw should flatten the player and cost a life');
-    await until(() => g.flung && g.flung.launched && (g.player.y + 32 < 0 || g.player.x > 960 || g.player.x + 18 < 0), 3000, 'the player to be flung off the screen');
-    await until(() => g.mode === 'play', 4000, 'the player to be back').catch((err) => { throw new Error(`${err.message}: mode ${g.mode}, lives ${g.lives}, falls ${g.stats.falls}, phase ${b().phase}, hit ${JSON.stringify(g.lastHit)}`); });
-    if (b().phase !== 'fight' || cat() !== 1 || Math.abs(g.player.x - g.level.spawn.x) > 2) throw new Error('after a flattening the player is back at the stair door, with no intro');
-    g.infinite = true; // lives are checked; from here on a stray paw only costs time (the bot waits without dodging at times)
-    // Dodging: wait in the middle of the roof through two drops.
-    const fallsBefore = g.stats.falls;
-    let drops = 0;
-    for (let k = 0; k < 2; k += 1) {
-      let landed = false;
-      await go(480, () => (landed = landed || b().paws.some((p) => p.state === 'down')), 25000, 'a paw to come down').catch((err) => {
-        throw new Error(`${err.message}: mode ${g.mode}, paws ${b().paws.map((p) => `${p.state}@${Math.round(p.x)}`)}, player ${Math.round(g.player.x)}, wait ${b().wait.toFixed(2)}, falls ${g.stats.falls}`);
-      });
-      drops += 1;
-      await until(() => !b().paws.some((p) => p.state === 'down'), 3000, 'the paw to lift');
-    }
-    if (g.stats.falls !== fallsBefore || g.mode !== 'play') throw new Error('moving when a paw stops should avoid it');
-    // A swipe along the roof, made to happen here: jump it.
-    await until(() => b().paws.every((p) => p.state === 'rest'), 6000, 'the paws to rest');
-    const sweeper = b().paws[0];
-    Object.assign(sweeper, { state: 'swipeIn', t: 0, dir: 1, from: { x: sweeper.x, y: sweeper.y }, target: null });
-    b().grudge = null;
-    let passed = false;
-    await go(480, () => (passed = passed || sweeper.state === 'lift' || sweeper.state === 'rest'), 10000, 'the swipe to pass');
-    if (g.stats.falls !== fallsBefore || g.mode !== 'play' || jumped < 1) throw new Error(`jumping should clear a swipe: falls ${g.stats.falls - fallsBefore}, jumps ${jumped}`);
-    // One turn at T1: a little cute, and the cat smashes T1.
-    const [t1, t2] = g.room.terminals;
-    await go(t1.x, () => t1.near, 15000, 'stand at T1');
-    // Standing at a quick terminal shows its gate with its number key, as on other levels.
-    const keyShown = document.querySelector('#term-ops kbd');
-    if (!keyShown || keyShown.textContent !== '1' || document.getElementById('dock-terminal').hidden) throw new Error('T1 should show its gate with the key 1');
-    await bot.tap('Digit1');
-    if (g.q.ops.length !== 1 || g.q.ops[0].gate !== 'ry' || !close(cute(), Math.sin(Math.PI / 16) ** 2)) throw new Error(`RY(pi/8) should make the cat ${Math.sin(Math.PI / 16) ** 2} cute: ${cute()}`);
-    if (!t1.used || b().grudge !== t1) throw new Error('the cat should go for T1');
-    await go(480, () => t1.wreck > 0, 15000, 'the cat to smash T1');
-    if (g.stats.falls !== fallsBefore) throw new Error(`the player should have got away from T1 (hit by a paw: ${JSON.stringify(g.lastHit)})`);
-    // Smashed terminals come back after 10 s; here the wait is cut short.
-    t1.wreck = 0.2;
-    await until(() => t1.wreck === 0 && !t1.used, 2000, 'T1 to come back');
-    // Flattened again, this time with a turn applied: the cat keeps it.
-    const kept = { ops: g.q.ops.length, cute: cute() };
-    await until(() => g.mode === 'falling', 20000, 'a paw to land on the player again');
-    await until(() => g.mode === 'play', 4000, 'the player to be back').catch((err) => { throw new Error(`${err.message}: mode ${g.mode}, lives ${g.lives}, falls ${g.stats.falls}, phase ${b().phase}, hit ${JSON.stringify(g.lastHit)}`); });
-    if (g.q.ops.length !== kept.ops || !close(cute(), kept.cute)) throw new Error(`a flattening should leave the cat as it was: ${JSON.stringify(kept)} now ${g.q.ops.length} ops, ${cute()} cute`);
-    // A look at 4% cute: almost surely a monster. The beam held level along the roof finds it:
-    // no aiming up, no jumping. (The paws are held at rest for the look, so the bot can watch.)
-    await until(() => b().paws.every((p) => p.state === 'rest'), 8000, 'the paws to rest');
-    b().wait = 99;
-    // Into the middle first, clear of both resting paws (a monster result brings them straight down).
-    await go(400, () => true, 6000, 'the middle of the roof');
-    bot.aim(760, b().roof - 22); // held level along the roof, F held
-    let pawsAfter = null; // the paws on the frame the cat collapses
-    let litAtLook = false;
-    await go(400, () => {
-      if (cat() !== null && !pawsAfter) {
-        pawsAfter = b().paws.map((p) => p.state);
-        litAtLook = b().lit;
-      }
-      return cat() !== null || g.mode !== 'play';
-    }, 6000, 'the look');
-    if (!litAtLook && b().phase === 'fight') throw new Error('a level beam towards the cat should find it');
-    bot.dark(); // the light goes off at once
-    // Just before the two seconds are up (in game time), it should still be in full view.
-    if (cat() === 1) await until(() => b().t >= b().showUntil - 0.25 || g.mode !== 'play', 4000, 'most of the screech');
-    const revealed = { seen: b().seen, reveal: b().reveal, lit: b().lit };
-    const looked = g.q.ops.find((op) => op.kind === 'measure');
-    if (!looked || looked.by !== 'torch') throw new Error('the flashlight on its face should measure the cat');
-    if (b().phase === 'tamed') return 'bonus level 7: flattened and flung; dodged; T1 turned and smashed; flattened again with the turn kept; a look at 4% cute came out cute (lucky)';
-    if (cat() !== 1) throw new Error('a monster result should leave the cat a plain 1');
-    if (!pawsAfter.every((st) => st === 'slam' || st === 'down')) throw new Error(`a monster result should bring both paws straight down: ${pawsAfter}`);
-    if (revealed.seen !== 'monster' || revealed.reveal < 0.95 || revealed.lit) throw new Error(`the screeching monster should stay in view for 2 s, light or no light: ${JSON.stringify(revealed)}`);
-    await until(() => b().reveal < 0.2, 3000, 'the mist to close in again after the screech');
-    b().wait = 1;
-    // Now the sure way: eight turns, nobody looking, alternating T1 and T2; rebuilds cut short.
-    let turns = 0;
-    for (let tries = 0; b().phase === 'fight' && turns < 8 && tries < 40; tries += 1) {
-      const t = turns % 2 === 0 ? t1 : t2;
-      if (t.wreck > 0) t.wreck = Math.min(t.wreck, 0.2); // a paw chasing the player can smash it early, too
-      await until(() => !(t.wreck > 0) && !t.used, 3000, `${t.id} to be back`);
-      await go(t.x, () => t.near || t.wreck > 0, 20000, `stand at ${t.id}`);
-      if (!t.near) continue;
-      await bot.tap('KeyE');
-      if (!t.used && b().phase === 'fight') continue;
-      turns += 1;
-      if (b().phase !== 'fight') break;
-      if (!close(cute(), Math.sin((turns * Math.PI) / 16) ** 2)) throw new Error(`after ${turns} turns the cat should be sin^2(${turns} pi/16) cute: ${cute()}`);
-      await go(t.x < 480 ? t.x + 260 : t.x - 260, () => t.wreck > 0, 20000, `the cat to smash ${t.id}`);
-      t.wreck = 0.2;
-    }
-    if (turns !== 8 || b().phase !== 'tamed' || cat() !== 0) throw new Error(`eight turns should tame it without a look: ${turns} turns, ${b().phase}`);
-    await until(() => g.mode === 'complete', 8000, 'bonus level 7 to be cleared');
-    const stars = [...document.querySelectorAll('#complete-star-list li')].map((li) => (li.classList.contains('missed') ? '-' : '+') + li.textContent);
-    if (document.getElementById('btn-next').textContent !== 'Back to title') throw new Error('after the last bonus level, Next should lead back to the title');
-    if (!stars.includes('+Deterministically made the cat cute')) throw new Error(`eight RY turns in a row should earn the deterministic star: ${stars}`);
-    return `bonus level 7: Space jumped without skipping; the generator cranked, everyone out, the cat in the box, Bob calling it, then the rest skipped; the mist rolled in; flattened and flung off the roof (a life lost, back at the stair door); ${drops} drops dodged (${dodged} paws stepped away from), ${jumped} swipe(s) jumped; T1 turned the cat to ${(Math.sin(Math.PI / 16) ** 2).toFixed(3)} cute and was smashed; flattened again with the turn kept; a look came out monster (a screech, both paws down, the monster in view for 2 s); eight turns then tamed it with no look; stars ${stars.join(', ')}`;
-  });
-  await shot('15c-beast-cleared');
   await page.click('#btn-next');
   await page.waitForFunction(() => window.blackoutLab.state.mode === 'title');
+  // "Enter the building" starts story mode, at Level 0, the Lobby.
   await page.click('#btn-start');
-  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 0);
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 15);
+  report.push('"Enter the building" starts story mode, at Level 0');
 
   // The Main menu button, top right, goes back to the title from anywhere in a floor.
   if (!(await page.isDisabled('#btn-menu'))) {
@@ -2099,10 +1937,182 @@ async function main() {
   const fiveStars = await page.getAttribute('#complete-stars', 'aria-label');
   if (fiveStars !== '3 of 3 stars') throw new Error(`Level 5 with no falls in the fewest gates (6) earns all three stars: ${fiveStars}`);
   report.push(`story level 5: ${fiveStars}`);
+  // The finale: the beast on the roof, straight on from Level 5, with a story title card.
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 5 should lead on to the finale');
+  await page.click('#btn-next');
+  await page.waitForFunction(() => window.blackoutLab.state.level && window.blackoutLab.state.level.id === 'beast' && window.blackoutLab.state.beast && window.blackoutLab.state.beast.step === 'walk');
+  if (JSON.stringify(await page.evaluate(() => window.blackoutLab.state.titleCard)) !== '["FINAL LEVEL","THE BEAST ON THE ROOF"]') throw new Error('the finale should open on its title card');
+  await step('story finale', async () => {
+    const g = bot.G();
+    const { key, until, frame } = bot;
+    const b = () => g.beast;
+    const cat = () => g.q.definite[0];
+    const cute = () => 1 - g.q.p1[0];
+    const close = (a, z) => Math.abs(a - z) < 1e-9;
+    if (b().phase !== 'intro' || cat() !== 1) throw new Error('it should open on the intro, with the cat a monster (1)');
+    // As on the terrace: the power is off, the terminals too, and a box sits in the middle of the roof.
+    if (b().power !== 0 || b().termsOn || b().box.state !== 'shut' || g.room.terminals.some((t) => t.near)) throw new Error('the roof should start dark, with the terminals off and the box shut');
+    // Space only jumps here (over the box, say): it does not skip the scene before the generator is on.
+    await bot.tap('Space');
+    for (let k = 0; k < 10; k += 1) await frame();
+    if (b().step !== 'walk' || b().crank !== 0) throw new Error(`Space should not skip the opening, and the crank should not turn before it is used: ${b().step} ${b().crank}`);
+    await bot.walkTo(700);
+    await until(() => b().near, 2000, 'the generator');
+    await bot.tap('KeyE');
+    await until(() => g.mode === 'cutscene' && b().step === 'crank', 1000, 'the crank');
+    await until(() => b().step === 'kitty', 25000, 'everyone out, the cat in the box, and Bob calling it');
+    if (b().power !== 1 || !b().termsOn || b().cat.state !== 'in' || b().actors.length !== 3 || b().line.text !== "It's OK, here kitty kitty!") {
+      throw new Error(`the scene so far: power ${b().power}, terminals ${b().termsOn}, cat ${b().cat.state}, line ${b().line && b().line.text}`);
+    }
+    await bot.tap('KeyE'); // skip the rest
+    await until(() => g.mode === 'play' && b().phase === 'fight' && b().rise === 1, 2000, 'the fight to start');
+    if (b().actors.length || !b().lightsBroken || b().box.state !== 'gone') throw new Error('skipping should leave the roof as the scene ends: the others gone, the string lights down');
+    if (g.floorTime > 0.5) throw new Error(`the clock for the timed star should start with the fight: ${g.floorTime}`);
+    await until(() => b().mist === 1 && b().reveal < 0.05, 8000, 'the mist to roll in');
+    // Walk to x while keeping clear of any paw that has stopped to drop; until done() holds with no paw about to drop.
+    const threat = () => b().paws.find((p) => (p.state === 'windup' || p.state === 'slam') && Math.abs(p.x - (g.player.x + 9)) < 64);
+    let dodged = 0;
+    let jumped = 0;
+    const seenThreat = new Set();
+    const swiping = () => b().paws.some((p) => p.state === 'swipeWind' || p.state === 'swipe');
+    async function go(x, done, ms, what) {
+      await until(() => {
+        const finished = done(); // checked every frame, so a passing moment is not missed
+        if (g.mode !== 'play') return finished;
+        const cx = g.player.x + 9;
+        // A swipe along the roof: jump as it comes close.
+        const sw = b().paws.find((p) => p.state === 'swipe' && (cx - p.x) * p.dir > 0 && (cx - p.x) * p.dir < 105);
+        if (sw && g.player.onGround && !seenThreat.has(sw)) {
+          seenThreat.add(sw);
+          jumped += 1;
+          key('Space', true);
+        } else key('Space', false);
+        const p = threat();
+        let goal = x;
+        if (p) {
+          if (!seenThreat.has(p)) {
+            seenThreat.add(p);
+            dodged += 1;
+          }
+          // Step to whichever side is clearer of every paw about to drop (or rising for a terminal).
+          const danger = b().paws.filter((q) => q.state === 'windup' || q.state === 'slam' || (q.state === 'rise' && q.target)).map((q) => (q.target ? q.target.x : q.x));
+          const room = (gx) => (gx < 20 || gx > 860 ? -1 : Math.min(...danger.map((dx) => Math.abs(gx - dx))));
+          const sides = [p.x - 100, p.x + 100, cx - 100, cx + 100];
+          goal = sides.reduce((best, gx) => (room(gx) > room(best) ? gx : best), sides[0]);
+        } else seenThreat.clear();
+        key('ArrowRight', goal - cx > 4);
+        key('ArrowLeft', goal - cx < -4);
+        return !p && !swiping() && g.player.onGround && Math.abs(goal - cx) <= 6 && finished;
+      }, ms, what);
+      key('ArrowRight', false);
+      key('ArrowLeft', false);
+      key('Space', false);
+    }
+    // Flattened: stand still under the paws until one comes down on the player.
+    const lives = g.lives;
+    await until(() => g.mode === 'falling', 15000, 'a paw to land on the player');
+    if (!g.flung || g.lives !== lives - 1) throw new Error('a paw should flatten the player and cost a life');
+    await until(() => g.flung && g.flung.launched && (g.player.y + 32 < 0 || g.player.x > 960 || g.player.x + 18 < 0), 3000, 'the player to be flung off the screen');
+    await until(() => g.mode === 'play', 4000, 'the player to be back').catch((err) => { throw new Error(`${err.message}: mode ${g.mode}, lives ${g.lives}, falls ${g.stats.falls}, phase ${b().phase}, hit ${JSON.stringify(g.lastHit)}`); });
+    if (b().phase !== 'fight' || cat() !== 1 || Math.abs(g.player.x - g.level.spawn.x) > 2) throw new Error('after a flattening the player is back at the stair door, with no intro');
+    g.infinite = true; // lives are checked; from here on a stray paw only costs time (the bot waits without dodging at times)
+    // Dodging: wait in the middle of the roof through two drops.
+    const fallsBefore = g.stats.falls;
+    let drops = 0;
+    for (let k = 0; k < 2; k += 1) {
+      let landed = false;
+      await go(480, () => (landed = landed || b().paws.some((p) => p.state === 'down')), 25000, 'a paw to come down').catch((err) => {
+        throw new Error(`${err.message}: mode ${g.mode}, paws ${b().paws.map((p) => `${p.state}@${Math.round(p.x)}`)}, player ${Math.round(g.player.x)}, wait ${b().wait.toFixed(2)}, falls ${g.stats.falls}`);
+      });
+      drops += 1;
+      await until(() => !b().paws.some((p) => p.state === 'down'), 3000, 'the paw to lift');
+    }
+    if (g.stats.falls !== fallsBefore || g.mode !== 'play') throw new Error('moving when a paw stops should avoid it');
+    // A swipe along the roof, made to happen here: jump it.
+    await until(() => b().paws.every((p) => p.state === 'rest'), 6000, 'the paws to rest');
+    const sweeper = b().paws[0];
+    Object.assign(sweeper, { state: 'swipeIn', t: 0, dir: 1, from: { x: sweeper.x, y: sweeper.y }, target: null });
+    b().grudge = null;
+    let passed = false;
+    await go(480, () => (passed = passed || sweeper.state === 'lift' || sweeper.state === 'rest'), 10000, 'the swipe to pass');
+    if (g.stats.falls !== fallsBefore || g.mode !== 'play' || jumped < 1) throw new Error(`jumping should clear a swipe: falls ${g.stats.falls - fallsBefore}, jumps ${jumped}`);
+    // One turn at T1: a little cute, and the cat smashes T1.
+    const [t1, t2] = g.room.terminals;
+    await go(t1.x, () => t1.near, 15000, 'stand at T1');
+    // Standing at a quick terminal shows its gate with its number key, as on other levels.
+    const keyShown = document.querySelector('#term-ops kbd');
+    if (!keyShown || keyShown.textContent !== '1' || document.getElementById('dock-terminal').hidden) throw new Error('T1 should show its gate with the key 1');
+    await bot.tap('Digit1');
+    if (g.q.ops.length !== 1 || g.q.ops[0].gate !== 'ry' || !close(cute(), Math.sin(Math.PI / 16) ** 2)) throw new Error(`RY(pi/8) should make the cat ${Math.sin(Math.PI / 16) ** 2} cute: ${cute()}`);
+    if (!t1.used || b().grudge !== t1) throw new Error('the cat should go for T1');
+    await go(480, () => t1.wreck > 0, 15000, 'the cat to smash T1');
+    if (g.stats.falls !== fallsBefore) throw new Error(`the player should have got away from T1 (hit by a paw: ${JSON.stringify(g.lastHit)})`);
+    // Smashed terminals come back after 10 s; here the wait is cut short.
+    t1.wreck = 0.2;
+    await until(() => t1.wreck === 0 && !t1.used, 2000, 'T1 to come back');
+    // Flattened again, this time with a turn applied: the cat keeps it.
+    const kept = { ops: g.q.ops.length, cute: cute() };
+    await until(() => g.mode === 'falling', 20000, 'a paw to land on the player again');
+    await until(() => g.mode === 'play', 4000, 'the player to be back').catch((err) => { throw new Error(`${err.message}: mode ${g.mode}, lives ${g.lives}, falls ${g.stats.falls}, phase ${b().phase}, hit ${JSON.stringify(g.lastHit)}`); });
+    if (g.q.ops.length !== kept.ops || !close(cute(), kept.cute)) throw new Error(`a flattening should leave the cat as it was: ${JSON.stringify(kept)} now ${g.q.ops.length} ops, ${cute()} cute`);
+    // A look at 4% cute: almost surely a monster. The beam held level along the roof finds it:
+    // no aiming up, no jumping. (The paws are held at rest for the look, so the bot can watch.)
+    await until(() => b().paws.every((p) => p.state === 'rest'), 8000, 'the paws to rest');
+    b().wait = 99;
+    // Into the middle first, clear of both resting paws (a monster result brings them straight down).
+    await go(400, () => true, 6000, 'the middle of the roof');
+    bot.aim(760, b().roof - 22); // held level along the roof, F held
+    let pawsAfter = null; // the paws on the frame the cat collapses
+    let litAtLook = false;
+    await go(400, () => {
+      if (cat() !== null && !pawsAfter) {
+        pawsAfter = b().paws.map((p) => p.state);
+        litAtLook = b().lit;
+      }
+      return cat() !== null || g.mode !== 'play';
+    }, 6000, 'the look');
+    if (!litAtLook && b().phase === 'fight') throw new Error('a level beam towards the cat should find it');
+    bot.dark(); // the light goes off at once
+    // Just before the two seconds are up (in game time), it should still be in full view.
+    if (cat() === 1) await until(() => b().t >= b().showUntil - 0.25 || g.mode !== 'play', 4000, 'most of the screech');
+    const revealed = { seen: b().seen, reveal: b().reveal, lit: b().lit };
+    const looked = g.q.ops.find((op) => op.kind === 'measure');
+    if (!looked || looked.by !== 'torch') throw new Error('the flashlight on its face should measure the cat');
+    if (b().phase === 'tamed') return 'story finale (the beast): flattened and flung; dodged; T1 turned and smashed; flattened again with the turn kept; a look at 4% cute came out cute (lucky)';
+    if (cat() !== 1) throw new Error('a monster result should leave the cat a plain 1');
+    if (!pawsAfter.every((st) => st === 'slam' || st === 'down')) throw new Error(`a monster result should bring both paws straight down: ${pawsAfter}`);
+    if (revealed.seen !== 'monster' || revealed.reveal < 0.95 || revealed.lit) throw new Error(`the screeching monster should stay in view for 2 s, light or no light: ${JSON.stringify(revealed)}`);
+    await until(() => b().reveal < 0.2, 3000, 'the mist to close in again after the screech');
+    b().wait = 1;
+    // Now the sure way: eight turns, nobody looking, alternating T1 and T2; rebuilds cut short.
+    let turns = 0;
+    for (let tries = 0; b().phase === 'fight' && turns < 8 && tries < 40; tries += 1) {
+      const t = turns % 2 === 0 ? t1 : t2;
+      if (t.wreck > 0) t.wreck = Math.min(t.wreck, 0.2); // a paw chasing the player can smash it early, too
+      await until(() => !(t.wreck > 0) && !t.used, 3000, `${t.id} to be back`);
+      await go(t.x, () => t.near || t.wreck > 0, 20000, `stand at ${t.id}`);
+      if (!t.near) continue;
+      await bot.tap('KeyE');
+      if (!t.used && b().phase === 'fight') continue;
+      turns += 1;
+      if (b().phase !== 'fight') break;
+      if (!close(cute(), Math.sin((turns * Math.PI) / 16) ** 2)) throw new Error(`after ${turns} turns the cat should be sin^2(${turns} pi/16) cute: ${cute()}`);
+      await go(t.x < 480 ? t.x + 260 : t.x - 260, () => t.wreck > 0, 20000, `the cat to smash ${t.id}`);
+      t.wreck = 0.2;
+    }
+    if (turns !== 8 || b().phase !== 'tamed' || cat() !== 0) throw new Error(`eight turns should tame it without a look: ${turns} turns, ${b().phase}`);
+    await until(() => g.mode === 'complete', 8000, 'the finale to be cleared');
+    const stars = [...document.querySelectorAll('#complete-star-list li')].map((li) => (li.classList.contains('missed') ? '-' : '+') + li.textContent);
+    if (document.getElementById('btn-next').textContent !== 'Back to title') throw new Error('after the finale, Next should lead back to the title');
+    if (!stars.includes('+Deterministically made the cat cute')) throw new Error(`eight RY turns in a row should earn the deterministic star: ${stars}`);
+    return `story finale (the beast): Space jumped without skipping; the generator cranked, everyone out, the cat in the box, Bob calling it, then the rest skipped; the mist rolled in; flattened and flung off the roof (a life lost, back at the stair door); ${drops} drops dodged (${dodged} paws stepped away from), ${jumped} swipe(s) jumped; T1 turned the cat to ${(Math.sin(Math.PI / 16) ** 2).toFixed(3)} cute and was smashed; flattened again with the turn kept; a look came out monster (a screech, both paws down, the monster in view for 2 s); eight turns then tamed it with no look; stars ${stars.join(', ')}`;
+  });
+  await shot('15c-beast-cleared');
+  await page.click('#btn-next');
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'title');
 
 
-  // Options: Automatic Hints (off by default) and the unlock code.
-  await page.click('#btn-menu');
+  // Options: Automatic Hints (off by default) and the unlock code. (Back at the title after the finale.)
   await page.waitForFunction(() => window.blackoutLab.state.mode === 'title');
   if (!(await page.isVisible('#opt-code'))) await page.click('#options summary');
   if (!(await page.isChecked('#opt-hints-off'))) throw new Error('Automatic Hints should be off by default');

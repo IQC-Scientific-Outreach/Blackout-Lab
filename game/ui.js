@@ -2,6 +2,7 @@
 // overlay screens, the console strip (prompt and terminal), status bar, toasts.
 
 import { GATE_INFO, gateSymbolHtml, richHtml } from './levels.js';
+import { paintAvatar, PLAYER_LOOKS } from './render.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 const SCREENS = ['title', 'pause', 'complete', 'over', 'win', 'error'];
@@ -133,7 +134,7 @@ export function createUI(dom, handlers) {
   }
 
   function toast(text, kind, seconds) {
-    dom.toast.textContent = text;
+    dom.toast.innerHTML = richHtml(text); // R_y (or RY) written R with a subscript y
     dom.toast.className = `toast t-${kind || 'info'}`;
     dom.toast.hidden = false;
     toastLeft = seconds || 3.2;
@@ -184,7 +185,7 @@ export function createUI(dom, handlers) {
       })
       .join('');
     if (passive && term.quick) {
-      setTerminalStatus('Press 1 or E, or click the gate. Then run: the cat comes for this terminal.', '');
+      setTerminalStatus('Press 1 or Enter, or click the gate. Then run: the cat comes for this terminal.', '');
       return;
     }
     if (passive) {
@@ -329,6 +330,10 @@ export function createUI(dom, handlers) {
   for (const radio of dialRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('phaseSize', radio.value));
   const animRadios = Array.from(document.querySelectorAll('input[name="opt-anim"]'));
   for (const radio of animRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('phaseAnim', radio.value === 'on'));
+  // Character: four looks; the preview beside the options shows the chosen one.
+  const charRadios = Array.from(document.querySelectorAll('input[name="opt-char"]'));
+  const charPreview = document.getElementById('opt-char-preview');
+  for (const radio of charRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('character', Number(radio.value)));
   const panelDialRadios = Array.from(document.querySelectorAll('input[name="dev-panel-dial"]'));
   for (const radio of panelDialRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('panelDial', radio.value === 'on'));
   // Reset Progress: a second press within a few seconds confirms it.
@@ -437,6 +442,12 @@ export function createUI(dom, handlers) {
       for (const radio of dialRadios) radio.checked = radio.value === dev.phaseSize;
       for (const radio of animRadios) radio.checked = (radio.value === 'on') === !!dev.phaseAnim;
       for (const radio of panelDialRadios) radio.checked = (radio.value === 'on') === !!dev.panelDial;
+      for (const radio of charRadios) radio.checked = Number(radio.value) === dev.character;
+      if (charPreview) {
+        paintAvatar(charPreview, dev.character);
+        const look = PLAYER_LOOKS[dev.character] || PLAYER_LOOKS[0];
+        charPreview.setAttribute('aria-label', `Your character: ${look.words}`);
+      }
       dom.devSwapDelay.value = String(dev.swapDelay);
       dom.devSwapDelayText.textContent = `${dev.swapDelay} s`;
       dom.devSwapDelay.setAttribute('aria-valuetext', `${dev.swapDelay} seconds`);
@@ -461,11 +472,11 @@ export function createUI(dom, handlers) {
       const said = (f) => `${f.name}. ${f.got} of ${f.of} stars.${f.best != null ? ` Best time ${time(f.best)}.` : ' Not cleared yet.'}`;
       const plain = (f) => `${f.name}  ${'★'.repeat(f.got)}${'☆'.repeat(f.of - f.got)}${f.best != null ? `  ${time(f.best)}` : ''}`;
       const option = (f) => `<option value="${f.index}"${f.locked ? ' disabled' : ''}>${esc(f.locked ? `${f.name}  (locked)` : plain(f))}</option>`;
+      // Story mode first (the game as it is being built), then the original levels and the bonus levels.
       dom.optFloor.innerHTML =
-        floors.map(option).join('') +
-        `<option value="${floors.length}">${esc(ending)}</option>` +
-        (bonus.length ? `<optgroup label="Bonus levels">${bonus.map(option).join('')}</optgroup>` : '') +
-        (story.length ? `<optgroup label="Story mode">${story.map(option).join('')}</optgroup>` : '');
+        (story.length ? `<optgroup label="Story mode">${story.map(option).join('')}</optgroup>` : '') +
+        `<optgroup label="Original levels">${floors.map(option).join('')}<option value="${floors.length}">${esc(ending)}</option></optgroup>` +
+        (bonus.length ? `<optgroup label="Bonus levels">${bonus.map(option).join('')}</optgroup>` : '');
       // A locked story level shows a lock and cannot be chosen (it opens when the one before is cleared).
       const button = (f, cls) =>
         `<button type="button" class="key-btn floor-btn${cls}${f.locked ? ' locked' : ''}" data-floor="${f.index}"${f.locked ? ' disabled' : ''} aria-label="${esc(f.locked ? `${f.name}. Locked: clear the level before it.` : said(f))}">` +
@@ -474,11 +485,11 @@ export function createUI(dom, handlers) {
           ? '<span class="floor-lock" aria-hidden="true">🔒</span>'
           : `<span class="floor-stars" aria-hidden="true">${starsHtml(f.got, f.of)}</span><span class="floor-best" aria-hidden="true">${f.best != null ? time(f.best) : ''}</span>`) +
         '</button>';
-      const buttons = floors.map((f) => button(f, '')).join('');
-      const extra = bonus.length ? `<p class="bonus-head">Bonus levels</p>${bonus.map((b) => button(b, ' bonus')).join('')}` : '';
       const tales = story.length ? `<p class="bonus-head">Story mode</p>${story.map((b) => button(b, ' bonus story')).join('')}` : '';
-      dom.winFloors.innerHTML = buttons + extra + tales;
-      dom.titleFloors.innerHTML = buttons + extra + tales;
+      const buttons = `<p class="bonus-head">Original levels</p>${floors.map((f) => button(f, '')).join('')}`;
+      const extra = bonus.length ? `<p class="bonus-head">Bonus levels</p>${bonus.map((b) => button(b, ' bonus')).join('')}` : '';
+      dom.winFloors.innerHTML = tales + buttons + extra;
+      dom.titleFloors.innerHTML = tales + buttons + extra;
     },
     setStarTotal(got, of) {
       dom.starTotal.innerHTML = `${starsHtml(Math.min(got, 1), 1)} <b>${got}</b> of ${of} stars`;

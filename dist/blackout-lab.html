@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-DwFxUox5h496AUWPUSvd7HJPaOsGSWwhxJ/eZP61LUw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-09rhTQIuTzmFAT79CQfiE/0RGMSHhRRLkD2jIOCeepE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -196,6 +196,10 @@ kbd {
 .dev-opt input[type="radio"] { accent-color: var(--torch); width: 14px; height: 14px; margin: 0; }
 /* Options: every row a name, then its choices, the choices lined up in one column. */
 .opt-row { display: grid; grid-template-columns: 9.5em 1fr; align-items: center; gap: 10px; font-size: 13px; }
+/* Character: the chosen look, drawn large to the right of the options while they are open. */
+#options { position: relative; }
+.char-preview { position: absolute; right: 18px; top: 34px; width: 90px; height: 120px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+@media (max-width: 560px) { .char-preview { position: static; grid-column: 2; } }
 .opt-name { font-weight: 700; white-space: nowrap; }
 .opt-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .opt-choices label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
@@ -445,7 +449,7 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
               <p class="lede">Climb the floors to reach the terrace and restore power to the laboratory.</p>
               <div class="title-actions">
                 <button type="button" class="primary" id="btn-start" disabled>Waiting for the lab</button>
-                <button type="button" class="key-btn" id="btn-floors" aria-expanded="false" aria-controls="title-floors" disabled>Skip to floor</button>
+                <button type="button" class="key-btn" id="btn-floors" aria-expanded="false" aria-controls="title-floors" disabled>Choose level</button>
               </div>
               <p class="star-total" id="star-total" aria-live="off"></p>
               <div class="replay-floors" id="title-floors" hidden></div>
@@ -454,6 +458,16 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
               </div>
               <details class="dev" id="options">
                 <summary>Options</summary>
+                <div class="opt-row opt-char" role="radiogroup" aria-labelledby="opt-char-name">
+                  <b class="opt-name" id="opt-char-name">Character</b>
+                  <span class="opt-choices">
+                    <label title="Short brown hair, light skin, teal hoodie"><input type="radio" name="opt-char" id="opt-char-0" value="0" checked> 1</label>
+                    <label title="Short black hair, dark skin, orange hoodie"><input type="radio" name="opt-char" id="opt-char-1" value="1"> 2</label>
+                    <label title="Long auburn hair, light skin, purple hoodie"><input type="radio" name="opt-char" id="opt-char-2" value="2"> 3</label>
+                    <label title="Black hair in a bun, brown skin, green hoodie"><input type="radio" name="opt-char" id="opt-char-3" value="3"> 4</label>
+                  </span>
+                  <canvas class="char-preview" id="opt-char-preview" width="120" height="160" role="img" aria-label="Your character"></canvas>
+                </div>
                 <div class="opt-row" role="radiogroup" aria-labelledby="opt-torch-name">
                   <b class="opt-name" id="opt-torch-name">Flashlight Switch</b>
                   <span class="opt-choices">
@@ -1260,10 +1274,15 @@ const TERRACE = {
 // the box, and the radiation made it a giant, floating in a mist behind the skyline. The
 // fight itself (paws, smashed terminals, the mist the flashlight parts) is in game.js and
 // render.js; `beast` holds its numbers.
+// Story mode's finale (played after its last level, listed last in story mode), though it is
+// built and numbered with the bonus levels.
 const BEAST = {
   id: 'beast',
   name: 'The Beast on the Roof',
-  tag: 'Bonus level 7',
+  tag: 'Final Level',
+  title: ['FINAL LEVEL', 'THE BEAST ON THE ROOF'],
+  story: true,
+  final: true,
   beast: {
     head: { x: 480, y: 178 }, // where the head sits once risen, behind the skyline
     face: { x: 405, y: 118, w: 150, h: 120 }, // its face, where the exposure ring shows
@@ -1281,7 +1300,7 @@ const BEAST = {
   spawn: { x: 176, y: 330 }, // where the terrace starts too
   solids: [{ kind: 'ground', x: 0, y: 330, w: 880, h: 210 }],
   platforms: [],
-  // quick: E applies the gate at once, with no terminal screen (there is no time).
+  // quick: Enter (or E, or 1) applies the gate at once, with no terminal screen (there is no time).
   terminals: [
     { id: 'T1', x: 236, y: 330, quick: true, ops: [{ gate: 'ry', q: ['CAT'], angle: Math.PI / 8 }] },
     { id: 'T2', x: 700, y: 330, quick: true, ops: [{ gate: 'ry', q: ['CAT'], angle: Math.PI / 8 }] },
@@ -1290,11 +1309,11 @@ const BEAST = {
   deterministic: true, // can be solved with nothing left to chance
   shortest: 8,
   firstStar: 'Tamed the beast',
-  goal: 'The cat jumped back into the box, and the radiation turned it into a monster: state 1. Now it hides in a mist that only your flashlight parts. Turn it back to cute, state 0: each terminal turns it a little way with RY(\u03c0/8), and each time the cat smashes that terminal. Dodge the paws.',
+  goal: 'The cat jumped back into the box, and the radiation turned it into a monster: state 1. Now it hides in a mist that only your flashlight parts. Turn it back to cute, state 0: each terminal turns it a little way with R_y(\u03c0/8), and each time the cat smashes that terminal. Dodge the paws.',
   concept:
-    'The mutation was coherent: a rotation, not a mess, so a rotation can undo it. RY(\u03c0/8) turns the cat an eighth of the way from monster (1) to cute (0); eight of them, with nobody looking, make it certainly cute. In the mist you cannot see which it is. Your flashlight on its face is a measurement: it shows a cute cat with the chance the panel gives, and otherwise a monster again.',
+    'The mutation was coherent: a rotation, not a mess, so a rotation can undo it. R_y(\u03c0/8) turns the cat an eighth of the way from monster (1) to cute (0); eight of them, with nobody looking, make it certainly cute. In the mist you cannot see which it is. Your flashlight on its face is a measurement: it shows a cute cat with the chance the panel gives, and otherwise a monster again.',
   hints: [
-    'Press 1 (or E) at a terminal to turn the cat with RY(\u03c0/8), then run at once: the cat brings a paw straight down on that terminal. It comes back after 10 seconds.',
+    'Press 1 (or Enter) at a terminal to turn the cat with R_y(\u03c0/8), then run at once: the cat brings a paw straight down on that terminal. It comes back after 10 seconds.',
     'A raised paw follows you, then stops for a moment before it drops straight down: move as soon as it stops. A paw that comes down at one end of the roof is about to sweep along it: jump over it.',
     'Eight turns make the cat certainly cute (0). Looking earlier is a gamble: after four turns it is 50/50, and a monster result starts the count again. The mist hides the cat until you look, so keep the flashlight off its face until you choose to.',
   ],
@@ -1753,13 +1772,14 @@ const STORY_LEVELS = [
       },
     ],
     intercoms: [
-      // The Professor himself (`person`): only when spoken to (`manual`), even with Automatic Hints.
+      // The Professor himself (`person`): H or Enter from beside him; with Automatic Hints on, he
+      // speaks as the player comes up on his left (`zone`), not when they are over him.
       {
         id: 'P',
         x: 120,
         y: 450,
+        zone: [74, 108],
         person: true,
-        manual: true,
         lines: [
           'You made it! You’re halfway to the generator on the roof now.',
           'I can’t go any further without a flashlight, but it’s dangerous to go alone. Here, take this!',
@@ -1789,7 +1809,7 @@ const STORY_LEVELS = [
   },
 ];
 
-// Bonus levels: only in "Skip to floor", after the climb's floors and the terrace.
+// Bonus levels: only in "Choose level", after the climb's floors and the terrace.
 const BONUS_LEVELS = [
   {
     id: 'broken',
@@ -3713,6 +3733,86 @@ function paintCat(ctx, x, y, dead) {
   ctx.restore();
 }
 
+// The player's looks (Options, Character): two men and two women, with different skin tones.
+// hair: 'short', or 'long' (to the shoulders) or 'bun' for the women.
+const PLAYER_LOOKS = [
+  { name: 'Character 1', words: 'short brown hair, light skin, teal hoodie', skin: '#eec3a0', hair: '#4a3324', style: 'short', top: '#3f8f9a', pocket: '#35777f' },
+  { name: 'Character 2', words: 'short black hair, dark skin, orange hoodie', skin: '#8a5a3c', hair: '#18120e', style: 'short', top: '#c46a3a', pocket: '#a85a30' },
+  { name: 'Character 3', words: 'long auburn hair, light skin, purple hoodie', skin: '#f3cdb0', hair: '#9a4a28', style: 'long', top: '#7a5cc0', pocket: '#684ea6' },
+  { name: 'Character 4', words: 'black hair in a bun, brown skin, green hoodie', skin: '#a06a45', hair: '#1c140f', style: 'bun', top: '#3f9a63', pocket: '#368454' },
+];
+const lookOf = (i) => PLAYER_LOOKS[Number.isInteger(i) && PLAYER_LOOKS[i] ? i : 0];
+
+// The player's body, facing f (1 right, -1 left), its top-left corner at (cx - 9, y); the arm that
+// holds the flashlight is drawn by the caller. `run` swings the legs.
+function paintPerson(c, cx, y, f, run, look) {
+  const h = PLAYER.h;
+  c.lineCap = 'round';
+  if (look.style === 'long') {
+    c.fillStyle = look.hair; // long hair, behind the head and down to the shoulders
+    rr(c, cx - 6 - f * 1.5, y + 2, 12, 11, 3);
+    c.fill();
+  }
+  c.strokeStyle = '#33456e'; // jeans
+  c.lineWidth = 5;
+  c.beginPath();
+  c.moveTo(cx - 3, y + 21);
+  c.lineTo(cx - 3 + run * 4, y + h - 2);
+  c.moveTo(cx + 3, y + 21);
+  c.lineTo(cx + 3 - run * 4, y + h - 2);
+  c.stroke();
+  c.strokeStyle = '#e9ecf2'; // trainers
+  c.lineWidth = 3;
+  c.beginPath();
+  c.moveTo(cx - 3 + run * 4, y + h - 1);
+  c.lineTo(cx - 3 + run * 4 + f * 2, y + h - 1);
+  c.moveTo(cx + 3 - run * 4, y + h - 1);
+  c.lineTo(cx + 3 - run * 4 + f * 2, y + h - 1);
+  c.stroke();
+  c.fillStyle = look.top; // hoodie
+  rr(c, cx - 7, y + 9, 14, 15, 4);
+  c.fill();
+  c.fillStyle = look.pocket;
+  c.fillRect(cx - 4, y + 18, 8, 4); // pocket
+  c.fillStyle = look.skin;
+  c.beginPath();
+  c.arc(cx, y + 6, 5, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = look.hair;
+  c.beginPath();
+  c.arc(cx, y + 5, 5.6, Math.PI * 1.02, Math.PI * 1.98);
+  c.fill();
+  c.fillRect(cx - 5.5 - (f > 0 ? 0.5 : 0), y + 3, 3, 4);
+  if (look.style === 'long') c.fillRect(cx - f * 5.6 - 1.5, y + 3, 3, 8); // hair falling at the back
+  if (look.style === 'bun') {
+    c.beginPath();
+    c.arc(cx - f * 5, y + 0.5, 3, 0, Math.PI * 2); // a bun at the back of the head
+    c.fill();
+  }
+}
+
+// A larger picture of one of the looks (the Options preview), on its own canvas, facing right and
+// holding the flashlight.
+function paintAvatar(canvas, index) {
+  const c = canvas.getContext('2d');
+  const look = lookOf(index);
+  const scale = Math.min(canvas.height / (PLAYER.h + 8), canvas.width / 32); // the figure and the flashlight out to its right
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, canvas.width, canvas.height);
+  c.setTransform(scale, 0, 0, scale, canvas.width / 2 - 6.5 * scale, 4 * scale); // centred
+  paintPerson(c, 0, 0, 1, 0, look);
+  c.strokeStyle = look.top; // the arm, holding the flashlight out
+  c.lineWidth = 4;
+  c.beginPath();
+  c.moveTo(1, 13);
+  c.lineTo(11, 14);
+  c.stroke();
+  c.fillStyle = '#2c3954';
+  c.fillRect(10, 11.5, 8, 5);
+  c.fillStyle = '#ffd98a';
+  c.fillRect(17.5, 10.5, 2.5, 7);
+}
+
 function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   const mask = document.createElement('canvas');
@@ -4305,42 +4405,14 @@ function createRenderer(canvas) {
     const f = p.facing;
     const cx = p.x + PLAYER.w / 2;
     const run = p.onGround && Math.abs(p.vx) > 20 ? Math.sin(p.anim * 14) : 0;
+    const look = lookOf(G.dev && G.dev.character);
     ctx.save();
     ctx.lineCap = 'round';
     if (G.canister && G.canister.carried) drawCanister(cx - f * 8, p.y + 27); // on the back
-    ctx.strokeStyle = '#33456e'; // jeans
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(cx - 3, p.y + 21);
-    ctx.lineTo(cx - 3 + run * 4, p.y + PLAYER.h - 2);
-    ctx.moveTo(cx + 3, p.y + 21);
-    ctx.lineTo(cx + 3 - run * 4, p.y + PLAYER.h - 2);
-    ctx.stroke();
-    ctx.strokeStyle = '#e9ecf2'; // trainers
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(cx - 3 + run * 4, p.y + PLAYER.h - 1);
-    ctx.lineTo(cx - 3 + run * 4 + f * 2, p.y + PLAYER.h - 1);
-    ctx.moveTo(cx + 3 - run * 4, p.y + PLAYER.h - 1);
-    ctx.lineTo(cx + 3 - run * 4 + f * 2, p.y + PLAYER.h - 1);
-    ctx.stroke();
-    ctx.fillStyle = '#3f8f9a'; // hoodie
-    rr(ctx, cx - 7, p.y + 9, 14, 15, 4);
-    ctx.fill();
-    ctx.fillStyle = '#35777f';
-    ctx.fillRect(cx - 4, p.y + 18, 8, 4); // pocket
-    ctx.fillStyle = '#eec3a0';
-    ctx.beginPath();
-    ctx.arc(cx, p.y + 6, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#4a3324'; // hair
-    ctx.beginPath();
-    ctx.arc(cx, p.y + 5, 5.6, Math.PI * 1.02, Math.PI * 1.98);
-    ctx.fill();
-    ctx.fillRect(cx - 5.5 - (f > 0 ? 0.5 : 0), p.y + 3, 3, 4);
+    paintPerson(ctx, cx, p.y, f, run, look);
     if (G.scene && G.scene.phase === 'crank') {
       const grip = crankGrip(G);
-      ctx.strokeStyle = '#3f8f9a';
+      ctx.strokeStyle = look.top;
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(cx, p.y + 13);
@@ -4355,7 +4427,7 @@ function createRenderer(canvas) {
     }
     const hand = handOf(p);
     const a = G.torch.lowered ? (f > 0 ? 1.2 : Math.PI - 1.2) : G.torch.angle;
-    ctx.strokeStyle = '#3f8f9a';
+    ctx.strokeStyle = look.top; // the sleeve
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(cx, p.y + 13);
@@ -4787,7 +4859,8 @@ function createRenderer(canvas) {
     const passive = G.dev.passiveTerminal && !catOut && !term.quick;
     if (term.near && G.mode === 'play' && !passive && (!term.port || carrying || catOut)) {
       const bob = Math.sin(G.t * 5) * 2;
-      tag('E', term.x + (catOut ? 3 : 0), s.y - (catOut ? 28 : 14) + bob, C.torch);
+      // Story mode is played with Enter: a quick terminal (the beast's) shows its key.
+      tag(term.quick && G.level.story ? '↵' : 'E', term.x + (catOut ? 3 : 0), s.y - (catOut ? 28 : 14) + bob, C.torch);
     }
     if (term.sealed) {
       const c = cryoRect(term);
@@ -6169,7 +6242,7 @@ function createRenderer(canvas) {
     if (b.phase === 'intro' && b.step === 'walk') {
       const bob = Math.sin(G.t * 5) * 2;
       tag('GENERATOR', s.generator.x, roof - 108, C.ok);
-      if (b.near) tag('E', s.generator.x - 36, roof - 46 + bob, C.torch);
+      if (b.near) tag(G.level.story ? '↵' : 'E', s.generator.x - 36, roof - 46 + bob, C.torch); // story mode is played with Enter
     }
 
     // Terminals: working, waiting to be smashed, or smashed and rebuilding.
@@ -6425,6 +6498,8 @@ function createRenderer(canvas) {
     }
     if (G.level.beast && G.beast) {
       drawBeast(G);
+      drawTitleCard(G); // in story mode, its name over the roof until the player first moves
+      drawBanner(G);
       return;
     }
     const room = G.room;
@@ -6812,7 +6887,7 @@ function createRenderer(canvas) {
   return { draw, resize, anchorOf, gateAnchor, lockCrop };
 }
 
-return { entangledHalf, paintCanister, GATE_COLORS, gatePop, paintGate, paintGateLink, paintCat, createRenderer };
+return { entangledHalf, paintCanister, GATE_COLORS, gatePop, paintGate, paintGateLink, paintCat, PLAYER_LOOKS, paintAvatar, createRenderer };
 })();
 
 // ============================================================================
@@ -6978,7 +7053,8 @@ function createPanel(dom) {
       };
     });
     dom.floorTag.textContent = level.tag || `Floor ${index + 1} of ${total}`;
-    dom.goal.textContent = level.goal;
+    dom.goal.dataset.text = level.goal;
+    dom.goal.innerHTML = richHtml(level.goal); // R_y (or RY) written R with a subscript y
     dom.concept.innerHTML = richHtml(level.concept);
     dom.gateList.innerHTML = level.gates
       .map((g) => `<li><span class="gate-chip">${gateSymbolHtml(GATE_INFO[g].symbol)}</span><span><b>${esc(GATE_INFO[g].name)}.</b> ${esc(GATE_INFO[g].text)}</span></li>`)
@@ -7292,7 +7368,9 @@ function createPanel(dom) {
     setHints,
     setTile,
     setGoal(text) {
-      if (dom.goal.textContent !== text) dom.goal.textContent = text;
+      if (dom.goal.dataset.text === text) return;
+      dom.goal.dataset.text = text;
+      dom.goal.innerHTML = richHtml(text); // R_y (or RY) written R with a subscript y
     },
     setSequential(on) {
       sequential = !!on;
@@ -7322,9 +7400,11 @@ return { describe, layoutColumns, createPanel };
 // ============================================================================
 const module_game_ui = (() => {
 const { GATE_INFO, gateSymbolHtml, richHtml } = module_game_levels;
+const { paintAvatar, PLAYER_LOOKS } = module_game_render;
 
 // Everything on the page that is not the canvas or the instrument rack:
 // overlay screens, the console strip (prompt and terminal), status bar, toasts.
+
 
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
@@ -7457,7 +7537,7 @@ function createUI(dom, handlers) {
   }
 
   function toast(text, kind, seconds) {
-    dom.toast.textContent = text;
+    dom.toast.innerHTML = richHtml(text); // R_y (or RY) written R with a subscript y
     dom.toast.className = `toast t-${kind || 'info'}`;
     dom.toast.hidden = false;
     toastLeft = seconds || 3.2;
@@ -7508,7 +7588,7 @@ function createUI(dom, handlers) {
       })
       .join('');
     if (passive && term.quick) {
-      setTerminalStatus('Press 1 or E, or click the gate. Then run: the cat comes for this terminal.', '');
+      setTerminalStatus('Press 1 or Enter, or click the gate. Then run: the cat comes for this terminal.', '');
       return;
     }
     if (passive) {
@@ -7653,6 +7733,10 @@ function createUI(dom, handlers) {
   for (const radio of dialRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('phaseSize', radio.value));
   const animRadios = Array.from(document.querySelectorAll('input[name="opt-anim"]'));
   for (const radio of animRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('phaseAnim', radio.value === 'on'));
+  // Character: four looks; the preview beside the options shows the chosen one.
+  const charRadios = Array.from(document.querySelectorAll('input[name="opt-char"]'));
+  const charPreview = document.getElementById('opt-char-preview');
+  for (const radio of charRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('character', Number(radio.value)));
   const panelDialRadios = Array.from(document.querySelectorAll('input[name="dev-panel-dial"]'));
   for (const radio of panelDialRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('panelDial', radio.value === 'on'));
   // Reset Progress: a second press within a few seconds confirms it.
@@ -7761,6 +7845,12 @@ function createUI(dom, handlers) {
       for (const radio of dialRadios) radio.checked = radio.value === dev.phaseSize;
       for (const radio of animRadios) radio.checked = (radio.value === 'on') === !!dev.phaseAnim;
       for (const radio of panelDialRadios) radio.checked = (radio.value === 'on') === !!dev.panelDial;
+      for (const radio of charRadios) radio.checked = Number(radio.value) === dev.character;
+      if (charPreview) {
+        paintAvatar(charPreview, dev.character);
+        const look = PLAYER_LOOKS[dev.character] || PLAYER_LOOKS[0];
+        charPreview.setAttribute('aria-label', `Your character: ${look.words}`);
+      }
       dom.devSwapDelay.value = String(dev.swapDelay);
       dom.devSwapDelayText.textContent = `${dev.swapDelay} s`;
       dom.devSwapDelay.setAttribute('aria-valuetext', `${dev.swapDelay} seconds`);
@@ -7785,11 +7875,11 @@ function createUI(dom, handlers) {
       const said = (f) => `${f.name}. ${f.got} of ${f.of} stars.${f.best != null ? ` Best time ${time(f.best)}.` : ' Not cleared yet.'}`;
       const plain = (f) => `${f.name}  ${'★'.repeat(f.got)}${'☆'.repeat(f.of - f.got)}${f.best != null ? `  ${time(f.best)}` : ''}`;
       const option = (f) => `<option value="${f.index}"${f.locked ? ' disabled' : ''}>${esc(f.locked ? `${f.name}  (locked)` : plain(f))}</option>`;
+      // Story mode first (the game as it is being built), then the original levels and the bonus levels.
       dom.optFloor.innerHTML =
-        floors.map(option).join('') +
-        `<option value="${floors.length}">${esc(ending)}</option>` +
-        (bonus.length ? `<optgroup label="Bonus levels">${bonus.map(option).join('')}</optgroup>` : '') +
-        (story.length ? `<optgroup label="Story mode">${story.map(option).join('')}</optgroup>` : '');
+        (story.length ? `<optgroup label="Story mode">${story.map(option).join('')}</optgroup>` : '') +
+        `<optgroup label="Original levels">${floors.map(option).join('')}<option value="${floors.length}">${esc(ending)}</option></optgroup>` +
+        (bonus.length ? `<optgroup label="Bonus levels">${bonus.map(option).join('')}</optgroup>` : '');
       // A locked story level shows a lock and cannot be chosen (it opens when the one before is cleared).
       const button = (f, cls) =>
         `<button type="button" class="key-btn floor-btn${cls}${f.locked ? ' locked' : ''}" data-floor="${f.index}"${f.locked ? ' disabled' : ''} aria-label="${esc(f.locked ? `${f.name}. Locked: clear the level before it.` : said(f))}">` +
@@ -7798,11 +7888,11 @@ function createUI(dom, handlers) {
           ? '<span class="floor-lock" aria-hidden="true">🔒</span>'
           : `<span class="floor-stars" aria-hidden="true">${starsHtml(f.got, f.of)}</span><span class="floor-best" aria-hidden="true">${f.best != null ? time(f.best) : ''}</span>`) +
         '</button>';
-      const buttons = floors.map((f) => button(f, '')).join('');
-      const extra = bonus.length ? `<p class="bonus-head">Bonus levels</p>${bonus.map((b) => button(b, ' bonus')).join('')}` : '';
       const tales = story.length ? `<p class="bonus-head">Story mode</p>${story.map((b) => button(b, ' bonus story')).join('')}` : '';
-      dom.winFloors.innerHTML = buttons + extra + tales;
-      dom.titleFloors.innerHTML = buttons + extra + tales;
+      const buttons = `<p class="bonus-head">Original levels</p>${floors.map((f) => button(f, '')).join('')}`;
+      const extra = bonus.length ? `<p class="bonus-head">Bonus levels</p>${bonus.map((b) => button(b, ' bonus')).join('')}` : '';
+      dom.winFloors.innerHTML = tales + buttons + extra;
+      dom.titleFloors.innerHTML = tales + buttons + extra;
     },
     setStarTotal(got, of) {
       dom.starTotal.innerHTML = `${starsHtml(Math.min(got, 1), 1)} <b>${got}</b> of ${of} stars`;
@@ -7899,6 +7989,7 @@ const DEV_DEFAULTS = {
   phaseSize: 'medium', // Options: the platforms' phase dials, 'large' (150%), 'medium' or 'off'
   phaseAnim: true, // Options: a superposed platform's outlines shift colour with its phase (see render.js)
   panelDial: true, // developer option: the phase dial beside each bar in the panel
+  character: 0, // Options: the player's look, 0 to 3 (PLAYER_LOOKS in render.js)
 };
 const PHASE_SIZES = ['off', 'medium', 'large'];
 
@@ -7911,6 +8002,7 @@ function loadDev() {
     if (dev.torchMode !== 'switch') dev.torchMode = 'hold';
     if (dev.panel !== 'bottom') dev.panel = 'right';
     if (!PHASE_SIZES.includes(dev.phaseSize)) dev.phaseSize = DEV_DEFAULTS.phaseSize;
+    if (![0, 1, 2, 3].includes(dev.character)) dev.character = 0;
     return { ...dev, ...ALWAYS_ON };
   } catch (err) {
     return { ...DEV_DEFAULTS, ...ALWAYS_ON };
@@ -7926,25 +8018,30 @@ function saveDev(dev) {
 }
 
 // Level numbers: the climb's floors (0 to 6), then the terrace, then the bonus levels,
-// which are reached only from "Skip to floor" and are not part of the climb.
+// which are reached only from "Choose level" and are not part of the climb.
 const BONUS_FROM = LEVELS.length + 1;
 const isBonus = (index) => index >= BONUS_FROM;
 // The last bonus level, the beast on the roof, is its own kind of level (BEAST in levels.js).
 const BEAST_INDEX = BONUS_FROM + BONUS_LEVELS.length;
 // Story mode comes after the bonus levels (and, for the game's flow, counts as one of them).
 const STORY_FROM = BEAST_INDEX + 1;
-const isStory = (index) => index >= STORY_FROM && index < STORY_FROM + STORY_LEVELS.length;
+// Story mode, in the order it is played: its own levels, then the beast on the roof as the finale
+// (more levels will go in before it). The beast keeps its level number, so saved stars stay put.
+const STORY_ORDER = [...STORY_LEVELS.map((_, i) => STORY_FROM + i), BEAST_INDEX];
+const storyPos = (index) => STORY_ORDER.indexOf(index);
+const isStory = (index) => storyPos(index) >= 0;
+const nextStory = (index) => (isStory(index) ? STORY_ORDER[storyPos(index) + 1] : undefined);
 const levelAt = (index) =>
   index < LEVELS.length
     ? LEVELS[index]
     : index === BEAST_INDEX
     ? BEAST
-    : isStory(index)
+    : index >= STORY_FROM && index < STORY_FROM + STORY_LEVELS.length
     ? STORY_LEVELS[index - STORY_FROM]
     : index > LEVELS.length && index < BEAST_INDEX
     ? BONUS_LEVELS[index - BONUS_FROM]
     : null;
-const hasNextBonus = (index) => index + 1 <= BEAST_INDEX;
+const hasNextBonus = (index) => index + 1 < BEAST_INDEX; // the beast is story mode's finale now
 
 // The code that opens every story level (Options), kept in this browser once entered.
 const UNLOCK_KEY = 'blackoutLab.unlockAll';
@@ -8063,7 +8160,7 @@ function startGame() {
   };
 
   const ui = createUI(dom, {
-    start: () => startRun(),
+    start: () => startRun(STORY_ORDER[0]), // the game starts with story mode
     reset: () => resetGame(),
     pause: () => pause(),
     resume: () => resume(),
@@ -8071,7 +8168,7 @@ function startGame() {
     quit: () => toTitle(),
     next: () => nextFloor(),
     replay: () => loadLevel(G.levelIndex),
-    retry: () => startRun(),
+    retry: () => startRun(isStory(G.levelIndex) ? STORY_ORDER[0] : 0),
     home: () => toTitle(),
     errorRetry: () => loadLevel(G.levelIndex),
     skipTo: (index) => {
@@ -8081,7 +8178,7 @@ function startGame() {
       loadLevel(index);
     },
     jump: (index) => {
-      if (isStory(index) && !storyUnlocked(index - STORY_FROM)) return; // locked
+      if (isStory(index) && !storyUnlocked(storyPos(index))) return; // locked
       G.started = true;
       loadLevel(index);
     },
@@ -8112,18 +8209,22 @@ function startGame() {
       return { name, index, got, of, best: Number.isFinite(saved.best) ? saved.best : null };
     };
     const floors = LEVELS.map((level, i) => entry(level, `${i + 1}. ${level.name}`, i));
-    const bonus = [...BONUS_LEVELS, BEAST].map((level, i) => entry(level, `Bonus ${i + 1}. ${level.name}`, BONUS_FROM + i));
-    const story = STORY_LEVELS.map((level, i) => ({ ...entry(level, `${i}. ${level.name}`, STORY_FROM + i), locked: !storyUnlocked(i) }));
+    const bonus = BONUS_LEVELS.map((level, i) => entry(level, `Bonus ${i + 1}. ${level.name}`, BONUS_FROM + i));
+    const story = STORY_ORDER.map((index, i) => {
+      const level = levelAt(index);
+      return { ...entry(level, level.final ? `Final: ${level.name}` : `${i}. ${level.name}`, index), locked: !storyUnlocked(i) };
+    });
     ui.setFloors(floors, `Ending: ${TERRACE.name}`, bonus, story);
     const all = [...floors, ...bonus, ...story];
     ui.setStarTotal(all.reduce((n, f) => n + f.got, 0), all.reduce((n, f) => n + f.of, 0));
   }
   listFloors();
 
-  // A story level is open once the one before it has been cleared (Level 0 always is), or with the code.
+  // A story level (by its place in STORY_ORDER) is open once the one before it has been cleared
+  // (Level 0 always is), or with the code.
   function storyUnlocked(i) {
     if (i === 0 || unlockedNow || allUnlocked()) return true;
-    const before = progress[STORY_LEVELS[i - 1].id];
+    const before = progress[levelAt(STORY_ORDER[i - 1]).id];
     return !!(before && before.stars && before.stars.cleared);
   }
 
@@ -8498,7 +8599,7 @@ function startGame() {
     if (level.beast) startBeast(!carry); // a restart (R) skips the intro; a fall does not reload at all (respawn)
     G.titleCard = level.title || null;
     G.banner = null;
-    ui.setHintsShown(!level.story); // in story mode, hints come over the intercom
+    ui.setHintsShown(!usesIntercom(level)); // in story mode, hints come over the intercom
     // The opening line is said every time the floor starts, restarts and falls included.
     for (const line of story().intro || []) remark(line, story().introHold);
     return true;
@@ -8571,6 +8672,9 @@ function startGame() {
   }
 
   // -- terminals: gates ---------------------------------------------------
+
+  // The key named for "use" in prompts: story mode is played with Enter (E works too).
+  const useKey = () => (G.level && G.level.story ? 'Enter' : 'E');
 
   // E, or Enter away from a terminal: use what is at hand. Both keys are taken.
   function takeUse() {
@@ -9603,7 +9707,7 @@ function startGame() {
     if (!pl.onGround || !G.room.intercoms) return null;
     const cx = pl.x + PLAYER.w / 2;
     const feet = pl.y + PLAYER.h;
-    const here = G.room.intercoms.find((i) => Math.abs(cx - i.x) < 34 && Math.abs(feet - i.y) < 6);
+    const here = G.room.intercoms.find((i) => Math.abs(cx - i.x) < (i.person ? 46 : 34) && Math.abs(feet - i.y) < 6);
     if (here) return here;
     // Anywhere the terminal beside it can be used.
     const term = G.passive || G.room.terminals.find((t) => t.near);
@@ -9616,7 +9720,8 @@ function startGame() {
     if (!G.level || !G.level.story || !pl.onGround || !G.room.intercoms) return null;
     const cx = pl.x + PLAYER.w / 2;
     const feet = pl.y + PLAYER.h;
-    return G.room.intercoms.find((i) => Math.abs(cx - i.x) < 16 && Math.abs(feet - i.y) < 6) || null;
+    // The Professor in person: anywhere beside him, either side.
+    return G.room.intercoms.find((i) => Math.abs(cx - i.x) < (i.person ? 46 : 16) && Math.abs(feet - i.y) < 6) || null;
   }
 
   function sayIntercom() {
@@ -9897,6 +10002,7 @@ function startGame() {
   }
 
   function endIntro() {
+    G.titleCard = null; // the story title card goes with the intro, walked or skipped
     b0Fight();
     G.floorTime = 0; // the clock for the timed star starts with the fight
     G.player.vx = 0;
@@ -10128,7 +10234,7 @@ function startGame() {
           b.st = 0;
           enterIntroStep('crank');
         } else if (used) endIntro();
-        else ui.setPrompt(b.near ? 'Press <b>E</b> to crank the generator.' : 'The generator is at the far end of the roof: walk there and press <b>E</b> to crank it. <b>E</b> anywhere else skips the scene.');
+        else ui.setPrompt(b.near ? `Press <b>${useKey()}</b> to crank the generator.` : `The generator is at the far end of the roof: walk there and press <b>${useKey()}</b> to crank it. <b>${useKey()}</b> anywhere else skips the scene.`);
         G.torch.active = false;
         return;
       }
@@ -10402,11 +10508,11 @@ function startGame() {
       // Eight turns with nobody looking: certainly cute, no gamble needed.
       audio.play('collapse0');
       b.deterministic = true; // eight turns in a row with no look: no luck needed
-      tameBeast(`${term.id}: RY(π/8), and the cat is certainly cute: state 0. The mist clears, and the monster shrinks back into a cat.`);
+      tameBeast(`${term.id}: R_y(π/8), and the cat is certainly cute: state 0. The mist clears, and the monster shrinks back into a cat.`);
       return;
     }
     const p0 = 1 - res.state.p1[op.qi[0]];
-    say(`${term.id}: RY(π/8) on the cat. If you looked now it would be cute (0) with chance ${Math.round(p0 * 100)}%. It is coming for ${term.id}: get away!`, 'quantum');
+    say(`${term.id}: R_y(π/8) on the cat. If you looked now it would be cute (0) with chance ${Math.round(p0 * 100)}%. It is coming for ${term.id}: get away!`, 'quantum');
   }
 
   function tameBeast(text) {
@@ -10472,7 +10578,7 @@ function startGame() {
     const p0 = 1 - G.q.p1[qi];
     const superposed = G.q.definite[qi] === null;
     if (b.exposure > 0) ui.setPrompt('Looking at the cat. Hold the light on its face.');
-    else if (hit && hit.type === 'terminal') ui.setPrompt(`Press <b>1</b> or <b>E</b> to turn the cat with RY(π/8) at <b>${hit.obj.id}</b>. Then run.`);
+    else if (hit && hit.type === 'terminal') ui.setPrompt(`Press <b>1</b> or <b>${useKey()}</b> to turn the cat with R<sub>y</sub>(π/8) at <b>${hit.obj.id}</b>. Then run.`);
     else if (term && term.wreck > 0) ui.setPrompt(`<b>${term.id}</b> is smashed. It comes back in <b>${Math.ceil(term.wreck)}</b> s.`);
     else if (term && term.used) ui.setPrompt(`The cat is going for <b>${term.id}</b>: get away from it!`);
     else if (superposed) {
@@ -10517,7 +10623,7 @@ function startGame() {
       name: level.name,
       index: G.levelIndex,
       total: LEVELS.length,
-      bonus: bonusLevel ? { tag: level.tag, more: isStory(G.levelIndex) ? !!levelAt(G.levelIndex + 1) && isStory(G.levelIndex + 1) : hasNextBonus(G.levelIndex), next: isStory(G.levelIndex) ? 'Next level' : 'Next bonus level' } : null,
+      bonus: bonusLevel ? { tag: level.tag, more: isStory(G.levelIndex) ? nextStory(G.levelIndex) !== undefined : hasNextBonus(G.levelIndex), next: isStory(G.levelIndex) ? 'Next level' : 'Next bonus level' } : null,
       stars,
       of,
       earned,
@@ -10530,8 +10636,9 @@ function startGame() {
 
   function nextFloor() {
     if (isStory(G.levelIndex)) {
-      if (isStory(G.levelIndex + 1) && storyUnlocked(G.levelIndex + 1 - STORY_FROM)) loadLevel(G.levelIndex + 1);
-      else toTitle(); // after the last story level so far
+      const next = nextStory(G.levelIndex);
+      if (next !== undefined && storyUnlocked(storyPos(next))) loadLevel(next);
+      else toTitle(); // after the finale
     } else if (isBonus(G.levelIndex) && !hasNextBonus(G.levelIndex)) toTitle(); // after the last bonus level
     else loadLevel(G.levelIndex + 1);
   }
@@ -10751,11 +10858,16 @@ function startGame() {
     ui.announce('Thank you for playing.');
   }
 
-  function startRun() {
+  // A story level with intercoms: H calls the Professor (on the roof, with none, H gives a hint).
+  function usesIntercom(level) {
+    return !!(level && level.story && roomsOf(level).some((room) => (room.intercoms || []).length));
+  }
+
+  function startRun(index = 0) {
     audio.unlock();
     G.started = true;
     G.results = [];
-    loadLevel(0);
+    loadLevel(index);
   }
 
   function restartFloor() {
@@ -10990,7 +11102,7 @@ function startGame() {
       return;
     }
     if (input.take('hint')) {
-      if (G.level.story) hintKey(); // H: the intercom
+      if (usesIntercom(G.level)) hintKey(); // H: the intercom
       else showHint();
     }
 

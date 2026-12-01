@@ -180,6 +180,10 @@ kbd {
 .dev-opt input[type="radio"] { accent-color: var(--torch); width: 14px; height: 14px; margin: 0; }
 /* Options: every row a name, then its choices, the choices lined up in one column. */
 .opt-row { display: grid; grid-template-columns: 9.5em 1fr; align-items: center; gap: 10px; font-size: 13px; }
+/* Character: the chosen look, drawn large to the right of the options while they are open. */
+#options { position: relative; }
+.char-preview { position: absolute; right: 18px; top: 34px; width: 90px; height: 120px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+@media (max-width: 560px) { .char-preview { position: static; grid-column: 2; } }
 .opt-name { font-weight: 700; white-space: nowrap; }
 .opt-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .opt-choices label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }

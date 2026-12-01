@@ -49,7 +49,7 @@
               <p class="lede">Climb the floors to reach the terrace and restore power to the laboratory.</p>
               <div class="title-actions">
                 <button type="button" class="primary" id="btn-start" disabled>Waiting for the lab</button>
-                <button type="button" class="key-btn" id="btn-floors" aria-expanded="false" aria-controls="title-floors" disabled>Skip to floor</button>
+                <button type="button" class="key-btn" id="btn-floors" aria-expanded="false" aria-controls="title-floors" disabled>Choose level</button>
               </div>
               <p class="star-total" id="star-total" aria-live="off"></p>
               <div class="replay-floors" id="title-floors" hidden></div>
@@ -58,6 +58,16 @@
               </div>
               <details class="dev" id="options">
                 <summary>Options</summary>
+                <div class="opt-row opt-char" role="radiogroup" aria-labelledby="opt-char-name">
+                  <b class="opt-name" id="opt-char-name">Character</b>
+                  <span class="opt-choices">
+                    <label title="Short brown hair, light skin, teal hoodie"><input type="radio" name="opt-char" id="opt-char-0" value="0" checked> 1</label>
+                    <label title="Short black hair, dark skin, orange hoodie"><input type="radio" name="opt-char" id="opt-char-1" value="1"> 2</label>
+                    <label title="Long auburn hair, light skin, purple hoodie"><input type="radio" name="opt-char" id="opt-char-2" value="2"> 3</label>
+                    <label title="Black hair in a bun, brown skin, green hoodie"><input type="radio" name="opt-char" id="opt-char-3" value="3"> 4</label>
+                  </span>
+                  <canvas class="char-preview" id="opt-char-preview" width="120" height="160" role="img" aria-label="Your character"></canvas>
+                </div>
                 <div class="opt-row" role="radiogroup" aria-labelledby="opt-torch-name">
                   <b class="opt-name" id="opt-torch-name">Flashlight Switch</b>
                   <span class="opt-choices">

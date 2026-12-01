@@ -2952,6 +2952,9 @@ export function createRenderer(canvas) {
       }
     }
 
+    // The intercom by the stair door (the Professor, from wherever he landed).
+    drawIntercoms(G);
+    drawIntercomGlow(G);
     // The player, flattened and flung if a paw caught them.
     if (G.player.visible) {
       const f = G.flung;
@@ -3061,6 +3064,7 @@ export function createRenderer(canvas) {
     }
     if (G.level.beast && G.beast) {
       drawBeast(G);
+      drawRadio(G); // the Professor on the intercom, his bubble low, clear of the fight
       drawTitleCard(G); // in story mode, its name over the roof until the player first moves
       drawBanner(G);
       return;
@@ -3236,7 +3240,8 @@ export function createRenderer(canvas) {
     const prof = G.level.professor;
     const who = prof ? { x: prof.x, y: prof.y } : box;
     const bx = Math.max(10, Math.min(WORLD.w - w - 10, who.x - w / 2));
-    const high = who.y < WORLD.h / 2; // a speaker high up: the bubble goes low, clear of the player
+    // A speaker high up, or an intercom set `low` (the roof, clear of the fight): the bubble goes low.
+    const high = who.y < WORLD.h / 2 || !!box.low;
     // In person, the bubble sits just above his head, with a short tail.
     const by = prof ? Math.max(12, prof.y - 46 - 34 - h) : high ? WORLD.h - h - 16 : 12;
     const pop = Math.min(1, ic.t / 0.15);

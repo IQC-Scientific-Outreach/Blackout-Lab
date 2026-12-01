@@ -532,6 +532,22 @@ export const BEAST = {
     { id: 'T2', x: 700, y: 330, quick: true, ops: [{ gate: 'ry', q: ['CAT'], angle: Math.PI / 8 }] },
   ],
   scene: TERRACE.scene,
+  // Beside the stair door: the Professor (who went over the edge) on the intercom. One line per
+  // call, in turn (`sequence`), in a bubble low on the screen, clear of the fight (`low`).
+  intercoms: [
+    {
+      id: 'I1',
+      x: 150,
+      y: 330,
+      sequence: true,
+      low: true,
+      lines: [
+        'Egads, the cat was measured in the state MONSTER! If a quantum evolution did this, maybe another can undo it?',
+        'The terminals apply rotations to the cat’s state. Eight should fix it, or use the flashlight to see what it collapses to.',
+        'I’m fine by the way, landed on an awning, really convenient. Please save my cat!',
+      ],
+    },
+  ],
   deterministic: true, // can be solved with nothing left to chance
   shortest: 8,
   firstStar: 'Tamed the beast',

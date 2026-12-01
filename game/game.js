@@ -1813,6 +1813,15 @@ export function startGame() {
     sayIntercom();
   }
 
+  // Calling the Professor at an intercom: all its lines, or (`sequence`) the next one each call,
+  // round again after the last.
+  function callIntercom(box) {
+    if (!box.sequence) return speak(box, box.lines);
+    const k = (box.calls || 0) % box.lines.length;
+    box.calls = (box.calls || 0) + 1;
+    speak(box, [box.lines[k]]);
+  }
+
   function advanceIntercom() {
     const ic = G.intercom;
     if (!ic) return;
@@ -1853,7 +1862,7 @@ export function startGame() {
       return;
     }
     const near = intercomNear();
-    if (near) speak(near, near.lines);
+    if (near) callIntercom(near);
     else say('Find an intercom (a speaker box on the wall) and press H there to call the Professor.', 'info', true);
   }
 
@@ -1894,7 +1903,7 @@ export function startGame() {
         // one once it has been read for a moment; until then this one waits its turn.
         if (G.intercom && (G.intercom.box === i || G.intercom.t < 1)) break;
         if (G.intercom) clearIntercom();
-        speak(i, i.lines);
+        callIntercom(i);
         break;
       }
     }
@@ -2650,6 +2659,7 @@ export function startGame() {
     const superposed = G.q.definite[qi] === null;
     if (b.exposure > 0) ui.setPrompt('Looking at the cat. Hold the light on its face.');
     else if (hit && hit.type === 'terminal') ui.setPrompt(`Press <b>1</b> or <b>${useKey()}</b> to turn the cat with R<sub>y</sub>(π/8) at <b>${hit.obj.id}</b>. Then run.`);
+    else if (intercomNear() && !G.intercom) ui.setPrompt(intercomFront() ? 'Press <b>H</b> or <b>Enter</b> to call the Professor on the intercom.' : 'Press <b>H</b> to call the Professor on the intercom.');
     else if (term && term.wreck > 0) ui.setPrompt(`<b>${term.id}</b> is smashed. It comes back in <b>${Math.ceil(term.wreck)}</b> s.`);
     else if (term && term.used) ui.setPrompt(`The cat is going for <b>${term.id}</b>: get away from it!`);
     else if (superposed) {
@@ -3214,7 +3224,7 @@ export function startGame() {
     const front = intercomFront();
     if (front && input.take('apply')) {
       if (G.intercom) advanceIntercom();
-      else speak(front, front.lines);
+      else callIntercom(front);
     }
     if (G.passive && !G.passive.quick) {
       if (input.take('selLeft')) moveSelection(-1);

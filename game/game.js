@@ -5,7 +5,7 @@
 // ever asks the engine to apply a gate, measure, or reset, and then moves the
 // platforms to wherever the returned snapshot says they are.
 
-import { LEVELS, BONUS_LEVELS, BEAST, STORY_LEVELS, TERRACE, WORLD, PLATFORM_H, LIVES_PER_FLOOR, GATE_INFO, ROLE_WORDS, roomsOf } from './levels.js';
+import { LEVELS, BONUS_LEVELS, LATER_BONUS_LEVELS, BEAST, STORY_LEVELS, TERRACE, WORLD, PLATFORM_H, LIVES_PER_FLOOR, GATE_INFO, ROLE_WORDS, roomsOf } from './levels.js';
 import { TORCH, PLAYER, slotRect, slotMid, doorRect, lockRect, screenRect, center, handOf, rectLit, pointLit, lightPolygon, rectInLight, LIGHT_KINDS, cavityBlocked, cavityHolds } from './geometry.js';
 import { STORY } from './story.js';
 import { createQuantum } from './quantum.js';
@@ -99,6 +99,11 @@ const STORY_ORDER = [...STORY_LEVELS.map((_, i) => STORY_FROM + i), BEAST_INDEX]
 const storyPos = (index) => STORY_ORDER.indexOf(index);
 const isStory = (index) => storyPos(index) >= 0;
 const nextStory = (index) => (isStory(index) ? STORY_ORDER[storyPos(index) + 1] : undefined);
+// Bonus levels added after story mode come after it in level numbers, but on from the bonus levels
+// in the lists and with "Next bonus level".
+const LATER_FROM = STORY_FROM + STORY_LEVELS.length;
+const BONUS_ORDER = [...BONUS_LEVELS.map((_, i) => BONUS_FROM + i), ...LATER_BONUS_LEVELS.map((_, i) => LATER_FROM + i)];
+const nextBonus = (index) => BONUS_ORDER[BONUS_ORDER.indexOf(index) + 1];
 const levelAt = (index) =>
   index < LEVELS.length
     ? LEVELS[index]
@@ -108,8 +113,10 @@ const levelAt = (index) =>
     ? STORY_LEVELS[index - STORY_FROM]
     : index > LEVELS.length && index < BEAST_INDEX
     ? BONUS_LEVELS[index - BONUS_FROM]
+    : index >= LATER_FROM && index < LATER_FROM + LATER_BONUS_LEVELS.length
+    ? LATER_BONUS_LEVELS[index - LATER_FROM]
     : null;
-const hasNextBonus = (index) => index + 1 < BEAST_INDEX; // the beast is story mode's finale now
+const hasNextBonus = (index) => nextBonus(index) !== undefined; // the beast is story mode's finale now
 
 // The code that opens every story level (Options), kept in this browser once entered.
 const UNLOCK_KEY = 'blackoutLab.unlockAll';
@@ -276,7 +283,7 @@ export function startGame() {
       return { name, index, got, of, best: Number.isFinite(saved.best) ? saved.best : null };
     };
     const floors = LEVELS.map((level, i) => entry(level, `${i + 1}. ${level.name}`, i));
-    const bonus = BONUS_LEVELS.map((level, i) => entry(level, `Bonus ${i + 1}. ${level.name}`, BONUS_FROM + i));
+    const bonus = BONUS_ORDER.map((index, i) => entry(levelAt(index), `Bonus ${i + 1}. ${levelAt(index).name}`, index));
     const story = STORY_ORDER.map((index, i) => {
       const level = levelAt(index);
       return { ...entry(level, level.final ? `Final: ${level.name}` : `${i}. ${level.name}`, index), locked: !storyUnlocked(i) };
@@ -619,6 +626,7 @@ export function startGame() {
     G.titleCard = null; // a story level's name, over the screen until the player first moves
     G.blackout = null; // a story level's blackout, once its exit unlocks
     G.outro = null; // a story level's parting words at the exit (`outro`)
+    G.twin = null; // the player in superposition (`playerQubit`): two bodies, upper and lower
     G.sel = 0;
     G.opQueue = [];
   }
@@ -1614,9 +1622,11 @@ export function startGame() {
     say(`The emergency light damped ${p.q} to ${valueWords(p.qi, 0)}.${partners.length ? ` Entangled partner${partners.length > 1 ? 's' : ''} settled with it: ${list(partners)}.` : ''}`, 'quantum');
   }
 
-  function physicsStep(dt) {
+  // `opts.jump`: the jump key, read once for both of the player's bodies in superposition;
+  // `opts.still`: the platforms have already moved this step.
+  function physicsStep(dt, opts = {}) {
     const pl = G.player;
-    movePlatforms(dt);
+    if (!opts.still) movePlatforms(dt);
     const want = G.mode === 'play' ? (input.held.right ? 1 : 0) - (input.held.left ? 1 : 0) : 0;
     const targetV = want * PHYS.speed;
     const dv = targetV - pl.vx;
@@ -1626,14 +1636,14 @@ export function startGame() {
 
     pl.coyote = pl.onGround ? PHYS.coyote : pl.coyote - dt;
     pl.buffer -= dt;
-    if (G.mode === 'play' && input.take('jump')) pl.buffer = PHYS.buffer;
+    if (G.mode === 'play' && ('jump' in opts ? opts.jump : input.take('jump'))) pl.buffer = PHYS.buffer;
     if (pl.buffer > 0 && pl.coyote > 0) {
       pl.vy = -PHYS.jump;
       pl.buffer = 0;
       pl.coyote = 0;
       pl.onGround = false;
       pl.standing = null;
-      audio.play('jump');
+      if (!opts.quiet) audio.play('jump');
     }
     pl.vy = Math.min(PHYS.maxFall, pl.vy + PHYS.gravity * dt);
 
@@ -1683,7 +1693,79 @@ export function startGame() {
         }
       }
     }
-    if (pl.onGround && !wasOnGround) audio.play('land');
+    if (pl.onGround && !wasOnGround && !opts.quiet) audio.play('land');
+  }
+
+  // -- the player in superposition (a level's `playerQubit`) -----------------------
+  //
+  // Stepping onto a superposed platform marked `entangle` applies CNOT from it to the player's
+  // qubit: one body lands on the raised outline (player 1, the upper path) and the other drops to
+  // the lowered one (player 0). Both move with the same keys, each seeing the platform where its
+  // own branch has it. A body falling off, or the upper one under a light, measures the player:
+  // the platform collapses with it, and the player is the body that branch kept.
+  function startTwin(p, feetBefore) {
+    const qp = G.qIndex[p.entangle];
+    if (G.twin || qp === undefined || G.q.definite[qp] === null) return false;
+    const res = Q.apply('cx', [p.qi, qp]);
+    if (!res.ok) return false;
+    applySnapshot(res.state);
+    const top = G.player;
+    top.y = p.y1 - PLAYER.h;
+    top.vy = 0;
+    top.onGround = true;
+    const bottom = { ...top, y: Math.min(feetBefore, p.y1) - PLAYER.h + 2, vy: 0, onGround: false, standing: null };
+    G.twin = { p, qp, top, bottom, exposure: 0 };
+    audio.play('superpose');
+    say(`You are in superposition with ${p.q}: one of you on its raised outline, the other dropping to the lowered one. Both of you move together.`, 'quantum', true);
+    panel.log(`You stepped onto ${p.q} and became entangled with it: you are on the upper path if ${p.q} is raised, and on the lower path if it is lowered.`, 'quantum');
+    return true;
+  }
+
+  function twinStep(dt) {
+    const t = G.twin;
+    const p = t.p;
+    movePlatforms(dt);
+    const jump = G.mode === 'play' && input.take('jump');
+    for (const [body, v] of [[t.top, 1], [t.bottom, 0]]) {
+      G.player = body;
+      p.state = v; // each body sees the platform where its own branch has it
+      p.y = v ? p.y1 : p.y0;
+      physicsStep(dt, { jump, still: true, quiet: v === 0 });
+    }
+    p.state = null;
+    G.player = t.top;
+  }
+
+  // Measure the player in superposition, `by` a body falling (`fell`: which one) or a light.
+  function collapseTwin(by, fell) {
+    const t = G.twin;
+    const res = Q.measure([t.qp], false, by);
+    if (!res.ok) return;
+    G.twin = null;
+    t.p.state = null;
+    applySnapshot(res.state);
+    const v = res.state.definite[t.qp];
+    G.player = v ? t.top : t.bottom;
+    G.stats.chance += 1;
+    const where = v ? 'upper' : 'lower';
+    const why = by === 'light' ? 'The light caught the upper you' : `The ${fell ? 'upper' : 'lower'} you fell`;
+    say(`${why}: a measurement. You are on the ${where} path, and ${t.p.q} collapsed ${v ? 'raised' : 'lowered'} with you.`, v === fell ? 'bad' : 'quantum', true);
+    panel.log(`${why}, measuring you: you collapsed to the ${where} path (${t.p.q} = ${v}).`, 'quantum');
+    audio.play(v ? 'collapse1' : 'collapse0');
+    G.shake = 0.4;
+    if (v === fell) loseLife(); // the branch that fell is the one that was real
+  }
+
+  function updateTwin(dt) {
+    const t = G.twin;
+    if (!t) return;
+    const fell = t.top.y > WORLD.h + 30 ? 1 : t.bottom.y > WORLD.h + 30 ? 0 : null;
+    if (fell !== null) return collapseTwin('fall', fell);
+    // A light on the upper body (the lower path is under the upper one's floor) measures it.
+    const r = { x: t.top.x, y: t.top.y, w: PLAYER.w, h: PLAYER.h };
+    const light = G.room.lights.find((l) => l.poly && rectInLight(r, l.poly));
+    t.exposure = light ? t.exposure + dt : 0;
+    if (light && t.exposure >= (light.dwell || LIGHT_KINDS[light.kind].dwell)) collapseTwin('light');
   }
 
   // Developer option: coming down onto either outline of a superposed platform
@@ -1695,6 +1777,7 @@ export function startGame() {
       if (p.state !== null || p.pending) continue;
       const touched = [slotRect(p, 1), slotRect(p, 0)].some((r) => pl.x + PLAYER.w > r.x && pl.x < r.x + r.w && feetBefore <= r.y + 2 && feet >= r.y);
       if (!touched) continue;
+      if (p.entangle && startTwin(p, feetBefore)) return; // you join its superposition instead
       const before = G.q;
       const res = Q.measure([p.qi], false, 'touch');
       if (!res.ok) return;
@@ -2733,8 +2816,10 @@ export function startGame() {
       const next = nextStory(G.levelIndex);
       if (next !== undefined && storyUnlocked(storyPos(next))) loadLevel(next);
       else toTitle(); // after the finale
-    } else if (isBonus(G.levelIndex) && !hasNextBonus(G.levelIndex)) toTitle(); // after the last bonus level
-    else loadLevel(G.levelIndex + 1);
+    } else if (isBonus(G.levelIndex)) {
+      if (hasNextBonus(G.levelIndex)) loadLevel(nextBonus(G.levelIndex));
+      else toTitle(); // after the last bonus level
+    } else loadLevel(G.levelIndex + 1);
   }
 
   // -- the terrace: an epilogue with no qubits ---------------------------------
@@ -3066,6 +3151,16 @@ export function startGame() {
       beastPrompt(hit);
       return;
     }
+    // The player in superposition (a level's `playerQubit`).
+    if (G.twin) {
+      ui.setPrompt(`You are in superposition, entangled with <b>${G.twin.p.q}</b>: both of you move together. Make your way to the exit on the upper path.`);
+      return;
+    }
+    const joinable = G.level.playerQubit && G.room.platforms.find((p) => p.entangle && p.state === null);
+    if (joinable && !G.titleCard) {
+      ui.setPrompt(`<b>${joinable.q}</b> is in superposition, and your flashlight is broken. Step onto it.`);
+      return;
+    }
     if (G.level.story && !G.intercom) {
       const near = intercomNear();
       if (G.titleCard) {
@@ -3203,11 +3298,14 @@ export function startGame() {
     let left = dt;
     while (left > 1e-6) {
       const step = Math.min(PHYS.step, left);
-      physicsStep(step);
+      if (G.twin) twinStep(step);
+      else physicsStep(step);
       left -= step;
     }
 
     updateLights(dt);
+    updateTwin(dt);
+    if (G.mode !== 'play') return; // fallen
     updateCavities(dt);
     updateDials(dt);
     updateBroken(dt);

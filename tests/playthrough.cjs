@@ -294,8 +294,8 @@ async function main() {
   const shown = await page.$$eval('#title-floors button:not(.locked)', (els) => els.map((el) => { const all = el.querySelector('.floor-stars'); const off = all.querySelector('.off'); return all.textContent.length > 0 && !!off && off.textContent.length === all.textContent.length; }));
   if (!shown.length || !shown.every(Boolean)) throw new Error('every level should show its stars, all blank to start');
   if (!/^★ 0 of \d+ stars$/.test((await page.textContent('#star-total')).trim())) throw new Error(`the title should show the star total: ${await page.textContent('#star-total')}`);
-  if (bonusOffered.length !== 6 || !bonusOffered[0].startsWith('Bonus 1.') || bonusOffered[5] !== 'Bonus 6. The Watched Qubit') {
-    throw new Error(`"Choose level" should list the six bonus levels: ${JSON.stringify(bonusOffered)}`);
+  if (bonusOffered.length !== 7 || !bonusOffered[0].startsWith('Bonus 1.') || bonusOffered[5] !== 'Bonus 6. The Watched Qubit' || bonusOffered[6] !== 'Bonus 7. The Two Body Problem') {
+    throw new Error(`"Choose level" should list the seven bonus levels: ${JSON.stringify(bonusOffered)}`);
   }
   const storyOffered = await page.$$eval('#title-floors:not([hidden]) button.story', nameOf);
   if (storyOffered[0] !== '0. The Lobby' || storyOffered[storyOffered.length - 1] !== 'Final: The Beast on the Roof') throw new Error(`"Choose level" should list story mode, from Level 0 to the finale: ${JSON.stringify(storyOffered)}`);
@@ -1092,8 +1092,68 @@ async function main() {
     await bot.hop(bot.slab('B'));
     await bot.hop(bot.solid(2));
     await bot.exit();
-    if (document.getElementById('btn-next').textContent !== 'Back to title') throw new Error('bonus level 6 is the last bonus level now (the beast is story mode\'s finale): Next should lead back to the title');
+    if (document.getElementById('btn-next').textContent !== 'Next bonus level') throw new Error('bonus level 6 should lead on to bonus level 7, The Two Body Problem');
     return `bonus level 6: P swung between ${lo.toFixed(2)} and ${hi.toFixed(2)} unwatched; frozen lowered after ${freezes} flashlight try, held while stood on; A=0, B=1 after ${rounds} shield round(s)`;
+  });
+  // Bonus level 7, The Two Body Problem: stepping onto superposed A entangles you with it, two of you
+  // move together along the two paths, and the light over the upper path measures you (A with you).
+  await page.click('#btn-next');
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.level.id === 'two-body');
+  if (JSON.stringify(await page.evaluate(() => window.blackoutLab.state.titleCard)) !== '["BONUS LEVEL","THE TWO BODY PROBLEM"]') throw new Error('bonus level 7 should open on a story-style title card');
+  await step('bonus level 7', async () => {
+    const g = bot.G();
+    const out = [];
+    bot.key('ArrowRight', true);
+    await bot.until(() => !g.titleCard, 1000, 'the title card to go');
+    bot.key('ArrowRight', false);
+    if (g.torch.battery !== 'dead') throw new Error('the flashlight should be broken here');
+    await bot.walkTo(200);
+    await bot.until(() => g.twin, 2000, 'stepping onto A to entangle you with it');
+    await bot.until(() => g.twin.bottom.onGround, 3000, 'the lower you to land on lowered A');
+    const A = bot.platform('A');
+    if (Math.round(g.twin.top.y + 32) !== A.y1 || Math.round(g.twin.bottom.y + 32) !== A.y0 || Math.abs(g.q.p1[g.qIndex.P] - 0.5) > 1e-9) throw new Error('one of you should be on raised A and one on lowered A, 50/50');
+    out.push('stepping onto A (|+>) put you in superposition with it: one of you on each outline, 50/50');
+    // Off A (still superposed, so jumped by hand) onto the first ledge: both of you, together.
+    const jumpOff = async (edge) => {
+      bot.key('ArrowRight', true);
+      await bot.until(() => g.player.x + 18 >= edge - 2, 3000, 'the edge');
+      bot.key('Space', true);
+      await bot.frame();
+      bot.key('Space', false);
+      await bot.until(() => !g.player.onGround, 1000, 'the jump');
+    };
+    await jumpOff(A.x + A.w);
+    await bot.until(() => g.twin && g.twin.top.onGround && g.twin.bottom.onGround, 3000, 'both of you to land');
+    bot.key('ArrowRight', false);
+    if (Math.round(g.twin.top.y + 32) !== 250 || Math.round(g.twin.bottom.y + 32) !== 410 || Math.abs(g.twin.top.x - g.twin.bottom.x) > 0.01) throw new Error('both of you should have jumped together, one on each path');
+    await bot.until(() => Math.abs(g.twin.top.vx) < 1, 2000, 'stop');
+    await bot.hop(g.room.solids[3]);
+    await jumpOff(g.room.solids[3].x + g.room.solids[3].w);
+    await bot.until(() => !g.twin, 4000, 'the light over the upper path to measure you');
+    bot.key('ArrowRight', false);
+    const v = g.q.definite[g.qIndex.P];
+    if (v === null || g.q.definite[g.qIndex.A] !== v) throw new Error(`the light should measure you, and A with you: P ${v}, A ${g.q.definite[g.qIndex.A]}`);
+    await bot.until(() => g.player.onGround, 3000, 'land');
+    if (Math.round(g.player.y + 32) !== (v ? 250 : 410)) throw new Error(`you should be on the ${v ? 'upper' : 'lower'} path: ${g.player.y + 32}`);
+    out.push(`the light over the upper path measured you: the ${v ? 'upper' : 'lower'} path, and A ${v ? 'raised' : 'lowered'} with you`);
+    if (!v) {
+      const pl = g.player;
+      const up = async (y) => {
+        bot.key('Space', true);
+        await bot.frame();
+        bot.key('Space', false);
+        await bot.until(() => !pl.onGround, 1000, 'jump');
+        await bot.until(() => pl.onGround, 3000, 'land');
+        if (Math.abs(pl.y + 32 - y) > 2) throw new Error(`missed the step up: ${pl.y + 32}`);
+      };
+      await bot.walkTo(885);
+      await up(330);
+      await up(250);
+      out.push('climbed up to the upper path');
+    }
+    await bot.exit();
+    if (document.getElementById('btn-next').textContent !== 'Back to title') throw new Error('after the last bonus level, Next should lead back to the title');
+    return `bonus level 7: ${out.join('; ')}`;
   });
   await page.click('#btn-next');
   await page.waitForFunction(() => window.blackoutLab.state.mode === 'title');

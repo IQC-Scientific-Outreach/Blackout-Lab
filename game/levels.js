@@ -1053,6 +1053,61 @@ export const STORY_LEVELS = [
   },
 ];
 
+// Bonus levels added after story mode (numbered on from BONUS_LEVELS in the lists). They take the
+// story levels' title card and design. Built for trying out new mechanics.
+//   playerQubit  the qubit that is the player (role 'player'): 0 the lower path, 1 the upper
+//   platforms[].entangle  stepping onto this platform while it is superposed entangles the player
+//              with it (CNOT platform to player) instead of measuring it: one of you lands on the
+//              raised outline and the other drops to the lowered one, and both move together
+//   haze       a haze over the screen, clear only around the player
+export const LATER_BONUS_LEVELS = [
+  {
+    id: 'two-body',
+    name: 'The Two Body Problem',
+    tag: 'Bonus Level 7',
+    title: ['BONUS LEVEL', 'THE TWO BODY PROBLEM'],
+    story: true,
+    torch: 'dead', // the flashlight is broken
+    lit: true, // the room is lit, but the haze hides all but what is near you
+    haze: true,
+    gates: [],
+    playerQubit: 'P',
+    qubits: [
+      { id: 'A', init: '+', role: 'platform' },
+      { id: 'P', init: '0', role: 'player' },
+    ],
+    spawn: { x: 30, y: 250 },
+    // Two identical paths, the lower one 160 px under the upper one.
+    solids: [
+      { kind: 'stand', x: 0, y: 250, w: 150, h: 14 }, // the way in, level with raised A
+      { kind: 'stand', x: 300, y: 250, w: 140, h: 14 },
+      { kind: 'stand', x: 300, y: 410, w: 140, h: 14 },
+      { kind: 'stand', x: 510, y: 230, w: 130, h: 14 },
+      { kind: 'stand', x: 510, y: 390, w: 130, h: 14 },
+      { kind: 'stand', x: 710, y: 250, w: 250, h: 14 }, // the upper path to the exit, under the light
+      { kind: 'stand', x: 710, y: 410, w: 250, h: 14 },
+      { kind: 'stand', x: 850, y: 330, w: 70, h: 14 }, // a step up from the lower path, past the light
+    ],
+    platforms: [
+      // A starts |+>: raised it is level with the way in, lowered it is the start of the lower path.
+      { q: 'A', x: 150, w: 100, y0: 410, y1: 250, need: 1, entangle: 'P' },
+    ],
+    // A yellow light over the upper path, near the end: it measures you (and so A) if one of you is
+    // under it. The upper path's floor keeps it off the lower path.
+    lights: [{ x: 790, y: 50, angle: Math.PI / 2, spread: 0.3, range: 220, kind: 'normal', dwell: 0.3 }],
+    terminals: [],
+    intercoms: [],
+    door: { x: 925, y: 250, key: null, lock: [] },
+    decor: [{ type: 'entrance', x: 30, y: 250 }],
+    shortest: 0,
+    goal: 'Step onto the platform, then make your way to the exit on the upper path.',
+    concept:
+      'You can be in superposition too. Step onto a superposed platform and you become entangled with it: you are on the upper path when it is raised and on the lower path when it is lowered, both at once. A light on either of you, or one of you falling, measures you, and the platform with you.',
+    hints: [],
+    takeaway: 'You were entangled with the platform: two of you moved as one until a measurement picked one, and the platform went the same way.',
+  },
+];
+
 // Bonus levels: only in "Choose level", after the climb's floors and the terrace.
 export const BONUS_LEVELS = [
   {
@@ -1348,6 +1403,7 @@ export const ROLE_NAME = {
   box: 'atom in the box',
   door: 'lock lamp',
   beast: 'mutated cat',
+  player: 'you',
 };
 
 // What 0 and 1 mean for each role, in words.
@@ -1355,4 +1411,5 @@ export const ROLE_WORDS = {
   platform: ['lowered', 'raised'],
   box: ['alive', 'dead'],
   beast: ['cute', 'monster'],
+  player: ['on the lower path', 'on the upper path'],
 };

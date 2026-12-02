@@ -1036,6 +1036,7 @@ export function createRenderer(canvas) {
     const p = G.player;
     const dead = G.torch.battery === 'dead';
     if (p.visible) hole(p.x + PLAYER.w / 2, p.y + PLAYER.h / 2, dead ? 58 : 84, 0.72); // gone (up the stairs): no glow
+    if (G.twin) hole(G.twin.bottom.x + PLAYER.w / 2, G.twin.bottom.y + PLAYER.h / 2, dead ? 58 : 84, 0.72); // the other you
     for (const term of room.terminals) {
       if (term.box) hole(term.x, term.y - 14, 40, 0.45);
       else hole(term.x, term.y - 50, term.port ? 30 : 46, term.port ? 0.32 : 0.5);
@@ -1828,6 +1829,11 @@ export function createRenderer(canvas) {
       }
     }
     if (G.canister && G.canister.qi === qi) return canisterAnchor(G);
+    if (G.level.qubits[qi] && G.level.qubits[qi].role === 'player') {
+      // The player: in superposition, between the two of them.
+      const pl = G.twin ? { x: (G.twin.top.x + G.twin.bottom.x) / 2, y: (G.twin.top.y + G.twin.bottom.y) / 2 } : G.player;
+      return { x: pl.x + PLAYER.w / 2, y: pl.y + PLAYER.h / 2 };
+    }
     for (const term of room.terminals) {
       if (term.sealedQi === qi) return center(cryoRect(term));
       if (term.box && G.level.qubits[qi].role === 'box') return center(boxRect(term));
@@ -3087,7 +3093,8 @@ export function createRenderer(canvas) {
     drawNpcs(G);
     // A story level's Professor, in the room in person (`professor`): his words come from him.
     if (G.level.professor) drawPerson(G.level.professor.x, G.level.professor.y, PEOPLE.professor, {});
-    if (G.player.visible) drawPlayer(G);
+    if (G.twin) drawTwin(G);
+    else if (G.player.visible) drawPlayer(G);
 
     // A lit room (story mode) has no darkness, until its blackout (which flickers first).
     const b = G.blackout;
@@ -3105,9 +3112,11 @@ export function createRenderer(canvas) {
     drawDoorGlow(G);
     drawDecorGlow(G);
     drawCavities(G);
+    if (G.level.haze) drawHaze(G); // under the lights: a lamp shows through it
     drawLights(G);
     drawSwapArrows(G);
     drawIntercomGlow(G);
+    drawTwinGlow(G);
     const fl = G.room.flashlight;
     if (fl && !fl.taken) glow(fl.x + 11, fl.y - 6, 22 + Math.sin(G.t * 4) * 4, 'rgba(255,217,138,0.45)');
     drawBlackoutFx(G);
@@ -3117,6 +3126,74 @@ export function createRenderer(canvas) {
     ctx.restore();
     drawTitleCard(G);
     drawBanner(G);
+  }
+
+  // The player in superposition: both bodies, each faint.
+  function drawTwin(G) {
+    const t = G.twin;
+    const keep = G.player;
+    for (const body of [t.top, t.bottom]) {
+      G.player = body;
+      ctx.save();
+      ctx.globalAlpha = 0.75;
+      drawPlayer(G);
+      ctx.restore();
+    }
+    G.player = keep;
+  }
+
+  // ...and over the darkness, a dashed outline round each in the platforms' blue (the platform's
+  // outlines beside them give the odds).
+  function drawTwinGlow(G) {
+    const t = G.twin;
+    if (!t || !G.q) return;
+    for (const body of [t.top, t.bottom]) {
+      ctx.save();
+      ctx.strokeStyle = C.qubit;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([4, 3]);
+      ctx.lineDashOffset = -G.t * 12;
+      rr(ctx, body.x - 5, body.y - 5, PLAYER.w + 10, PLAYER.h + 7, 6);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // A level's haze (`haze`): drifting fog over the room, clear only round the player (both of
+  // them, in superposition) and the exit.
+  const hazeCanvas = document.createElement('canvas');
+  const hctx = hazeCanvas.getContext('2d');
+  function drawHaze(G) {
+    if (hazeCanvas.width !== WORLD.w) {
+      hazeCanvas.width = WORLD.w;
+      hazeCanvas.height = WORLD.h;
+    }
+    hctx.globalCompositeOperation = 'source-over';
+    hctx.clearRect(0, 0, WORLD.w, WORLD.h);
+    hctx.fillStyle = 'rgba(52,48,78,0.86)';
+    hctx.fillRect(0, 0, WORLD.w, WORLD.h);
+    // Slow, soft swirls, so it reads as fog rather than a flat sheet.
+    for (let k = 0; k < 7; k += 1) {
+      const x = ((k * 173 + G.t * (8 + k * 3)) % (WORLD.w + 300)) - 150;
+      const y = 60 + ((k * 97) % 420) + Math.sin(G.t * 0.4 + k) * 20;
+      const g = hctx.createRadialGradient(x, y, 10, x, y, 150);
+      g.addColorStop(0, k % 2 ? 'rgba(120,110,160,0.22)' : 'rgba(24,22,40,0.25)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      hctx.fillStyle = g;
+      hctx.fillRect(x - 150, y - 150, 300, 300);
+    }
+    hctx.globalCompositeOperation = 'destination-out';
+    const clear = (x, y, r) => {
+      const g = hctx.createRadialGradient(x, y, r * 0.35, x, y, r);
+      g.addColorStop(0, 'rgba(0,0,0,1)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      hctx.fillStyle = g;
+      hctx.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    const bodies = G.twin ? [G.twin.top, G.twin.bottom] : G.player.visible ? [G.player] : [];
+    for (const b of bodies) clear(b.x + PLAYER.w / 2, b.y + PLAYER.h / 2, 140);
+    if (G.room.door) clear(G.room.door.x, G.room.door.y - 30, 70);
+    ctx.drawImage(hazeCanvas, 0, 0);
   }
 
   // A short announcement in block letters across the middle (FLASHLIGHT ACQUIRED!).

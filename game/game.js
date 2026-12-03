@@ -241,7 +241,7 @@ export function startGame() {
     restart: () => restartFloor(),
     quit: () => toTitle(),
     next: () => nextFloor(),
-    replay: () => loadLevel(G.levelIndex),
+    replay: () => loadLevel(G.levelIndex), // Restart floor, on the level's end screen
     retry: () => startRun(isStory(G.levelIndex) ? STORY_ORDER[0] : 0),
     home: () => toTitle(),
     errorRetry: () => loadLevel(G.levelIndex),
@@ -650,9 +650,11 @@ export function startGame() {
       ui.showError(`The quantum engine could not start this floor. ${res.error}`);
       return false;
     }
-    const falls = carry && G.stats ? G.stats.falls : 0;
+    // After a fall the attempt goes on (lives and falls kept); anything else, a restart included,
+    // is a fresh attempt: three lives, no falls.
+    const falls = carry === 'fall' && G.stats ? G.stats.falls : 0;
     G.stats = { gates: 0, looks: 0, unlucky: 0, denied: 0, chance: 0, falls };
-    if (!carry) {
+    if (carry !== 'fall') {
       G.lives = LIVES_PER_FLOOR;
       G.hints = 0;
     }

@@ -13,7 +13,7 @@ export function grabDom() {
     'term-status', 'term-close', 'hud-floor', 'hud-name', 'hud-lives', 'hud-torch', 'btn-restart', 'btn-pause', 'btn-sound', 'btn-menu', 'btn-reset', 'star-total', 'options', 'opt-code', 'btn-code', 'opt-code-status', 'note', 'opt-floor',
     'btn-start', 'btn-floors', 'title-floors', 'opt-lives', 'btn-resume',
     'btn-restart-2', 'btn-quit', 'complete-eyebrow', 'complete-h', 'complete-stars', 'complete-star-list', 'complete-takeaway',
-    'complete-stats', 'btn-next', 'btn-replay', 'btn-retry', 'btn-over-quit', 'win-stars', 'win-stats', 'win-floors', 'btn-home', 'error-text',
+    'complete-stats', 'btn-next', 'btn-replay', 'btn-complete-title', 'btn-retry', 'btn-over-quit', 'win-stars', 'win-stats', 'win-floors', 'btn-home', 'error-text',
     'btn-error-retry', 'circuit-labels', 'circuit-gates', 'circuit-readout', 'circuit-desc', 'stats', 'code', 'copy-code', 'probs', 'joint', 'floor-tag', 'goal', 'concept',
     'gate-list', 'hints', 'hint-button', 'log', 'live', 'about', 'circuit-expand', 'dev', 'dev-circuit-right', 'dev-swap-delay', 'dev-swap-delay-text', 'pause-dev-slot', 'pause-keys',
   ];
@@ -247,6 +247,7 @@ export function createUI(dom, handlers) {
     dom.completeTakeaway.innerHTML = richHtml(takeaway);
     dom.completeStats.textContent = stats;
     dom.btnNext.textContent = bonus ? (bonus.more ? bonus.next || 'Next bonus level' : 'Back to title') : last ? 'Up to the terrace' : 'Next floor';
+    dom.btnCompleteTitle.hidden = dom.btnNext.textContent === 'Back to title'; // no second one
     showScreen('complete');
   }
 
@@ -279,6 +280,24 @@ export function createUI(dom, handlers) {
   click(dom.btnOverQuit, handlers.quit);
   click(dom.btnNext, handlers.next);
   click(dom.btnReplay, handlers.replay);
+  click(dom.btnCompleteTitle, handlers.home);
+  // The end screen by keyboard: Enter takes the highlighted choice (Next, to start with); the
+  // arrow keys, or W A S D, move between Next, Restart floor and Back to title.
+  window.addEventListener('keydown', (ev) => {
+    if (screen !== 'complete' || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return; // not a key still held from play
+    const buttons = [dom.btnNext, dom.btnReplay, dom.btnCompleteTitle].filter((b) => !b.hidden && !b.disabled);
+    const at = buttons.indexOf(document.activeElement);
+    const back = ['ArrowLeft', 'ArrowUp', 'KeyA', 'KeyW'].includes(ev.code);
+    const on = ['ArrowRight', 'ArrowDown', 'KeyD', 'KeyS'].includes(ev.code);
+    if (back || on) {
+      ev.preventDefault();
+      const next = at < 0 ? 0 : (at + (on ? 1 : -1) + buttons.length) % buttons.length;
+      buttons[next].focus({ preventScroll: true });
+    } else if ((ev.code === 'Enter' || ev.code === 'NumpadEnter') && at < 0 && !ev.repeat) {
+      ev.preventDefault();
+      dom.btnNext.click(); // nothing highlighted (focus elsewhere): Next
+    }
+  });
   click(dom.btnRetry, handlers.retry);
   click(dom.btnHome, handlers.home);
   dom.winFloors.addEventListener('click', (ev) => {

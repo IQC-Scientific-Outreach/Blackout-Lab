@@ -10,25 +10,72 @@
 // A floor is one room, or several (`rooms`) joined by `portals`. A room has
 //   solids     ground blocks and fixed stands
 //   platforms  { q, x, w, y0, y1, need, half? }
-//   terminals  { id, x, y, ops, port?, sealed? }  op = { gate, q } with q = ids
+//              Sideways platform: { q, axis: 'x', x0, x1, y, w, need, speed? }: state 0 parks it
+//              at x0, state 1 at x1, on one height (it can slide in and out of a light's path);
+//              speed in pixels a second, 240 if not given. `steady: true`: cavities do not
+//              turn it (a shield that blocks their waves).
+//              A swap gate between two platforms sends each across to the other's place
+//              (after the swap delay, an arrow showing where it will go), so a qubit's state
+//              really travels: see game.js.
+//   terminals  { id, x, y, ops, port?, sealed? }  op = { gate, q, angle? } with q = ids
+//              (angle, in radians, for ry)
 //              ([control, target] for cx; gate 'measure' reads its qubits).
 //              `port: true` is a dead terminal: only its canister port works.
+//              `broken: { every, ops }` (with `ops: []`): nobody can use it; it applies its
+//              ops by itself, one every `every` seconds, round and round.
+//              A swap op can take `delay` (seconds), overriding the swap delay; 0 is instant.
 //              Any op that touches the canister needs the canister in hand.
 //   door       the exit: { x, y, key, lock, check?, reprep?, byHand?, item? }
 //              (byHand: read only with E, never by flashlight; item: needs a key in hand)
-//   canister   { q, x, y }   battery { x, y, diesOnArrival? }   npcs, portals
+//   canister   { q, x, y }   battery { x, y, diesOnArrival?, diesAt?, range?, where? }   npcs, portals
+//              (battery diesAt: [x0, x1], where a failing ('low') flashlight gives out; range: a weak spare, the beam reaching only that far; where: how the
+//              prompt tells a player with a dead flashlight where to find it)
+//   cavities   Rabi drives: { x, w, y, to, dir: 'down' | 'up', rate }, a band of waves between
+//              an emitting cap at height y and a far cap at `to`, turning every platform in it
+//              (Ry, `rate` radians a second): 0, +, 1, - and round again. Watched platforms
+//              (lit, or stood on) hold still. All or nothing: a solid or a steady platform
+//              spanning the band's whole width shuts it off; it reloads when cleared.
+//   lights     backup lights: { x, y, angle, spread, range, kind, dwell? }, a lamp shining a cone (dwell: its own
+//              time to measure, in seconds, instead of its kind's)
+//              (angle and spread in radians). Like the flashlight, a light resting on a
+//              superposed platform measures it: 'normal' as fast as the flashlight, 'weak'
+//              (faulty, sparking) five times slower, and 'emergency' (red) damps it to 0,
+//              even from a certain 1. Solids and certain platforms cast shadows.
 //   decor      sign { lines }, candle { drop?, reach? }, plate { text }, teleporter
 //   windows    { y, xs }: where the wall's windows sit, if not along the top
-//   bonus      an extra star: { sequences: [{ q, gates }], text } for applying one of those
-//              gate sequences to its qubit, or { seconds, text } for clearing the floor in time
+//   stars      see starsOf in game.js: cleared and no falls, and on a level that can be solved without luck
+//              (`deterministic: true`) the fewest gates with no luck, and its own no-luck star. No
+//              star rewards luck, speed or a run without falls, and hints cost nothing.
+//   bonus      the no-luck star as a gate sequence: { sequences: [{ q, gates, value?, untouched? }],
+//              text } for applying one of those sequences to its qubit (value: it must end in that
+//              state; untouched: nothing measured in between)
+//   noLuck     true: the no-luck star is for solving with no outcome left to chance
 // `prep` lists gates the floor applies before play (a pair that starts entangled).
+// `torchOff: true` starts the floor with the flashlight switched off.
 // To add a floor, append an object here. Dialogue lives in story.js.
+// Bonus levels (BONUS_LEVELS, below) take the same fields; they are reached only from
+// "Skip to floor" and do not count towards the climb.
 
 export const WORLD = { w: 960, h: 540 };
 export const PLATFORM_H = 14;
 export const LIVES_PER_FLOOR = 3;
 
+// Text as HTML, with "R_y" written R with a subscript y.
+export function richHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`).replace(/R_y|\bRY\b/g, 'R<sub>y</sub>');
+}
+
+// A gate's symbol as HTML: the Y rotation is written R with a subscript y.
+export function gateSymbolHtml(symbol) {
+  return symbol === 'RY' ? 'R<sub>y</sub>' : String(symbol).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
 export const GATE_INFO = {
+  i: {
+    symbol: 'I',
+    name: 'Identity',
+    text: 'Does nothing to the state. Applied to a shuttle platform, it just sends it on its way.',
+  },
   h: {
     symbol: 'H',
     name: 'Hadamard',
@@ -44,6 +91,21 @@ export const GATE_INFO = {
     symbol: 'CNOT',
     name: 'Controlled flip',
     text: 'Flips the target only when the control is in state 1. A control in superposition leaves the two entangled.',
+  },
+  swap: {
+    symbol: 'SWAP',
+    name: 'Swap',
+    text: 'Exchanges the states of two qubits. Here the two platforms trade places, so a state really travels across the room.',
+  },
+  ry: {
+    symbol: 'RY',
+    name: 'Y rotation',
+    text: 'Turns the state part of the way round, 0 towards + towards 1. A quarter turn (pi/2) is the same step a cavity takes in a quarter of its cycle.',
+  },
+  cz: {
+    symbol: 'CZ',
+    name: 'Controlled Z',
+    text: 'Applies Z to one qubit when the other is in state 1: a phase flip that only H makes visible. It works the same both ways round.',
   },
   measure: {
     symbol: 'M',
@@ -82,7 +144,7 @@ export const LEVELS = [
       'Superposition. H (Hadamard) puts a qubit into an equal mix of state 0 and state 1, so the platform is lowered and raised at once: the dotted outlines. Light is a measurement. Your flashlight forces it to pick one, at random.',
     hints: [
       'Stand at terminal T1, press E, and apply H to platform A.',
-      'Press E again to leave the terminal, then aim the flashlight at one of the dotted outlines. Hold it there: the platform collapses to lowered (0) or raised (1), 50/50.',
+      'Step away from the terminal, then shine the flashlight (F) on one of the dotted outlines: tilt it with I and K (or aim with the mouse, if that is on in Options). Keep it there: the platform collapses to lowered (0) or raised (1), 50/50.',
       'Did it collapse to lowered? Apply H again and look again. A measurement cannot be undone, only retried.',
     ],
     takeaway:
@@ -115,14 +177,9 @@ export const LEVELS = [
       { id: 'T3', x: 646, y: 265, ops: [{ gate: 'h', q: ['C'] }, { gate: 'z', q: ['C'] }] },
     ],
     door: { x: 916, y: 170, key: null, lock: [] },
+    deterministic: true, // can be solved with nothing left to chance
     shortest: 6,
-    bonus: {
-      sequences: [
-        { q: 'B', gates: ['h', 'x'] },
-        { q: 'C', gates: ['h', 'z', 'h'] },
-      ],
-      text: 'Used the flip gate to guarantee an outcome',
-    },
+    noLuck: true, // H then X on B and H, Z, H on C need no luck at all
     goal: 'Three platforms, three terminals. A is raised out of reach, B is already in superposition, and C has no flip button.',
     concept:
       'X is a certain flip. Z flips a hidden property called phase: the odds stay 50/50, but a later H reveals it. H, then Z, then H adds up to an X. That is interference, and it only works if nobody looks in between.',
@@ -396,8 +453,8 @@ export const LEVELS = [
     door: { x: 170, y: 110, key: '101', lock: ['L1', 'L2', 'L3'] },
     decor: [{ type: 'plate', x: 236, y: 56, text: 'TO TERRACE' }],
     windows: { y: 236, xs: [80, 270, 460] },
+    deterministic: true, // can be solved with nothing left to chance
     shortest: 11,
-    bonus: { seconds: 120, text: 'Completed within 2 minutes' },
     goal: 'No flashlight, so no observing. Put every platform exactly where you need it with gates alone, then set the three-lamp key.',
     concept:
       'Without light you cannot look and retry, and a platform in superposition cannot hold you: jump at one and you fall straight through. Only gates with a certain result will do. H, Z, H is a certain flip. H undoes H. |+⟩ and |−⟩ have the same 50/50 odds but opposite phase, and H tells them apart. The right CNOT pulls two entangled qubits apart again.',
@@ -439,6 +496,911 @@ export const TERRACE = {
   takeaway: '',
 };
 
+// Bonus level 7, after the others: the roof again, but this time the cat jumped back into
+// the box, and the radiation made it a giant, floating in a mist behind the skyline. The
+// fight itself (paws, smashed terminals, the mist the flashlight parts) is in game.js and
+// render.js; `beast` holds its numbers.
+// Story mode's finale (played after its last level, listed last in story mode), though it is
+// built and numbered with the bonus levels.
+export const BEAST = {
+  id: 'beast',
+  name: 'The Beast on the Roof',
+  tag: 'Final Level',
+  title: ['FINAL LEVEL', 'THE BEAST ON THE ROOF'],
+  story: true,
+  final: true,
+  beast: {
+    head: { x: 480, y: 178 }, // where the head sits once risen, behind the skyline
+    face: { x: 405, y: 118, w: 150, h: 120 }, // its face, where the exposure ring shows
+    // What the flashlight has to rest on to see the cat: the head and the mist below it down to
+    // the roof, so a beam held level along the roof (no aiming up, no jumping) finds it.
+    sight: { x: 400, y: 110, w: 160, h: 215 },
+    pawW: 54, // three players wide
+    top: 64, // a raised paw's underside
+    wreck: 10, // seconds a smashed terminal takes to come back
+    sureStar: 'Deterministically made the cat cute', // an extra star: eight RY turns in a row, no look
+  },
+  torchOff: true,
+  gates: ['ry'],
+  qubits: [{ id: 'CAT', init: '1', role: 'beast' }],
+  spawn: { x: 176, y: 330 }, // where the terrace starts too
+  solids: [{ kind: 'ground', x: 0, y: 330, w: 880, h: 210 }],
+  platforms: [],
+  // quick: Enter (or E, or 1) applies the gate at once, with no terminal screen (there is no time).
+  terminals: [
+    { id: 'T1', x: 236, y: 330, quick: true, ops: [{ gate: 'ry', q: ['CAT'], angle: Math.PI / 8 }] },
+    { id: 'T2', x: 700, y: 330, quick: true, ops: [{ gate: 'ry', q: ['CAT'], angle: Math.PI / 8 }] },
+  ],
+  scene: TERRACE.scene,
+  // Beside the stair door: the Professor on the intercom. Called before the generator is cranked,
+  // he says `before`; in the fight (he went over the edge), one line per call, in turn
+  // (`sequence`), in a bubble low on the screen, clear of the fight (`low`).
+  intercoms: [
+    {
+      id: 'I1',
+      x: 150,
+      y: 330,
+      sequence: true,
+      low: true,
+      before: ['You made it! Turn the crank on the generator to bring power back.'], // called before the generator is cranked
+      lines: [
+        'Egads, the cat was measured in the state MONSTER! If a quantum evolution did this, maybe another can undo it?',
+        'The terminals apply rotations to the cat’s state. Eight should fix it, or use the flashlight to see what it collapses to.',
+        'I’m fine by the way, landed on an awning, really convenient. Please save my cat!',
+      ],
+    },
+  ],
+  deterministic: true, // can be solved with nothing left to chance
+  shortest: 8,
+  firstStar: 'Tamed the beast',
+  goal: 'The cat jumped back into the box, and the radiation turned it into a monster: state 1. Now it hides in a mist that only your flashlight parts. Turn it back to cute, state 0: each terminal turns it a little way with R_y(\u03c0/8), and each time the cat smashes that terminal. Dodge the paws.',
+  concept:
+    'The mutation was coherent: a rotation, not a mess, so a rotation can undo it. R_y(\u03c0/8) turns the cat an eighth of the way from monster (1) to cute (0); eight of them, with nobody looking, make it certainly cute. In the mist you cannot see which it is. Your flashlight on its face is a measurement: it shows a cute cat with the chance the panel gives, and otherwise a monster again.',
+  hints: [
+    'Press 1 (or Enter) at a terminal to turn the cat with R_y(\u03c0/8), then run at once: the cat brings a paw straight down on that terminal. It comes back after 10 seconds.',
+    'A raised paw follows you, then stops for a moment before it drops straight down: move as soon as it stops. A paw that comes down at one end of the roof is about to sweep along it: jump over it.',
+    'Eight turns make the cat certainly cute (0). Looking earlier is a gamble: after four turns it is 50/50, and a monster result starts the count again. The mist hides the cat until you look, so keep the flashlight off its face until you choose to.',
+  ],
+  takeaway:
+    'The radiation rotated the cat into a monster, and eight small rotations rotated it back: what one unitary does, another can undo. Looking early was a gamble with exactly the odds sin\u00b2 of half the angle turned.',
+};
+
+// Story mode: the version of the game being built, listed after the bonus levels. Story levels
+// unlock in order (Level 0 is always open; the code QUBIT in Options opens them all). They add:
+//   story      true
+//   title      the level's name in block letters over the screen until the player first moves
+//   lit        the room starts with its lights on (no darkness until a blackout)
+//   flashlight { x, y }: the flashlight, lying on the floor (with torch: 'none'); walking over picks it up
+//   events     the Professor's answers to what happens: see the story level that uses them
+//   intercoms  { id, x, y, lines, zone?, then?, image? }: a speaker box on the wall at x, over the
+//              surface at y. Near it, H (or Enter right in front) calls the Professor, who says
+//              `lines`, one radio bubble each. Put it just before a terminal, on the side the player
+//              walks in from (usually the left; the right on the lobby's landing), within 50 px on
+//              its surface, so players meet it first; H then also calls him from anywhere the
+//              terminal can be used. With Automatic Hints on (Options) he also speaks by himself the
+//              first time the player is in `zone` ([x0, x1] on that surface; within 60 px of the box
+//              if not given); otherwise only when called. then: { at, lines }: from when the player
+//              first stands at terminal `at`, this intercom says `lines` (with Automatic Hints on, he
+//              says it then, cutting off what he was saying). image: 'phase-dials' shows two phase
+//              dials, + and -, in the bubble.
+//   blackout   { from, lines }: when the exit unlocks (it opens at once), the building shakes,
+//              cables fall, the lights go out, and intercom `from` says `lines`.
+export const STORY_LEVELS = [
+  {
+    id: 'lobby',
+    name: 'The Lobby',
+    tag: 'Level 0',
+    title: ['LEVEL ZERO', 'THE LOBBY'],
+    story: true,
+    lit: true,
+    torch: 'none', // no flashlight yet: F does nothing
+    lamps: [300, 500, 680, 860], // ceiling lamps, lit until the blackout tears them down
+    gates: ['x', 'swap'],
+    qubits: [
+      { id: 'A', init: '0', role: 'platform' },
+      { id: 'B', init: '0', role: 'platform' },
+      { id: 'C', init: '0', role: 'platform' },
+      { id: 'D', init: '0', role: 'door' },
+    ],
+    spawn: { x: 32, y: 470 },
+    solids: [
+      { kind: 'ground', x: 0, y: 470, w: 960, h: 70 }, // the lobby floor: a missed jump lands here
+      { kind: 'stand', x: 716, y: 170, w: 244, h: 14 }, // the landing by the stair door, top right
+      { kind: 'stand', x: 300, y: 320, w: 150, h: 14 }, // the high platform, with T2
+    ],
+    platforms: [
+      { q: 'A', x: 200, w: 80, y0: 452, y1: 390, need: 1 },
+      // The way to the stairs: B lowered (a step up from the high platform), then C raised, then the
+      // landing. B and C are level, at the same two heights: lowered is a 20 px step up from the high
+      // platform, raised 110 px above it (out of reach: a jump rises about 101) but only 90 above
+      // lowered. B's raised slot is 170 px short of the landing (too far: about 145 at that height),
+      // C's only 30. So the only way on is B lowered, then C raised. Both start lowered, and T2 has
+      // only X on B and SWAP: X on B, then SWAP, gives B 0 and C 1. Every other combination strands
+      // the player, including a jump from the high platform straight to C.
+      { q: 'B', x: 470, w: 80, y0: 300, y1: 210, need: 0 }, // next to the high platform
+      { q: 'C', x: 610, w: 80, y0: 300, y1: 210, need: 1 }, // next to the landing
+    ],
+    terminals: [
+      { id: 'T1', x: 150, y: 470, ops: [{ gate: 'x', q: ['A'] }] },
+      { id: 'T2', x: 395, y: 320, ops: [{ gate: 'x', q: ['B'] }, { gate: 'swap', q: ['B', 'C'] }] },
+      { id: 'T3', x: 790, y: 170, ops: [{ gate: 'x', q: ['D'] }] },
+    ],
+    intercoms: [
+      {
+        id: 'I1',
+        x: 100,
+        y: 470,
+        zone: [0, 300],
+        lines: ["Thank heavens you're here! We're almost ready for the experiment, please make your way to the stairs. You'll need to use the terminals to flip some platforms to get here."],
+        // At T1, the Professor moves on to how to use it (and H at this box says so from then on).
+        then: { at: 'T1', lines: ["Use the terminal to flip the platform's state with an X gate. Stand in front of it and press 1 or Enter to apply the gate."] },
+      },
+      { id: 'I2', x: 350, y: 320, zone: [300, 450], lines: ['Oh dear, that is a long jump. Use the terminal to flip the nearest platform, then try swapping them. You can select different operations with the number keys or by clicking at the terminal.'] },
+      { id: 'I3', x: 745, y: 170, zone: [716, 960], lines: ['Looks like it is locked, perhaps if you use the terminal to change the code to "1" it will open?'] },
+    ],
+    blackout: {
+      from: 'I3',
+      lines: ["What was that!?! You better hurry up as fast as you can, we need to turn on the power to fix this mess. There's a generator on the roof. If you need any help, press H to call me on the intercom."],
+    },
+    door: { x: 925, y: 170, key: '1', lock: ['D'] },
+    decor: [
+      { type: 'entrance', x: 32, y: 470 },
+      { type: 'sign', x: 852, y: 60, lines: ['STAIRS'] },
+    ],
+    shortest: 4, // X on A; X on B and SWAP; X on the lock lamp
+    luckFree: true, // nothing here is random: the fewest-gates star needs no "no luck"
+    deterministic: true,
+    goal: 'Make your way to the stairs at the top left.',
+    concept:
+      'X flips a qubit with certainty: a lowered platform rises. SWAP exchanges two qubits, so the platforms trade places. A lock reads its lamps: set them to match the key and it opens.',
+    hints: [],
+    takeaway: 'X flipped a platform, then an X and a SWAP set two platforms the way round you needed, and an X on the lock lamp set the key. Then the lights went out.',
+  },
+  {
+    // Started from floor 1 (Superposition): the same idea, with the flashlight found on the floor
+    // and the Professor on the intercoms.
+    id: 'story-superposition',
+    name: 'Superposition',
+    tag: 'Level 1',
+    title: ['LEVEL ONE', 'SUPERPOSITION'],
+    story: true,
+    torch: 'none', // until the player picks it up
+    gates: ['h'],
+    qubits: [
+      { id: 'A', init: '+', role: 'platform' },
+      { id: 'B', init: '0', role: 'platform' },
+      { id: 'C', init: '1', role: 'platform' },
+    ],
+    spawn: { x: 20, y: 440 },
+    solids: [
+      { kind: 'ground', x: 0, y: 440, w: 170, h: 100 },
+      { kind: 'ground', x: 170, y: 530, w: 160, h: 10 }, // the only floor: under A, for another try
+      { kind: 'stand', x: 330, y: 340, w: 100, h: 14 },
+      { kind: 'stand', x: 600, y: 245, w: 100, h: 14 },
+      { kind: 'ground', x: 870, y: 215, w: 90, h: 325 },
+    ],
+    platforms: [
+      { q: 'A', x: 215, w: 80, y0: 505, y1: 395, need: 1 },
+      { q: 'B', x: 475, w: 80, y0: 405, y1: 290, need: 1 },
+      { q: 'C', x: 745, w: 80, y0: 265, y1: 130, need: 0 }, // raised, it is out of reach
+    ],
+    flashlight: { x: 85, y: 440 }, // lying on the floor in front of the player
+    terminals: [
+      { id: 'T1', x: 140, y: 440, ops: [{ gate: 'h', q: ['A'] }] },
+      { id: 'T2', x: 375, y: 340, ops: [{ gate: 'h', q: ['B'] }] },
+      { id: 'T3', x: 640, y: 245, ops: [{ gate: 'h', q: ['C'] }] },
+    ],
+    intercoms: [
+      {
+        id: 'I1',
+        x: 50,
+        y: 440,
+        zone: [0, 170],
+        lines: ['Uh-oh, these platforms are in a quantum superposition. Take the flashlight to measure them and collapse to one state or the other.'],
+      },
+      { id: 'I2', x: 340, y: 340, lines: ["There's no way to jump across in this state, and it seems we've misplaced the floor. Try putting it into a superposition with the terminal and using your flashlight!"] },
+      { id: 'I3', x: 605, y: 245, lines: ['This platform is too high. Do you think the Hadamard gate works on the higher state too?'] },
+    ],
+    // The Professor answers what happens: `on` 'flashlight' (picked up) or 'collapse' (qubit q
+    // measured, found `value`); he speaks through `from`, and `sets` becomes that intercom's message.
+    events: [
+      {
+        on: 'flashlight',
+        from: 'I1',
+        lines: ['Perfect! Press F to turn on the flashlight. That platform there is in a quantum superposition, by observing it with the flashlight, you can collapse the state.'],
+        sets: ['Perfect! Press F to turn on the flashlight. That platform there is in a quantum superposition, by observing it with the flashlight, you can collapse the state.'],
+      },
+      { on: 'collapse', q: 'A', value: 1, from: 'I1', lines: ['That was lucky!'] },
+      {
+        on: 'collapse',
+        q: 'A',
+        value: 0,
+        from: 'I1',
+        lines: ['Bad luck! Use the terminal to put it back into a superposition state and try again.'],
+        sets: ['Use the terminal to apply a Hadamard (H) gate. This operation puts the platform into a superposition of the higher and lower states. Then try your flashlight!'],
+      },
+    ],
+    door: { x: 925, y: 215, key: null, lock: [] },
+    decor: [{ type: 'sign', x: 862, y: 92, lines: ['STAIRS'] }],
+    shortest: 2,
+    goal: 'Cross the three platforms to the stairs.',
+    concept:
+      'Superposition. H (Hadamard) puts a qubit into an equal mix of state 0 and state 1, so the platform is lowered and raised at once: the dotted outlines. Light is a measurement. Your flashlight forces it to pick one, at random. H works on a raised platform too.',
+    hints: [],
+    takeaway: 'H made each platform a 50/50 superposition, from lowered or from raised, and the flashlight made it pick one, at random: a measurement cannot be undone, only retried.',
+  },
+  {
+    // Built from floor 2 (Certainty and Interference): phase, and the Z gate.
+    id: 'story-phase',
+    name: 'Phase',
+    tag: 'Level 2',
+    title: ['LEVEL TWO', 'PHASE'],
+    story: true,
+    gates: ['h', 'x', 'z'],
+    qubits: [
+      { id: 'A', init: '+', role: 'platform' },
+      { id: 'B', init: '-', role: 'platform' },
+      { id: 'C', init: '+', role: 'platform' },
+      { id: 'D', init: '0', role: 'platform' },
+    ],
+    spawn: { x: 16, y: 440 },
+    solids: [
+      { kind: 'ground', x: 0, y: 440, w: 130, h: 100 },
+      { kind: 'stand', x: 378, y: 330, w: 85, h: 14 },
+      { kind: 'stand', x: 607, y: 230, w: 85, h: 14 },
+      { kind: 'ground', x: 836, y: 135, w: 124, h: 405 },
+    ],
+    platforms: [
+      // A and B must end up |01>: A lowered, B raised. H takes |+> to 0 and |-> to 1.
+      { q: 'A', x: 170, w: 64, y0: 425, y1: 315, need: 0 },
+      { q: 'B', x: 274, w: 64, y0: 495, y1: 380, need: 1 },
+      // C starts |+>: H then X raises it.
+      { q: 'C', x: 503, w: 64, y0: 400, y1: 280, need: 1 },
+      // D starts 0, with only H and Z: H, Z, H is an X.
+      { q: 'D', x: 732, w: 64, y0: 300, y1: 180, need: 1 },
+    ],
+    terminals: [
+      { id: 'T1', x: 88, y: 440, ops: [{ gate: 'h', q: ['A'] }, { gate: 'h', q: ['B'] }] },
+      { id: 'T2', x: 435, y: 330, ops: [{ gate: 'h', q: ['C'] }, { gate: 'x', q: ['C'] }] },
+      { id: 'T3', x: 664, y: 230, ops: [{ gate: 'h', q: ['D'] }, { gate: 'z', q: ['D'] }] },
+    ],
+    intercoms: [
+      {
+        id: 'I1',
+        x: 40,
+        y: 440,
+        zone: [0, 130],
+        lines: ['These two qubits are both in superposition, but something seems a little different about them. Try using the terminal to see what the Hadamard does to each.'],
+      },
+      {
+        id: 'I2',
+        x: 393,
+        y: 330,
+        zone: [378, 463],
+        lines: ['We have an X and a Hadamard here, and need to raise the platform. Maybe if we get it out of the superposition state, the X gate can do the rest?'],
+      },
+      {
+        id: 'I3',
+        x: 622,
+        y: 230,
+        zone: [607, 692],
+        lines: ["The Z gate doesn't seem to do much, but changes something about the superposition. Maybe it changes how it reacts to the Hadamard?"],
+      },
+      {
+        id: 'I4',
+        x: 856,
+        y: 135,
+        zone: [836, 960],
+        image: 'phase-dials', // the bubble shows two phase dials, + and -
+        lines: ['Great job! There are many possible superposition states that have a different phase. Keep an eye on the dials representing the phase.'],
+      },
+    ],
+    door: { x: 925, y: 135, key: null, lock: [] },
+    deterministic: true, // H, H; H, X; H, Z, H: nothing need be left to chance
+    shortest: 0, // no fewest-gates star: the stars are the exit, no falls, and no luck
+    noLuck: true,
+    goal: 'Cross the three areas to the stairs.',
+    concept:
+      'Phase. |+> and |-> look the same, 50/50, but H turns |+> into 0 and |-> into 1. Z flips the phase (|+> to |->) without changing the odds, so H, then Z, then H adds up to an X.',
+    hints: [],
+    takeaway: 'Two superpositions with the same odds can differ in phase: H shows the difference. Z changes only the phase, so H, Z, H flips a platform with certainty.',
+  },
+  {
+    // Rotation: the R_y gate (written R with a subscript y), a reminder of SWAP, and a light.
+    id: 'story-rotation',
+    name: 'Rotation',
+    tag: 'Level 3',
+    title: ['LEVEL THREE', 'ROTATION'],
+    story: true,
+    gates: ['ry', 'swap'],
+    qubits: [
+      { id: 'A', init: '0', role: 'platform' },
+      { id: 'B', init: '0', role: 'platform' },
+      { id: 'C', init: '0', role: 'platform' },
+      { id: 'D', init: '0', role: 'platform' },
+    ],
+    spawn: { x: 16, y: 480 },
+    solids: [
+      { kind: 'ground', x: 0, y: 480, w: 140, h: 60 },
+      { kind: 'stand', x: 270, y: 340, w: 140, h: 14 }, // T2's platform
+      { kind: 'stand', x: 680, y: 215, w: 90, h: 14 }, // T3's platform
+      { kind: 'ground', x: 905, y: 125, w: 55, h: 415 }, // the stairs
+    ],
+    platforms: [
+      // A: eight R_y(pi/8) turns take it from 0 to 1, with certainty.
+      { q: 'A', x: 165, w: 80, y0: 500, y1: 400, need: 1 },
+      // B and C start |00> and must be |01>, and sit level, at the same two heights: lowered a
+      // 20 px step up from T2's platform, raised 60 above that (80 above T2's platform, still in
+      // reach). Way on: B lowered, then C raised, then T3's platform (45 up). T2 has R_y on B and
+      // SWAP: eight R_y on B, then SWAP. B raised is in reach from T2's platform too, but no use
+      // on its own (T3's platform is 160 px away from it) and C lowered is 105 below T3's platform
+      // (out of reach): ride raised B across in the SWAP instead, for the Qubit Rider star.
+      { q: 'B', x: 430, w: 90, y0: 320, y1: 260, need: 0 },
+      { q: 'C', x: 555, w: 90, y0: 320, y1: 260, need: 1 },
+      // D: under the light, which measures it 5.5 s into any superposition: eight R_y, quickly.
+      { q: 'D', x: 800, w: 80, y0: 285, y1: 165, need: 1 },
+    ],
+    lights: [{ x: 840, y: 40, angle: Math.PI / 2, spread: 0.2, range: 300, kind: 'normal', dwell: 5.5 }],
+    terminals: [
+      { id: 'T1', x: 92, y: 480, ops: [{ gate: 'ry', q: ['A'], angle: Math.PI / 8 }] },
+      { id: 'T2', x: 340, y: 340, ops: [{ gate: 'ry', q: ['B'], angle: Math.PI / 8 }, { gate: 'swap', q: ['B', 'C'] }] },
+      { id: 'T3', x: 735, y: 215, ops: [{ gate: 'ry', q: ['D'], angle: Math.PI / 8 }] },
+    ],
+    intercoms: [
+      {
+        id: 'I1',
+        x: 40,
+        y: 480,
+        zone: [0, 140],
+        lines: ['There’s more than just a 50/50 superposition to worry about. These platforms use the R_y operation, and you’ll need 8 of them if you want to be sure you’ve changed the platform.'],
+      },
+      {
+        id: 'I2',
+        x: 290,
+        y: 340,
+        zone: [270, 410],
+        lines: ['You’ll need to change the further platform, but can only use R_y on the closest one. Maybe the SWAP can help here?'],
+      },
+      {
+        id: 'I3',
+        x: 690,
+        y: 215,
+        zone: [680, 770],
+        lines: ['The emergency lights stayed on here. They’ll collapse your platform mid-operation if you aren’t careful. You’d better work fast!'],
+      },
+    ],
+    door: { x: 935, y: 125, key: null, lock: [] },
+    deterministic: true, // eight R_y on A; eight on B and SWAP; eight on D, quickly
+    shortest: 0, // no fewest-gates star: the stars are the exit, no falls, no luck, and Qubit Rider
+    noLuck: true,
+    riderStar: true,
+    goal: 'Cross the three areas to the stairs.',
+    concept:
+      'R_y turns a qubit part of the way round, from 0 towards 1, without measuring it. Each R_y(pi/8) here is a sixteenth of a full turn, so eight of them take 0 to 1 with certainty. A light watching a superposition measures it, so work fast under one.',
+    hints: [],
+    takeaway: 'Eight small R_y turns add up to a flip. SWAP moved a state to the platform you could not reach, and the light showed why a qubit should be left unwatched until it is done.',
+  },  {
+    // The last one-qubit level before the canister and controlled gates. The exit is above the
+    // entrance (as on Lights Out): climb right, then come back left along the top. The flashlight
+    // starts failing and dies a few steps in, so the first test has to be done without looking: H, Z, H on
+    // A (or let the lamp, which hangs from beneath the exit ledge, measure it, and retry). A spare
+    // battery waits at the far right. Work in progress: the rest is plain platforming for now, and
+    // the intercoms are still to come.
+    id: 'story-dark',
+    name: 'Alone in the Dark',
+    tag: 'Level 4',
+    title: ['LEVEL FOUR', 'ALONE IN THE DARK'],
+    story: true,
+    torch: 'low', // flickering: it gives out a few steps in (battery.diesAt)
+    gates: ['h', 'z', 'x', 'swap'],
+    qubits: [
+      { id: 'A', init: '0', role: 'platform' },
+      { id: 'B', init: '+', role: 'platform' },
+      { id: 'C', init: '+', role: 'platform' },
+      { id: 'D', init: '+', role: 'platform' },
+      { id: 'E', init: '+', role: 'platform' },
+      { id: 'L1', init: '0', role: 'door' },
+      { id: 'L2', init: '0', role: 'door' },
+      { id: 'L3', init: '0', role: 'door' },
+    ],
+    spawn: { x: 20, y: 480 },
+    solids: [
+      { kind: 'ground', x: 0, y: 480, w: 150, h: 60 }, // the entrance
+      { kind: 'stand', x: 0, y: 120, w: 430, h: 14 }, // the exit ledge, right above the entrance
+      { kind: 'stand', x: 330, y: 340, w: 130, h: 14 }, // T2's platform
+      { kind: 'ground', x: 800, y: 170, w: 160, h: 370 }, // the far wall: T3 and the spare battery
+    ],
+    platforms: [
+      // A starts 0 and needs 1, with only H and Z: H, Z, H. Lowered it is no use (20 px below the
+      // entrance floor); raised, T2's platform is in reach.
+      { q: 'A', x: 190, w: 80, y0: 500, y1: 400, need: 1 },
+      // B and C, level with each other, both raised are the way to the far wall: raised B is 90 px
+      // up from T2's platform, C level with it (105 px on), and the wall 80 px up and 55 px on from
+      // raised C. Lowered, either one leaves the next step out of reach. Both start |+>,
+      // and T2 has H on B, Z on C and SWAP: Z on C, SWAP, H on B, then the same again (six gates,
+      // the fewest). No flashlight needed.
+      { q: 'B', x: 480, w: 80, y0: 360, y1: 250, need: 1 },
+      { q: 'C', x: 665, w: 80, y0: 360, y1: 250, need: 1 },
+      // D and E, level with each other, both starting |+>. Lowered D is a 35 px step up from the
+      // wall; raised, 135 (out of reach); from raised C, lowered D is 115 up (out of reach too).
+      // Lowered E is a 15 px step up to the exit ledge, but E is too far from the wall to reach.
+      // So: look at D with the flashlight (the spare battery), X if it came up 1, stand on lowered D,
+      // and ride it across in the SWAP to E's place, by the exit.
+      { q: 'D', x: 710, w: 80, y0: 135, y1: 35, need: 0 },
+      { q: 'E', x: 470, w: 80, y0: 135, y1: 35, need: 0 },
+    ],
+    // The lamp hangs from beneath the exit ledge, its cone on A: H puts A in superposition and the
+    // lamp measures it after `dwell` seconds, so Z and the second H have to come quickly.
+    lights: [{ x: 230, y: 194, angle: Math.PI / 2, spread: 0.2, range: 330, kind: 'normal', dwell: 3 }],
+    terminals: [
+      { id: 'T1', x: 128, y: 480, ops: [{ gate: 'h', q: ['A'] }, { gate: 'z', q: ['A'] }] },
+      { id: 'T2', x: 420, y: 340, ops: [{ gate: 'h', q: ['B'] }, { gate: 'z', q: ['C'] }, { gate: 'swap', q: ['B', 'C'] }] },
+      { id: 'T3', x: 850, y: 170, ops: [{ gate: 'x', q: ['D'] }, { gate: 'swap', q: ['D', 'E'] }] },
+      // On the exit ledge: X on each of the lock's three lamps. The key is 101.
+      { id: 'T4', x: 290, y: 120, ops: [{ gate: 'x', q: ['L1'] }, { gate: 'x', q: ['L2'] }, { gate: 'x', q: ['L3'] }] },
+    ],
+    // The spare, at the far end of the wall, past T3.
+    battery: { x: 935, y: 170, diesAt: [45, 150], where: 'at the far right, on top of the wall' },
+    // One before each terminal, on the side the player comes from.
+    intercoms: [
+      {
+        id: 'I1',
+        x: 62, // close enough to the spawn point for H to reach it from there
+        y: 480,
+        zone: [45, 150], // a few steps in, where the flashlight gives out
+        lines: [
+          'Uh-oh, the flashlight is out. Try to make it to that battery on the other side.',
+          'You can use H and Z together to flip this platform, but do it fast before the light causes it to collapse.',
+        ],
+      },
+      { id: 'I2', x: 360, y: 340, zone: [330, 460], lines: ['You can only use H on the first platform and Z on the second. Try swapping between the two to flip both.'] },
+      { id: 'I3', x: 815, y: 170, zone: [800, 960], lines: ['Get that battery for your flashlight! Then collapse this platform and take it for a ride with SWAP!'] },
+      { id: 'I4', x: 340, y: 120, zone: [240, 430], lines: ['One more lock to get through. Use the terminal to flip the bits to match the key pattern ‘101’.'] },
+    ],
+    door: { x: 170, y: 120, key: '101', lock: ['L1', 'L2', 'L3'] },
+    decor: [{ type: 'entrance', x: 32, y: 480 }],
+    windows: { y: 175, xs: [320, 600] }, // below the top ledges
+    // D has to be looked at (the flashlight, then X if it came up 1), so the level cannot be
+    // solved without luck. Stars: the exit, no falls, and the fewest gates, 13 or fewer, however
+    // the measurements came out (`fewestAnyLuck`): H, Z, H on A; Z on C, SWAP, H on B, twice;
+    // X on D (if it came up 1) and SWAP; X on L1 and L3. A lucky A (one H, then the lamp finds it
+    // raised) saves two.
+    shortest: 13,
+    fewestAnyLuck: true,
+    goal: 'Climb to the exit, above the entrance.',
+    concept: '',
+    hints: [],
+    takeaway: '',
+  },
+  {
+    // Control: loosely based on The Sealed Canister. The canister qubit, CX and CZ, and the
+    // Professor in person: he waits at the start (he cannot go further without a flashlight), with
+    // the canister on the floor to his right. Talk to him and he hands it over; run past and you
+    // pick it up anyway. The intercoms still call him, but his words come straight from him.
+    id: 'story-control',
+    name: 'Control',
+    tag: 'Level 5',
+    title: ['LEVEL FIVE', 'CONTROL'],
+    story: true,
+    gates: ['x', 'h', 'cx', 'cz'],
+    qubits: [
+      { id: 'Q', init: '0', role: 'canister' }, // always first: the top line of the circuit
+      { id: 'A', init: '0', role: 'platform' },
+      { id: 'B', init: '+', role: 'platform' },
+      { id: 'L1', init: '0', role: 'door' },
+      { id: 'L2', init: '0', role: 'door' },
+      { id: 'L3', init: '0', role: 'door' },
+    ],
+    spawn: { x: 16, y: 450 },
+    solids: [
+      { kind: 'ground', x: 0, y: 450, w: 260, h: 90 }, // the Professor's floor, with T1
+      { kind: 'stand', x: 430, y: 330, w: 140, h: 14 }, // T2's platform
+      { kind: 'ground', x: 700, y: 200, w: 260, h: 340 }, // T3, the lock and the exit
+    ],
+    platforms: [
+      // A: X on Q, then CNOT Q to A, raises it (50 px up from the floor; lowered it is no use).
+      { q: 'A', x: 300, w: 80, y0: 520, y1: 400, need: 1 },
+      // B starts |+>: with Q in state 1, CZ flips its phase (|->), and H raises it.
+      { q: 'B', x: 610, w: 80, y0: 400, y1: 260, need: 1 },
+    ],
+    professor: { x: 120, y: 450 },
+    canister: { q: 'Q', x: 168, y: 450 }, // on the floor to the Professor's right
+    terminals: [
+      { id: 'T1', x: 235, y: 450, ops: [{ gate: 'x', q: ['Q'] }, { gate: 'cx', q: ['Q', 'A'] }] },
+      { id: 'T2', x: 530, y: 330, ops: [{ gate: 'x', q: ['Q'] }, { gate: 'h', q: ['B'] }, { gate: 'cz', q: ['Q', 'B'] }] },
+      {
+        id: 'T3',
+        x: 760,
+        y: 200,
+        ops: [{ gate: 'x', q: ['Q'] }, { gate: 'cx', q: ['Q', 'L1'] }, { gate: 'cx', q: ['Q', 'L2'] }, { gate: 'cx', q: ['Q', 'L3'] }],
+      },
+    ],
+    intercoms: [
+      // The Professor himself (`person`): H or Enter from beside him; with Automatic Hints on, he
+      // speaks as the player comes up on his left (`zone`), not when they are over him.
+      {
+        id: 'P',
+        x: 120,
+        y: 450,
+        zone: [74, 108],
+        person: true,
+        lines: [
+          'You made it! You’re halfway to the generator on the roof now.',
+          'I can’t go any further without a flashlight, but it’s dangerous to go alone. Here, take this!',
+          'This is your own quantum bit to carry with you. Some platforms can be controlled with it using control gates. Try it with the next platform.',
+        ],
+        gives: { at: 2, item: 'canister' }, // handed over with the third line
+      },
+      { id: 'I1', x: 205, y: 450, zone: [190, 260], lines: ['The platform will only flip if your qubit is in the state |1>. Try flipping your qubit and using it to control the platform.'] },
+      { id: 'I2', x: 455, y: 330, zone: [430, 570], lines: ['You can control more than just flips. Try using your qubit to control a phase shift on the platform, then use a Hadamard to go on your way.'] },
+      { id: 'I3', x: 725, y: 200, zone: [700, 960], lines: ['You can also use your qubit to control a lock. Make sure it’s in the |1> state to flip these bits!'] },
+    ],
+    door: { x: 925, y: 200, key: '011', lock: ['L1', 'L2', 'L3'] },
+    decor: [
+      { type: 'entrance', x: 32, y: 450 },
+      { type: 'candle', x: 88, y: 400 }, // the Professor's light
+    ],
+    // At the exit, before the end screen (the clock already stopped).
+    outro: { lines: ['Good luck, young scientist.', 'May the dice roll in your favour.'] },
+    deterministic: true,
+    // X on Q, CNOT Q to A; CZ, H on B; CNOT Q to L2 and L3.
+    shortest: 6,
+    goal: 'Cross the three areas to the exit.',
+    concept:
+      'Control. The canister holds your own qubit, Q. A controlled gate acts on its target only when the control is in state 1: CX flips it, CZ flips its phase.',
+    hints: [],
+    takeaway: 'Your qubit decided what happened to each platform and to the lock: a controlled gate only acts when its control is 1.',
+  },
+];
+
+// Bonus levels added after story mode (numbered on from BONUS_LEVELS in the lists). They take the
+// story levels' title card and design. Built for trying out new mechanics.
+//   playerQubit  the qubit that is the player (role 'player'): 0 the lower path, 1 the upper
+//   platforms[].entangle  stepping onto this platform while it is superposed entangles the player
+//              with it (CNOT platform to player) instead of measuring it: one of you lands on the
+//              raised outline and the other drops to the lowered one, and both move together
+//   haze       a haze over the screen, clear only around the player
+//   resetOnFall  a fall starts the level over (qubits and all), keeping lives and falls
+export const LATER_BONUS_LEVELS = [
+  {
+    id: 'two-body',
+    name: 'The Two Body Problem',
+    tag: 'Bonus Level 7',
+    title: ['BONUS LEVEL', 'THE TWO BODY PROBLEM'],
+    story: true,
+    torch: 'dead', // the flashlight is broken
+    lit: true, // the room is lit, but the haze hides all but what is near you
+    haze: true,
+    resetOnFall: true, // a fall starts the level over, A back in superposition
+    gates: [],
+    playerQubit: 'P',
+    qubits: [
+      { id: 'A', init: '+', role: 'platform' },
+      { id: 'P', init: '0', role: 'player' },
+    ],
+    spawn: { x: 30, y: 250 },
+    // Two identical paths, the lower one 160 px under the upper one.
+    solids: [
+      { kind: 'stand', x: 0, y: 250, w: 150, h: 14 }, // the way in, level with raised A
+      { kind: 'stand', x: 300, y: 250, w: 140, h: 14 },
+      { kind: 'stand', x: 300, y: 410, w: 140, h: 14 },
+      { kind: 'stand', x: 510, y: 230, w: 130, h: 14 },
+      { kind: 'stand', x: 510, y: 390, w: 130, h: 14 },
+      { kind: 'stand', x: 710, y: 250, w: 250, h: 14 }, // the upper path to the exit, under the light
+      { kind: 'stand', x: 710, y: 410, w: 250, h: 14 },
+      { kind: 'stand', x: 850, y: 330, w: 70, h: 14 }, // a step up from the lower path, past the light
+    ],
+    platforms: [
+      // A starts |+>: raised it is level with the way in, lowered it is the start of the lower path.
+      { q: 'A', x: 150, w: 100, y0: 410, y1: 250, need: 1, entangle: 'P' },
+    ],
+    // A yellow light over the upper path, near the end: it measures you (and so A) if one of you is
+    // under it. The upper path's floor keeps it off the lower path.
+    lights: [{ x: 790, y: 50, angle: Math.PI / 2, spread: 0.3, range: 220, kind: 'normal', dwell: 0.3 }],
+    terminals: [],
+    intercoms: [
+      {
+        id: 'I1',
+        x: 80,
+        y: 250,
+        zone: [0, 150],
+        lines: ['This floor seems different! You might have a hard time keeping track of yourself and could even end up as part of the superposition.'],
+      },
+    ],
+    door: { x: 925, y: 250, key: null, lock: [] },
+    decor: [{ type: 'entrance', x: 30, y: 250 }],
+    shortest: 0,
+    goal: 'Step onto the platform, then make your way to the exit on the upper path.',
+    concept:
+      'You can be in superposition too. Step onto a superposed platform and you become entangled with it: you are on the upper path when it is raised and on the lower path when it is lowered, both at once. A light on either of you, or one of you falling, measures you, and the platform with you.',
+    hints: [],
+    takeaway: 'You were entangled with the platform: two of you moved as one until a measurement picked one, and the platform went the same way.',
+  },
+];
+
+// Bonus levels: only in "Choose level", after the climb's floors and the terrace.
+export const BONUS_LEVELS = [
+  {
+    id: 'broken',
+    name: 'Broken Terminal',
+    tag: 'Bonus level 1',
+    gates: ['ry', 'h', 'cx'],
+    torch: 'dead',
+    qubits: [
+      { id: 'P', init: '0', role: 'platform' },
+      { id: 'A', init: '0', role: 'platform' },
+      { id: 'B', init: '0', role: 'platform' },
+    ],
+    spawn: { x: 30, y: 440 },
+    solids: [
+      { kind: 'ground', x: 0, y: 440, w: 150, h: 100 },
+      { kind: 'stand', x: 335, y: 340, w: 110, h: 14 },
+      { kind: 'ground', x: 730, y: 240, w: 230, h: 300 },
+    ],
+    platforms: [
+      { q: 'P', x: 200, w: 84, y0: 470, y1: 360, need: 1 },
+      { q: 'A', x: 500, w: 80, y0: 420, y1: 290, need: 1 },
+      { q: 'B', x: 640, w: 80, y0: 380, y1: 240, need: 1 },
+    ],
+    // A weak spare: from the ledge the beam reaches A, never B.
+    battery: { x: 350, y: 340, range: 170, where: 'on the middle ledge' },
+    terminals: [
+      { id: 'T1', x: 96, y: 440, ops: [], broken: { every: 1.5, ops: [{ gate: 'ry', q: ['P'], angle: Math.PI / 2 }] } },
+      {
+        id: 'T2',
+        x: 420,
+        y: 340,
+        ops: [],
+        broken: { every: 1.5, ops: [{ gate: 'h', q: ['A'] }, { gate: 'cx', q: ['A', 'B'] }, { gate: 'cx', q: ['A', 'B'] }, { gate: 'h', q: ['A'] }] },
+      },
+    ],
+    door: { x: 900, y: 240, key: null, lock: [] },
+    shortest: 0,
+    goal: 'Your flashlight is dead and both terminals here are broken, stuck in loops. Ride P up to the middle ledge, fit the spare battery there, then get A and B raised together to reach the exit.',
+    goalAfterBattery: 'Spare battery fitted, but it is weak: from this ledge the beam reaches A and not B. T2 keeps looping H, CNOT, CNOT, H. Get A and B raised together.',
+    concept:
+      'A broken terminal keeps applying its gates on a timer. RY(π/2) is a quarter turn, so P goes 0, superposed, 1, superposed and round again. T2\'s loop of H, CNOT, CNOT, H undoes itself every four steps, so on its own B never rises. A measurement breaks the loop: a CNOT that finds A a certain 1 copies that 1 onto B.',
+    hints: [
+      'T1 turns P a quarter turn every 1.5 seconds: lowered, superposed, raised, superposed. Jump on as it rises and get off onto the ledge before the next tick.',
+      'Pick up the battery on the ledge. It is weak: the beam reaches A but not B. Hold it on A while A is superposed until it collapses. If it reads 0, wait for the loop to make it superposed again, and look again.',
+      'With A a certain 1, the loop leaves it raised except for one tick (between the two H gates), and raises B for one tick (1.5 seconds), right after the CNOT. Stand on raised A, watch T2\'s screen, and jump to B as it rises. If A is only raised between the two Hs and B never rises, A was caught in the wrong part of the loop: look at it again while it is superposed.',
+    ],
+    takeaway:
+      'Left alone, H, CNOT, CNOT, H took A and B round in a loop that never left B certain. Your look made A an ordinary 1, and from then on each CNOT copied it onto B: a measurement changed what the same gates did.',
+  },
+  {
+    id: 'shuffle',
+    name: 'SWAP Shuffle',
+    tag: 'Bonus level 2',
+    gates: ['x', 'swap'],
+    qubits: [
+      { id: 'A', init: '0', role: 'platform' },
+      { id: 'B', init: '0', role: 'platform' },
+      { id: 'C', init: '0', role: 'platform' },
+    ],
+    spawn: { x: 30, y: 440 },
+    solids: [
+      { kind: 'ground', x: 0, y: 440, w: 150, h: 100 },
+      { kind: 'ground', x: 550, y: 220, w: 410, h: 320 },
+    ],
+    platforms: [
+      { q: 'A', x: 160, w: 80, y0: 450, y1: 330, need: 0 },
+      { q: 'B', x: 290, w: 80, y0: 470, y1: 370, need: 1 },
+      { q: 'C', x: 420, w: 80, y0: 470, y1: 290, need: 1 },
+    ],
+    terminals: [
+      // delay 0: these SWAPs send the platforms off at once, without a countdown.
+      { id: 'T1', x: 96, y: 440, ops: [{ gate: 'x', q: ['A'] }, { gate: 'swap', q: ['A', 'B'], delay: 0 }, { gate: 'swap', q: ['B', 'C'], delay: 0 }] },
+    ],
+    door: { x: 900, y: 220, key: null, lock: [] },
+    deterministic: true, // can be solved with nothing left to chance
+    shortest: 5,
+    goal: 'A, B and C start lowered: 0 0 0. You need A lowered and B and C raised, 0 1 1, to cross to the exit. T1 has X on A and two SWAPs, nothing else.',
+    concept:
+      'SWAP exchanges the states of two qubits: here the two platforms trade places. With X only on A, the way to set B and C is to make a 1 on A and pass it down the line. These are ordinary bits being shuffled: no superposition, no measurement.',
+    hints: [
+      'X raises A. SWAP A and B then moves that 1 over to B and brings B\'s 0 back to A.',
+      'You need two 1s. The 1 on B has to move on to C before you make the next one on A and pass it to B.',
+      'X, SWAP A and B, X, SWAP B and C, SWAP A and B: five gates, and the platforms read 0 1 1.',
+    ],
+    takeaway:
+      'SWAP moved each 1 you made without copying it, so two Xs were enough for two 1s. Here the bits were ordinary ones; in Bonus level 3 the same gate carries a superposition across the lab.',
+  },
+  {
+    id: 'channel',
+    name: 'Quantum Communication',
+    tag: 'Bonus level 3',
+    gates: ['h', 'swap', 'z', 'x'],
+    torchOff: true,
+    qubits: [
+      { id: 'Q', init: '0', role: 'platform' },
+      { id: 'R', init: '0', role: 'platform' },
+      { id: 'S', init: '0', role: 'platform' },
+    ],
+    spawn: { x: 30, y: 450 },
+    solids: [
+      { kind: 'ground', x: 0, y: 450, w: 150, h: 90 },
+      { kind: 'ground', x: 810, y: 450, w: 150, h: 90 },
+      { kind: 'stand', x: 820, y: 270, w: 140, h: 14 },
+    ],
+    platforms: [
+      { q: 'Q', x: 160, w: 80, y0: 455, y1: 360, need: 1 },
+      { q: 'R', x: 720, w: 80, y0: 455, y1: 360, need: 1 },
+      { q: 'S', axis: 'x', x0: 235, x1: 420, y: 230, w: 110, need: 1 },
+    ],
+    lights: [{ x: 475, y: 70, angle: Math.PI / 2, spread: 0.3, range: 430, kind: 'normal' }],
+    terminals: [
+      { id: 'T1', x: 100, y: 450, ops: [{ gate: 'h', q: ['Q'] }, { gate: 'swap', q: ['Q', 'R'] }, { gate: 'z', q: ['R'] }, { gate: 'x', q: ['S'] }] },
+      // On Bob's side, under the exit: a SWAP to send a platform back, so a player left there can get home.
+      { id: 'T2', x: 880, y: 450, ops: [{ gate: 'swap', q: ['Q', 'R'] }] },
+    ],
+    decor: [
+      { type: 'sign', x: 16, y: 120, lines: ['ALICE'] },
+      { type: 'sign', x: 846, y: 120, lines: ['BOB'] },
+    ],
+    door: { x: 900, y: 270, key: null, lock: [] },
+    deterministic: true, // can be solved with nothing left to chance
+    shortest: 7,
+    bonus: {
+      sequences: [{ q: 'Q', gates: ['h', 'swap', 'swap', 'h'], value: 1, untouched: true }],
+      text: 'Built an X from H, Z, H with nothing seeing the qubit on the way',
+    },
+    goal: 'Send Q\'s state across to Bob\'s platform R and back so that it comes home as 1, then ride it over to the exit above Bob.',
+    concept:
+      'SWAP trades the states of two qubits: here the platforms Q and R change places, so a state really crosses the room. Any light on the way is a measurement, the way quantum key distribution spots an eavesdropper. H, then Z, then H adds up to an X, but only if nothing looks at the qubit in between.',
+    hints: [
+      'Z at T1 acts on R, over on Bob\'s side, and R is a plain 0, so on its own Z does nothing. SWAP sends Q\'s state over to R\'s place (and R\'s back): watch the arrows, then the platforms trade places.',
+      'The backup light in the middle sees any superposition crossing under it. X at T1 slides the shield S under the light. Your own flashlight would see it too: do not shine it.',
+      'With the shield in place: H, SWAP, Z, SWAP, H makes Q a certain 1. Then SWAP once more and jump onto the raised platform before it leaves: it carries you to Bob\'s side, under the exit. Stuck down on Bob\'s side? T2 there swaps Q and R back, so you can ride home.',
+    ],
+    takeaway:
+      'The light in the middle was an eavesdropper. With the channel shielded, your state crossed the room, picked up Bob\'s Z and came back, and H, Z, H made an X.',
+  },
+  {
+    id: 'channel-emergency',
+    name: 'Emergency Channel',
+    tag: 'Bonus level 4',
+    gates: ['h', 'swap', 'z', 'x'],
+    torchOff: true,
+    qubits: [
+      { id: 'Q', init: '0', role: 'platform' },
+      { id: 'R', init: '0', role: 'platform' },
+      // The emergency light damps whatever is not certainly 0, so here the shield blocks
+      // the light in state 0, and starts in state 1, parked out of the light.
+      { id: 'S', init: '1', role: 'platform' },
+    ],
+    spawn: { x: 30, y: 450 },
+    solids: [
+      { kind: 'ground', x: 0, y: 450, w: 150, h: 90 },
+      { kind: 'ground', x: 810, y: 450, w: 150, h: 90 },
+      { kind: 'stand', x: 820, y: 270, w: 140, h: 14 },
+    ],
+    platforms: [
+      { q: 'Q', x: 160, w: 80, y0: 455, y1: 360, need: 1 },
+      { q: 'R', x: 720, w: 80, y0: 455, y1: 360, need: 1 },
+      { q: 'S', axis: 'x', x0: 420, x1: 235, y: 230, w: 110, need: 0 },
+    ],
+    lights: [{ x: 475, y: 70, angle: Math.PI / 2, spread: 0.3, range: 430, kind: 'emergency' }],
+    terminals: [
+      { id: 'T1', x: 100, y: 450, ops: [{ gate: 'h', q: ['Q'] }, { gate: 'swap', q: ['Q', 'R'] }, { gate: 'z', q: ['R'] }, { gate: 'x', q: ['S'] }] },
+      // On Bob's side, under the exit: a SWAP to send a platform back, so a player left there can get home.
+      { id: 'T2', x: 880, y: 450, ops: [{ gate: 'swap', q: ['Q', 'R'] }] },
+    ],
+    decor: [
+      { type: 'sign', x: 16, y: 120, lines: ['ALICE'] },
+      { type: 'sign', x: 846, y: 120, lines: ['BOB'] },
+    ],
+    door: { x: 900, y: 270, key: null, lock: [] },
+    deterministic: true, // can be solved with nothing left to chance
+    shortest: 7,
+    bonus: {
+      sequences: [{ q: 'Q', gates: ['h', 'swap', 'swap', 'h'], value: 1, untouched: true }],
+      text: 'Built an X from H, Z, H with nothing seeing the qubit on the way',
+    },
+    goal: 'The same channel, but the backup light is an emergency one. Make Q a certain 1 by way of Bob\'s Z, then ride it over to the exit above Bob.',
+    concept:
+      'An emergency light does not just look: it drains a qubit to its ground state, 0, whatever it was. That is amplitude damping, the way a real qubit loses its energy to its surroundings. Unshielded, any crossing comes out as 0, even the raised platform you ride at the end.',
+    hints: [
+      'SWAP sends Q\'s state to Bob\'s side, where Z at T1 can reach it, and brings R\'s state back. The platforms trade places under the light.',
+      'The red light damps whatever crosses under it to 0. X at T1 slides the shield S under the light (this shield blocks it as 0).',
+      'With the shield in place: H, SWAP, Z, SWAP, H, then SWAP once more and jump onto the raised platform to ride it to Bob\'s side. Stuck down on Bob\'s side? T2 there swaps Q and R back, so you can ride home.',
+    ],
+    takeaway:
+      'The emergency light was not an eavesdropper but a drain: it pulled everything down to 0. Real qubits leak their energy the same way, which is why they have to be shielded from their surroundings.',
+  },
+  {
+    id: 'decoherence',
+    name: 'Decoherence Time',
+    tag: 'Bonus level 5',
+    gates: ['h', 'z', 'cz'],
+    qubits: [
+      { id: 'P', init: '0', role: 'platform' },
+      { id: 'A', init: '0', role: 'platform' },
+      { id: 'B', init: '0', role: 'platform' },
+    ],
+    spawn: { x: 40, y: 440 },
+    solids: [
+      { kind: 'ground', x: 0, y: 440, w: 150, h: 100 },
+      { kind: 'stand', x: 335, y: 340, w: 110, h: 14 },
+      { kind: 'ground', x: 760, y: 160, w: 200, h: 380 },
+    ],
+    platforms: [
+      { q: 'P', x: 200, w: 84, y0: 505, y1: 395, need: 1 },
+      { q: 'A', x: 490, w: 80, y0: 340, y1: 220, need: 0 },
+      { q: 'B', x: 620, w: 80, y0: 430, y1: 250, need: 1 },
+    ],
+    lights: [
+      { x: 242, y: 70, angle: Math.PI / 2, spread: 0.34, range: 480, kind: 'weak' },
+      { x: 595, y: 40, angle: Math.PI / 2, spread: 0.55, range: 470, kind: 'weak' },
+    ],
+    terminals: [
+      { id: 'T1', x: 96, y: 440, ops: [{ gate: 'h', q: ['P'] }, { gate: 'z', q: ['P'] }] },
+      { id: 'T2', x: 392, y: 340, ops: [{ gate: 'h', q: ['A'] }, { gate: 'z', q: ['A'] }, { gate: 'h', q: ['B'] }, { gate: 'cz', q: ['A', 'B'] }] },
+    ],
+    door: { x: 900, y: 160, key: null, lock: [] },
+    noLuck: true, // beat the faulty lights to every superposition, and nothing is left to chance
+    deterministic: true, // can be solved with nothing left to chance
+    shortest: 12,
+    goal: 'Raise P to reach the middle, then set A lowered and B raised to cross to the exit. Faulty lights hang over every platform: each superposition has only a few seconds.',
+    concept:
+      'Decoherence: a qubit cannot stay in superposition for ever, because its surroundings keep looking at it. The faulty lights here are slow, but every superposition you make has a deadline, even while you work at a terminal. CZ applies Z to one qubit when the other is 1.',
+    hints: [
+      'The faulty lights take a few seconds to collapse a superposition, but they always get there. Plan your gates, then apply them quickly.',
+      'At T1, H, Z, H on P is an X: three gates before the light catches P. (A lucky collapse to 1 also works.)',
+      'At T2, A must end lowered and B raised. B only flips through H, Z, H, and its Z can only come from CZ, which needs A in state 1.',
+      'The full recipe at T2: H, Z, H on A (now 1); H on B; CZ; H on B (now 1); H, Z, H on A (back to 0).',
+    ],
+    takeaway:
+      'Every superposition here had a deadline, set by the faulty lights. Real qubits have one too, called the decoherence time, and a quantum computer has to finish its gates inside it.',
+  },
+  {
+    id: 'rabi',
+    name: 'The Watched Qubit',
+    tag: 'Bonus level 6',
+    gates: ['ry', 'x'],
+    torchOff: true,
+    qubits: [
+      { id: 'P', init: '0', role: 'platform' },
+      { id: 'A', init: '0', role: 'platform' },
+      { id: 'B', init: '0', role: 'platform' },
+      { id: 'S', init: '0', role: 'platform' },
+    ],
+    spawn: { x: 40, y: 440 },
+    solids: [
+      { kind: 'ground', x: 0, y: 440, w: 150, h: 100 },
+      { kind: 'stand', x: 335, y: 360, w: 110, h: 14 },
+      { kind: 'ground', x: 760, y: 180, w: 200, h: 360 },
+    ],
+    platforms: [
+      { q: 'P', x: 200, w: 84, y0: 445, y1: 320, need: 0 },
+      { q: 'A', x: 490, w: 80, y0: 360, y1: 240, need: 0 },
+      { q: 'B', x: 620, w: 80, y0: 450, y1: 270, need: 1 },
+      // The shield: parked out of the way, and fast, so that it cuts A's and B's waves together.
+      { q: 'S', axis: 'x', x0: 240, x1: 478, y: 150, w: 234, need: 1, speed: 1000, steady: true },
+    ],
+    cavities: [
+      { x: 200, w: 84, y: 490, to: 300, dir: 'up', rate: Math.PI / 2 },
+      { x: 482, w: 226, y: 75, to: 485, dir: 'down', rate: Math.PI / 2 },
+    ],
+    terminals: [
+      { id: 'T1', x: 96, y: 440, ops: [{ gate: 'ry', q: ['B'], angle: Math.PI / 2 }] },
+      { id: 'T2', x: 392, y: 360, ops: [{ gate: 'x', q: ['S'] }] },
+    ],
+    door: { x: 900, y: 180, key: null, lock: [] },
+    shortest: 3,
+    goal: 'Freeze P lowered and climb on, then get A lowered and B raised at the same moment to cross to the exit.',
+    concept:
+      'Rabi oscillation: the waves from a cavity turn a qubit round and round, 0, then +, then 1, then -, then 0 again. Watching stops it, the quantum watchdog (or Zeno) effect: a qubit that is lit, or stood on, is being measured all the time, so it cannot turn. Look away and it carries on from where it was.',
+    hints: [
+      'P never stops turning while nothing watches it. Shine the flashlight (F) on P as it comes down to lowered: it freezes where it is, and stays put while it is lit or while you stand on it.',
+      'A and B turn together, so they would freeze as 0 0 or 1 1. Before you cross, Ry(pi/2) twice at T1 puts B half a turn ahead of A: whenever A is 0, B is 1.',
+      'At T2, X slides the shield into the waves and freezes A and B together. Do it as A comes down to lowered, then light them up and cross.',
+    ],
+    takeaway:
+      'The cavity kept the qubits turning, and only being watched stopped them. Measured often enough, a qubit cannot change at all: physicists call that the quantum Zeno effect, after the arrow paradox.',
+  },
+];
+
 // A floor without `rooms` is a single room made of its own top-level fields.
 export function roomsOf(level) {
   return level.rooms || [{ id: 'main', name: level.name, ...level }];
@@ -450,10 +1412,14 @@ export const ROLE_NAME = {
   sealed: 'sealed qubit',
   box: 'atom in the box',
   door: 'lock lamp',
+  beast: 'mutated cat',
+  player: 'you',
 };
 
 // What 0 and 1 mean for each role, in words.
 export const ROLE_WORDS = {
   platform: ['lowered', 'raised'],
   box: ['alive', 'dead'],
+  beast: ['cute', 'monster'],
+  player: ['on the lower path', 'on the upper path'],
 };

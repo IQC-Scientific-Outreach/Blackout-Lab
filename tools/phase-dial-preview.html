@@ -1,0 +1,927 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- A stand-alone preview of the phase dial and the entanglement display, for reviewing the
+     design outside the game. Open it in a browser; it needs nothing else. Not part of the build. -->
+<title>Platform Phase Markers</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Big+Shoulders+Display:wght@700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: a lab bench of controls (left, sticky on wide screens) drives one two-qubit state; the four entanglement views and the panel mock-up are drawn from it on the right. Single dark theme on purpose: it is the game's look. */
+:root {
+  --night: #070b14;
+  --panel: #0e1626;
+  --panel-2: #152036;
+  --line: #2a3a58;
+  --ink: #dbe7f5;
+  --dim: #9db0c9;
+  --torch: #ffd98a;
+  --qubit: #5ee6ff;
+  --link: #ff8adf;
+  --zero: #8fb3ff;
+  --ok: #7dffa8;
+  --bad: #ff8585;
+  --sign: 'Big Shoulders Display', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif;
+  --body: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+body { background: var(--night); color: var(--ink); font: 16px/1.55 var(--body); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--night); }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 28px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 24px; }
+h1, h2, h3 { font-family: var(--sign); font-weight: 800; letter-spacing: 0.01em; margin: 0; text-wrap: balance; line-height: 1.05; }
+h1 { font-size: clamp(40px, 7vw, 62px); }
+h2 { font-size: 28px; }
+h3 { font-size: 24px; }
+p { margin: 0; max-width: 70ch; }
+.eyebrow { font: 700 12px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--qubit); }
+.lede { display: grid; gap: 10px; }
+.lede p { color: var(--dim); }
+.lede strong { color: var(--ink); }
+
+.layout { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* The bench */
+.bench { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 14px; }
+@media (max-width: 900px) { .bench { position: static; } }
+.group { display: grid; gap: 7px; }
+.label { font: 700 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.qname { font: 700 13px var(--mono); color: var(--qubit); width: 18px; }
+button, select { font: 700 13px var(--mono); color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; cursor: pointer; }
+button:hover, select:hover { border-color: var(--dim); }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--torch); outline-offset: 2px; }
+button.look { color: var(--night); background: var(--torch); border-color: var(--torch); }
+button.damp { border-color: var(--bad); color: var(--bad); }
+button[aria-pressed="true"] { background: var(--link); border-color: var(--link); color: var(--night); }
+button.preset { font-weight: 500; }
+button.preview { border-style: dashed; color: var(--dim); }
+select { width: 100%; cursor: pointer; }
+.state { font: 700 15px var(--mono); color: var(--qubit); overflow-wrap: anywhere; }
+.trail { font: 500 12px var(--mono); color: var(--dim); overflow-wrap: anywhere; max-height: 5.2em; overflow: auto; }
+.hint { font-size: 13px; color: var(--dim); }
+
+/* Views */
+.views { display: grid; gap: 18px; min-width: 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 9px; align-content: start; min-width: 0; }
+canvas { width: 100%; max-width: 100%; aspect-ratio: 7 / 4; background: #0a1120; border-radius: 6px; display: block; }
+.card p { font-size: 15px; }
+
+/* Panel mock-up, as in the game's rack */
+.rack { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 8px; }
+.rack h3 { font: 700 12px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+.prob-row { display: grid; grid-template-columns: 36px 22px minmax(0, 1fr) 120px; gap: 8px; align-items: center; }
+.rack.no-phase .prob-row { grid-template-columns: 36px minmax(0, 1fr) 120px; }
+.rack.no-phase .phase-dial { display: none; }
+.q-chip { font: 700 12px var(--mono); text-align: center; padding: 2px 0; border-radius: 4px; border: 1px solid var(--line); }
+.track { display: flex; height: 14px; border-radius: 3px; overflow: hidden; background: var(--panel-2); border: 1px solid var(--line); }
+.seg0 { background: var(--zero); } .seg1 { background: var(--torch); } .segj { background: var(--link); }
+.prob-row.is-superposed .track { border-color: var(--qubit); border-style: dashed; }
+.prob-row.is-entangled .track { border-color: var(--link); border-style: dashed; }
+.prob-text { font: 500 11px var(--mono); font-variant-numeric: tabular-nums; color: var(--dim); white-space: pre; }
+.phase-dial { width: 22px; height: 22px; display: block; }
+.phase-dial .face { fill: var(--panel-2); stroke: var(--line); stroke-width: 1.5; }
+.prob-row.is-superposed .phase-dial .face { stroke: var(--qubit); }
+.prob-row.is-entangled .phase-dial .face { stroke: var(--link); }
+.phase-dial .ticks { stroke: var(--dim); stroke-width: 1.2; fill: none; }
+.phase-dial .half { fill: #a78bfa; }
+.phase-dial .hand { stroke: var(--torch); stroke-width: 2; }
+.joint { border: 1px dashed var(--link); border-radius: 8px; padding: 8px 10px; display: grid; gap: 5px; }
+.joint-title { font: 700 12px var(--mono); color: var(--link); }
+.joint-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 46px; gap: 8px; align-items: center; font: 500 12px var(--mono); }
+
+.solo-card canvas { max-width: 520px; margin: 0 auto; }
+.settings { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.settings select { width: auto; min-width: 150px; }
+.slider { display: inline-flex; align-items: center; gap: 8px; }
+.slider input { accent-color: var(--torch); width: 140px; }
+.slider output { font: 700 12px var(--mono); color: var(--ink); min-width: 4.5em; font-variant-numeric: tabular-nums; }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+.note { border-left: 2px solid var(--qubit); padding: 2px 0 2px 12px; min-width: 0; }
+.note b { display: block; font-size: 15px; }
+.note span { color: var(--dim); font-size: 15px; }
+</style>
+
+<div class="wrap">
+  <header class="lede">
+    <span class="eyebrow">Blackout Lab · phase dial and entanglement views</span>
+    <h1>Platform Phase Markers</h1>
+    <p>One platform, <strong>C</strong>, then two, <strong>A</strong> and <strong>B</strong>, with every gate the game uses. The <strong>phase dial</strong> sits between each superposed platform's outlines and beside each bar in the panel: its angle is the phase (12 o'clock +, 6 o'clock −), its length how far from certain the state is.</p>
+    <p>Entangle A and B (H on A, then CNOT A→B, or a preset). Each dial then fills half in purple: A, first in the circuit, its top half; B the half facing where it would point if A were found at +X (top for agree, bottom for disagree, right or left for X with Y). Pink threads show the correlations in heights: outline to outline, or outline to the other dial where X goes with Z. Turn on the Rabi drive to watch a hand shrink through |1⟩ and come back pointing the other way.</p>
+    <p><strong>Fade</strong> (set "Phase on the platforms" above) shows phase without a dial: a superposed platform's two dashed outlines shift between two colours you choose (Fade 1 and Fade 2; Off fades to nothing), together for +X, in turn for −X, a quarter beat apart for +Y and −Y. How far they shift is the qubit's coherence: fully for any one-qubit superposition, not at all for a qubit entangled to the full, which on its own is a mixture. A partly entangled qubit shifts part way only if it keeps some coherence: "Partly entangled (CZ)" does, while "Partly entangled" (cos(π/8)|00⟩ + sin(π/8)|11⟩) leaves each qubit an 85/15 mixture with none, so it stays at its resting colour.</p>
+  </header>
+
+  <div class="settings">
+    <label class="label" for="phase-display">Phase on the platforms</label>
+    <select id="phase-display">
+      <option value="dial" selected>Dial</option>
+      <option value="fade">Fade</option>
+      <option value="both">Both</option>
+      <option value="neither">Neither</option>
+    </select>
+    <label class="label" for="panel-dial">Dial in the side panel</label>
+    <select id="panel-dial">
+      <option value="on" selected>On</option>
+      <option value="off">Off</option>
+    </select>
+    <label class="label" for="fade-hz">Fade rate</label>
+    <span class="slider"><input type="range" id="fade-hz" min="0.2" max="3" step="0.1" value="1"><output id="fade-hz-out" for="fade-hz">1.0 Hz</output></span>
+    <label class="label" for="fade-1">Fade 1</label>
+    <select id="fade-1">
+      <option value="off">Off (transparent)</option>
+      <option value="blue" selected>Blue (superposition)</option>
+      <option value="white">White</option>
+      <option value="yellow">Yellow (state 1, the flashlight)</option>
+      <option value="zero">Pale blue (state 0)</option>
+      <option value="purple">Purple (entanglement half)</option>
+      <option value="pink">Pink (entanglement threads)</option>
+      <option value="green">Green (success)</option>
+      <option value="steel">Steel (rails)</option>
+      <option value="red">Red (emergency light)</option>
+      <option value="orange">Orange</option>
+      <option value="amber">Amber (hazard stripes)</option>
+      <option value="teal">Teal (terminal screens)</option>
+      <option value="lilac">Lilac (RY gate)</option>
+    </select>
+    <label class="label" for="fade-2">Fade 2</label>
+    <select id="fade-2">
+      <option value="off">Off (transparent)</option>
+      <option value="blue">Blue (superposition)</option>
+      <option value="white" selected>White</option>
+      <option value="yellow">Yellow (state 1, the flashlight)</option>
+      <option value="zero">Pale blue (state 0)</option>
+      <option value="purple">Purple (entanglement half)</option>
+      <option value="pink">Pink (entanglement threads)</option>
+      <option value="green">Green (success)</option>
+      <option value="steel">Steel (rails)</option>
+      <option value="red">Red (emergency light)</option>
+      <option value="orange">Orange</option>
+      <option value="amber">Amber (hazard stripes)</option>
+      <option value="teal">Teal (terminal screens)</option>
+      <option value="lilac">Lilac (RY gate)</option>
+    </select>
+    <label class="label" for="fade-rest">Resting colour (no coherence)</label>
+    <select id="fade-rest">
+      <option value="one" selected>Fade 1</option>
+      <option value="mid">Halfway</option>
+      <option value="two">Fade 2</option>
+    </select>
+    <label class="label"><input type="checkbox" id="fade-even" checked> Even brightness</label>
+    <label class="label" for="fade-depth">Fade: how far to Fade 2</label>
+    <span class="slider"><input type="range" id="fade-depth" min="0.2" max="1" step="0.05" value="0.85"><output id="fade-depth-out" for="fade-depth">85%</output></span>
+    <label class="label" for="gate-layout">Gate layout, with a platform dial</label>
+    <select id="gate-layout">
+      <option value="beside" selected>Beside the dial (right)</option>
+      <option value="replace">In place of the dial</option>
+      <option value="above">Above the dial</option>
+      <option value="over">Over the dial (dial dimmed)</option>
+    </select>
+    <label class="label" for="phase-size">Phase dial size (platforms)</label>
+    <select id="phase-size">
+      <option value="off">Off</option>
+      <option value="medium" selected>Medium</option>
+      <option value="large">Large</option>
+    </select>
+  </div>
+
+  <h2>One platform</h2>
+  <div class="layout">
+    <section class="bench" aria-label="Gates for platform C">
+      <div class="group">
+        <span class="label">State</span>
+        <span class="state" id="solo-ket" aria-live="polite">|0⟩</span>
+      </div>
+      <div class="group">
+        <span class="label">Gates</span>
+        <div class="row" id="solo-gates"><span class="qname">C</span></div>
+      </div>
+      <div class="group">
+        <span class="label">Rabi drive (a cavity)</span>
+        <div class="row"><button type="button" id="solo-rabi" aria-pressed="false">C: off</button></div>
+      </div>
+      <div class="group">
+        <span class="label">Gates so far</span>
+        <span class="trail" id="solo-trail">|0⟩</span>
+      </div>
+    </section>
+    <div class="views">
+ <article class="card solo-card">
+        <canvas id="solo-canvas" role="img" aria-label="Platform C with its phase dial"></canvas>
+      </article>
+      <section class="rack" id="solo-rack" aria-label="Panel mock-up for C">
+        <h3>Probabilities</h3>
+        <div id="solo-rows"></div>
+      </section>
+    </div>
+  </div>
+
+  <h2>Two platforms</h2>
+  <div class="layout">
+    <section class="bench" aria-label="Gates and settings">
+      <div class="group">
+        <span class="label">State (A then B)</span>
+        <span class="state" id="ket" aria-live="polite">|00⟩</span>
+      </div>
+      <div class="group" aria-label="One-qubit gates">
+        <span class="label">One-qubit gates</span>
+        <div class="row" data-q="0"><span class="qname">A</span></div>
+        <div class="row" data-q="1"><span class="qname">B</span></div>
+        <span class="hint">The dashed S is a preview only: the game has no S gate, so its hands only ever point up or down.</span>
+      </div>
+      <div class="group">
+        <span class="label">Two-qubit gates</span>
+        <div class="row">
+          <button type="button" data-two="cxab" title="CNOT: A controls, B is the target">CX A→B</button>
+          <button type="button" data-two="cxba" title="CNOT: B controls, A is the target">CX B→A</button>
+          <button type="button" data-two="cz" title="Z on both when both are 1">CZ</button>
+          <button type="button" data-two="swap" title="The platforms trade states">SWAP</button>
+        </div>
+      </div>
+      <div class="group">
+        <span class="label">Rabi drive (a cavity)</span>
+        <div class="row">
+          <button type="button" id="rabi-0" aria-pressed="false">A: off</button>
+          <button type="button" id="rabi-1" aria-pressed="false">B: off</button>
+        </div>
+        <span class="hint">RY turning steadily, one full turn every 4 s.</span>
+      </div>
+      <div class="group">
+        <span class="label">Start from</span>
+        <div class="row">
+          <button type="button" class="preset" data-preset="00">|00⟩</button>
+          <button type="button" class="preset" data-preset="phi+">Φ+</button>
+          <button type="button" class="preset" data-preset="phi-">Φ−</button>
+          <button type="button" class="preset" data-preset="psi+">Ψ+</button>
+          <button type="button" class="preset" data-preset="psi-">Ψ−</button>
+          <button type="button" class="preset" data-preset="hphi" title="Φ+, then H on A: A's X goes with B's Z">Φ+ then H(A)</button>
+          <button type="button" class="preset" data-preset="part" title="cos(π/8)|00⟩ + sin(π/8)|11⟩: partly entangled, with no coherence left in either qubit on its own">Partly entangled</button>
+          <button type="button" class="preset" data-preset="partcz" title="H on A, RY(π/4) on B, then CZ: partly entangled, with some coherence left in each qubit">Partly entangled (CZ)</button>
+        </div>
+      </div>
+      <div class="group">
+        <span class="label">Gates so far</span>
+        <span class="trail" id="trail">|00⟩</span>
+      </div>
+    </section>
+
+    <div class="views">
+      <article class="card solo-card">
+        <canvas id="pair-canvas" role="img" aria-label="Platforms A and B with their phase dials and entanglement"></canvas>
+      </article>
+      <section class="rack" id="rack" aria-label="Panel mock-up">
+        <h3>Probabilities</h3>
+        <div id="rows"></div>
+        <div id="joint"></div>
+      </section>
+    </div>
+  </div>
+
+  <section class="lede" aria-labelledby="notes-h">
+    <h2 id="notes-h">How the dial behaves</h2>
+    <div class="notes">
+      <div class="note"><b>Still between gates</b><span>Nothing turns while nothing acts on the qubit. A gate changes it at once; only a drive (Rabi) moves it steadily.</span></div>
+      <div class="note"><b>Gone when certain</b><span>A platform in exactly 0 or 1 has no dial. A driven platform passing through keeps it for 0.35 s.</span></div>
+      <div class="note"><b>Half-filled when entangled</b><span>A maximally entangled qubit has no state of its own, so no hand. Its purple half shows what it shares, on the platform and in the panel.</span></div>
+      <div class="note"><b>Same in the panel</b><span>The panel's dial reads the same; a certain qubit's dial is empty.</span></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  // ---- two qubits: four complex amplitudes ---------------------------------------------------
+  // Index k = 2·A + B, so 0 = |00>, 1 = |01> (A 0, B 1), 2 = |10>, 3 = |11>. Every gate in the
+  // game is real; S (preview only) is the one that makes amplitudes complex.
+  const R = Math.SQRT1_2;
+  let re = [1, 0, 0, 0], im = [0, 0, 0, 0];
+  let trail = ['|00⟩'];
+  const rabi = [false, false];
+  const RABI_RATE = (2 * Math.PI) / 4; // radians a second: one full turn in 4 s
+  const DIAL_HOLD = 0.35;
+  const hold = [0, 0];
+  const NAMES = ['A', 'B'];
+  const bitOf = (k, q) => (q === 0 ? (k >> 1) & 1 : k & 1);
+  const maskOf = (q) => (q === 0 ? 2 : 1);
+  const amp2 = (k) => re[k] * re[k] + im[k] * im[k];
+  const re0 = () => re.slice(), im0 = () => im.slice();
+
+  // A real 2x2 gate [m00, m01, m10, m11] on qubit q.
+  function one(q, m) {
+    const mask = maskOf(q);
+    for (let k = 0; k < 4; k += 1) {
+      if (k & mask) continue;
+      const j = k | mask;
+      const [ar, ai, br, bi] = [re[k], im[k], re[j], im[j]];
+      re[k] = m[0] * ar + m[1] * br; im[k] = m[0] * ai + m[1] * bi;
+      re[j] = m[2] * ar + m[3] * br; im[j] = m[2] * ai + m[3] * bi;
+    }
+  }
+  // S: i on the |1> part of qubit q (a quarter turn of phase).
+  function sGate(q) {
+    for (let k = 0; k < 4; k += 1) if (bitOf(k, q)) [re[k], im[k]] = [-im[k], re[k]];
+  }
+  const ry = (t) => [Math.cos(t / 2), -Math.sin(t / 2), Math.sin(t / 2), Math.cos(t / 2)];
+  const ONE = {
+    I: { m: [1, 0, 0, 1], title: 'Identity: does nothing' },
+    H: { m: [R, R, R, -R], title: 'Hadamard' },
+    X: { m: [0, 1, 1, 0], title: 'Bit flip' },
+    Z: { m: [1, 0, 0, -1], title: 'Phase flip' },
+    'RY½': { m: ry(Math.PI / 2), title: 'RY(π/2): a quarter turn, as at a terminal', code: 'RY(π/2)' },
+    'RY⅛': { m: ry(Math.PI / 8), title: 'RY(π/8): the boss level’s small turn', code: 'RY(π/8)' },
+    S: { run: sGate, preview: true, title: 'S: a quarter turn of phase. Preview only: not in the game' },
+  };
+  function p1(q) { let p = 0; for (let k = 0; k < 4; k += 1) if (bitOf(k, q)) p += amp2(k); return p; }
+  function measure(q) {
+    const one1 = Math.random() < p1(q) ? 1 : 0;
+    let n = 0;
+    for (let k = 0; k < 4; k += 1) { if (bitOf(k, q) !== one1) { re[k] = 0; im[k] = 0; } else n += amp2(k); }
+    n = Math.sqrt(n);
+    for (let k = 0; k < 4; k += 1) { re[k] /= n; im[k] /= n; }
+    return one1;
+  }
+  const swapK = (a, b) => { [re[a], re[b]] = [re[b], re[a]]; [im[a], im[b]] = [im[b], im[a]]; };
+  const TWO = {
+    cxab: { label: 'CX A→B', run: () => swapK(2, 3) },
+    cxba: { label: 'CX B→A', run: () => swapK(1, 3) },
+    cz: { label: 'CZ', run: () => { re[3] = -re[3]; im[3] = -im[3]; } },
+    swap: { label: 'SWAP', run: () => swapK(1, 2) },
+  };
+  const C8 = Math.cos(Math.PI / 8), S8 = Math.sin(Math.PI / 8);
+  const PRESETS = { '00': [1, 0, 0, 0], 'phi+': [R, 0, 0, R], 'phi-': [R, 0, 0, -R], 'psi+': [0, R, R, 0], 'psi-': [0, R, -R, 0], 'hphi': [0.5, 0.5, 0.5, -0.5], 'part': [C8, 0, 0, S8], 'partcz': [C8 * R, S8 * R, C8 * R, -S8 * R] };
+  const PRESET_NAME = { '00': '|00⟩', 'phi+': 'Φ+', 'phi-': 'Φ−', 'psi+': 'Ψ+', 'psi-': 'Ψ−', 'hphi': 'Φ+ → H(A)', 'part': 'RY(π/4)(A) → CX A→B', 'partcz': 'H(A), RY(π/4)(B) → CZ' };
+  function load(name) { re = PRESETS[name].slice(); im = [0, 0, 0, 0]; }
+
+  // <P_A ⊗ P_B> for Paulis 'i', 'x', 'y' or 'z' on each qubit.
+  function corr(pa, pb) {
+    let sum = 0;
+    for (let k = 0; k < 4; k += 1) {
+      let cr = 1, ci = 0, t = k;
+      for (const [q, pauli] of [[0, pa], [1, pb]]) {
+        if (pauli === 'i') continue;
+        const bit = bitOf(k, q);
+        let fr = 1, fi = 0;
+        if (pauli === 'z') fr = bit ? -1 : 1;
+        else if (pauli === 'y') { fr = 0; fi = bit ? -1 : 1; } // Y|0> = i|1>, Y|1> = -i|0>
+        if (pauli !== 'z') t ^= maskOf(q);
+        [cr, ci] = [cr * fr - ci * fi, cr * fi + ci * fr];
+      }
+      const vr = cr * re[k] - ci * im[k], vi = cr * im[k] + ci * re[k]; // c · psi_k
+      sum += re[t] * vr + im[t] * vi; // conj(psi_t) · c · psi_k, real part
+    }
+    return sum;
+  }
+  // Bloch vector [x, y, z] of one qubit.
+  const bloch = (q) => (q === 0 ? ['x', 'y', 'z'].map((p) => corr(p, 'i')) : ['x', 'y', 'z'].map((p) => corr('i', p)));
+  // The pair: joint Z probabilities and every correlation T[ab] = <a_A ⊗ b_B>.
+  function pair() {
+    const p = [0, 1, 2, 3].map(amp2); // [p00, p01, p10, p11]
+    const out = { p };
+    for (const a of 'xyz') for (const b of 'xyz') out[a + b] = corr(a, b);
+    return out;
+  }
+  const purity = (q) => { const [x, y, z] = bloch(q); return x * x + y * y + z * z; };
+  const entangled = () => purity(0) < 1 - 1e-7;
+  const definite = (q) => { const v = p1(q); return v < 1e-6 ? 0 : v > 1 - 1e-6 ? 1 : null; };
+
+  // The state as a ket: each amplitude as ±, ±i, or a complex number.
+  // The first non-zero amplitude is made real and positive (a global phase changes nothing).
+  function unphase(reA, imA) {
+    const k = reA.findIndex((r, n) => r * r + imA[n] * imA[n] > 1e-12);
+    const m = Math.hypot(reA[k], imA[k]), cr = reA[k] / m, ci = -imA[k] / m; // conj of the phase
+    return [reA.map((r, n) => r * cr - imA[n] * ci), imA.map((i, n) => r0(reA[n] * ci + i * cr))];
+  }
+  const r0 = (v) => (Math.abs(v) < 1e-12 ? 0 : v);
+  function ket() {
+    const [re, im] = unphase(re0(), im0());
+    const parts = [];
+    const num = (m) => (Math.abs(m - 1) < 1e-6 ? '' : Math.abs(m - R) < 1e-6 ? '0.71' : Math.abs(m - 0.5) < 1e-6 ? '0.5' : m.toFixed(2));
+    ['00', '01', '10', '11'].forEach((bits, k) => {
+      const r = re[k], i = im[k];
+      if (r * r + i * i < 1e-12) return;
+      if (Math.abs(i) < 1e-6) parts.push({ sign: r < 0 ? '−' : '+', text: `${num(Math.abs(r))}|${bits}⟩` });
+      else if (Math.abs(r) < 1e-6) parts.push({ sign: i < 0 ? '−' : '+', text: `${num(Math.abs(i))}i|${bits}⟩` });
+      else parts.push({ sign: '+', text: `(${r.toFixed(2)}${i < 0 ? '−' : '+'}${Math.abs(i).toFixed(2)}i)|${bits}⟩` });
+    });
+    return parts.map((t, n) => (n === 0 ? (t.sign === '−' ? '−' : '') : ` ${t.sign} `) + t.text).join('');
+  }
+
+  // ---- drawing ------------------------------------------------------------------------------
+  const COL = { ink: '#dbe7f5', dim: '#9db0c9', line: '#2a3a58', qubit: '#5ee6ff', torch: '#ffd98a', zero: '#8fb3ff', link: '#ff8adf', purple: '#a78bfa', steel: '#4a5a78', bg: '#0a1120' };
+  const W = 420, H = 240, PH = 12;
+  const PLATS = [{ x: 70, w: 104, up: 58, down: 172 }, { x: 246, w: 104, up: 58, down: 172 }];
+  const slot = (q, v) => ({ x: PLATS[q].x, y: v ? PLATS[q].up : PLATS[q].down, w: PLATS[q].w, h: PH });
+  const mid = (q) => ({ x: PLATS[q].x + PLATS[q].w / 2, y: (PLATS[q].up + PLATS[q].down + PH) / 2 });
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  // Phase on the platforms: 'dial', 'fade', 'both' or 'neither'; the side panel's dial: on or off.
+  let phaseDisplay = 'dial', panelDial = true;
+  const phaseOn = (where) => (where === 'panel' ? panelDial : phaseDisplay === 'dial' || phaseDisplay === 'both');
+  // Fade: a superposed platform's two dashed outlines shift between two colours (Fade 1 and
+  // Fade 2), fadeHz times a second. The raised outline runs behind the lowered one by the phase:
+  // together for +X, opposite for -X, a quarter beat apart for +Y and -Y. How far they swing is
+  // the qubit's coherence: fully for any one-qubit superposition, not at all for a qubit
+  // entangled to the full (a mixture), which rests at the resting colour.
+  let fadeHz = 1, fadeDepth = 0.85, fade1 = 'blue', fade2 = 'white', fadeEven = true, fadeRest = 'one';
+  const fadeOn = () => phaseDisplay === 'fade' || phaseDisplay === 'both';
+  const FADE_COLOURS = {
+    off: null, blue: '#5ee6ff', white: '#ffffff', yellow: '#ffd98a', zero: '#8fb3ff',
+    purple: '#a78bfa', pink: '#ff8adf', green: '#7dffa8', steel: '#4a5a78',
+    // Not used for phase in the game yet, but in keeping with its palette.
+    red: '#ff6b6b', orange: '#ffa860', amber: '#e0b040', teal: '#3fb6cf', lilac: '#c39bff',
+  };
+  const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const lum = ([r, g, b]) => { const f = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  // How far from Fade 1 (0) towards Fade 2 (1) an outline is now.
+  function fadeMix(bx, by, p, v) {
+    const pp = p * (1 - p);
+    const coherence = pp < 1e-6 ? 0 : Math.min(1, Math.hypot(bx, by) / (2 * Math.sqrt(pp)));
+    const swing = fadeDepth * coherence;
+    const theta = 2 * Math.PI * fadeHz * (performance.now() / 1000) - (v ? Math.atan2(by, bx) : 0);
+    if (fadeRest === 'mid') return 0.5 - 0.5 * swing * Math.cos(theta);
+    const w = swing * (1 - Math.cos(theta)) / 2;
+    return fadeRest === 'two' ? 1 - w : w;
+  }
+  // The outline's colour at that mix. Off is transparent. With even brightness on, the brighter
+  // colour is drawn see-through to match the dimmer one's luminance (not when either is Off).
+  function fadeStroke(w) {
+    const ends = [fade1, fade2].map((k) => FADE_COLOURS[k]);
+    const rgb = ends.map((h) => (h ? rgbOf(h) : null));
+    const alpha = rgb.map((c) => (c ? 1 : 0));
+    if (fadeEven && rgb[0] && rgb[1]) {
+      const L = rgb.map(lum), low = Math.min(...L);
+      for (const i of [0, 1]) alpha[i] = L[i] > 0 ? low / L[i] : 1;
+    }
+    const c0 = rgb[0] || rgb[1] || [94, 230, 255], c1 = rgb[1] || rgb[0] || [94, 230, 255];
+    const c = c0.map((x, i) => Math.round(x + (c1[i] - x) * w));
+    const a = alpha[0] + (alpha[1] - alpha[0]) * w;
+    return `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`;
+  }
+  const outlineStroke = (bx, by, p, v) => (fadeOn() ? fadeStroke(fadeMix(bx, by, p, v)) : COL.qubit);
+
+  function setup(cv) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = W * dpr; cv.height = H * dpr;
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return ctx;
+  }
+  function tag(ctx, s, x, y, col, size = 10) {
+    ctx.font = `700 ${size}px "JetBrains Mono", ui-monospace, monospace`;
+    ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y);
+  }
+  function body(ctx, r, alpha = 1) {
+    ctx.save(); ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#8fa3c4'; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 3); ctx.fill();
+    ctx.fillStyle = '#b9c7de'; ctx.fillRect(r.x + 4, r.y + 2, r.w - 8, 2);
+    ctx.restore();
+  }
+  // A platform as the game draws it: certain, a solid slab; superposed, dotted outlines (and,
+  // part way round, the likelier slot as solid as the state is close to it).
+  function platform(ctx, q) {
+    const P = PLATS[q];
+    ctx.strokeStyle = COL.steel; ctx.lineWidth = 2;
+    for (const x of [P.x + 12, P.x + P.w - 12]) { ctx.beginPath(); ctx.moveTo(x, P.up - 20); ctx.lineTo(x, P.down + 26); ctx.stroke(); }
+    const d = definite(q);
+    if (d !== null) {
+      const r = slot(q, d);
+      body(ctx, r);
+      tag(ctx, `${NAMES[q]} = ${d}`, r.x + r.w / 2, r.y + 24, d ? COL.torch : COL.zero);
+      return;
+    }
+    const v1 = p1(q);
+    const near = Math.abs(1 - 2 * v1);
+    if (near > 0.02) body(ctx, slot(q, v1 > 0.5 ? 1 : 0), near * 0.85);
+    const fade = Math.max(0.2, 1 - near);
+    [[0, 1 - v1], [1, v1]].forEach(([v, p]) => {
+      const r = slot(q, v);
+      ctx.save();
+      const [bx, by] = bloch(q);
+      ctx.globalAlpha = (0.3 + 0.7 * (near > 0.02 ? 0.5 : p)) * fade;
+      ctx.fillStyle = 'rgba(94,230,255,0.10)';
+      ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 3); ctx.fill();
+      ctx.setLineDash([5, 4]); ctx.strokeStyle = outlineStroke(bx, by, v1, v); ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.restore();
+      tag(ctx, `${v} · ${Math.round(p * 100)}%`, r.x + r.w / 2, r.y - 10, COL.qubit);
+    });
+  }
+  const dialPoint = (m, bx, by, len) => ({ x: m.x + by * len, y: m.y - bx * len });
+  // Phase dial size (platforms only): Off, Medium (radius 9, as in the game now), Large (150%).
+  let dialSize = 'medium';
+  const RD = () => (dialSize === 'large' ? 13.5 : 9);
+  const platformDials = () => dialSize !== 'off' && phaseOn('platform');
+
+  // An entangled qubit's half-disk: the first qubit (A, in circuit order) is filled in its top
+  // half; the second (B) in the half facing where B would sit on its dial if A were found at
+  // +X: top if they agree in X, bottom if they disagree, right or left for X with Y.
+  function half(q) {
+    if (!entangled()) return null;
+    const pr = pair(), A = bloch(0), B = bloch(1);
+    const vx = pr.xx - A[0] * B[0], vy = pr.xy - A[0] * B[1];
+    const strength = Math.hypot(vx, vy);
+    if (strength < 0.05) return null;
+    return { angle: q === 0 ? 0 : Math.atan2(vy, vx), alpha: Math.min(1, strength) };
+  }
+  function drawDialAt(ctx, m, R, bx, by, ringCol, h, empty, alpha) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, alpha);
+    ctx.fillStyle = '#0d1a2e'; ctx.beginPath(); ctx.arc(m.x, m.y, R, 0, Math.PI * 2); ctx.fill();
+    if (h) {
+      ctx.save(); ctx.globalAlpha = Math.min(1, alpha) * h.alpha; ctx.fillStyle = COL.purple;
+      ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.arc(m.x, m.y, R - 1, h.angle - Math.PI, h.angle); ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+    ctx.strokeStyle = ringCol; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(m.x, m.y, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = COL.dim; ctx.lineWidth = 1.2; ctx.beginPath();
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { ctx.moveTo(m.x + dx * (R - 2.5), m.y + dy * (R - 2.5)); ctx.lineTo(m.x + dx * R, m.y + dy * R); }
+    ctx.stroke();
+    if (!empty) {
+      const tip = dialPoint(m, bx, by, R - 3);
+      ctx.strokeStyle = COL.torch; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(tip.x, tip.y); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function dial(ctx, q, alpha) {
+    if (!platformDials() || alpha <= 0) return false;
+    const [bx, by] = bloch(q);
+    const ent = entangled();
+    drawDialAt(ctx, mid(q), RD(), bx, by, ent ? COL.link : COL.qubit, half(q), ent && Math.hypot(bx, by) < 1e-6, alpha);
+    return true;
+  }
+  // Pink threads for the correlations that involve Z (heights): Z with Z outline to outline;
+  // Z with X or Y from an outline to the point on the other dial where that height leaves it.
+  function threads(ctx) {
+    if (!entangled()) return;
+    const pr = pair();
+    const A = bloch(0), B = bloch(1);
+    const ix = { x: 0, y: 1, z: 2 };
+    const C = (a, b) => pr[a + b] - A[ix[a]] * B[ix[b]];
+    const t = (j) => (j ? -1 : 1); // outline j: lowered (0) is +Z, raised (1) is -Z
+    const out = (q, j) => { const r = slot(q, j); return { x: r.x + r.w / 2, y: r.y + PH / 2 }; };
+    const rim = (q, vx, vy) => { const m = mid(q), n = Math.hypot(vx, vy); return dialPoint(m, vx / n, vy / n, RD()); };
+    const thread = (from, to, w) => {
+      if (w < 0.05) return;
+      ctx.save(); ctx.strokeStyle = COL.link; ctx.lineCap = 'round'; ctx.globalAlpha = 0.85 * Math.min(1, w); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke(); ctx.restore();
+    };
+    for (const i of [0, 1]) for (const j of [0, 1]) thread(out(0, i), out(1, j), t(i) * t(j) * C('z', 'z'));
+    for (const j of [0, 1]) {
+      const vx = t(j) * C('x', 'z'), vy = t(j) * C('y', 'z');
+      if (Math.hypot(vx, vy) >= 0.05) thread(out(1, j), rim(0, vx, vy), Math.hypot(vx, vy));
+    }
+    for (const i of [0, 1]) {
+      const vx = t(i) * C('z', 'x'), vy = t(i) * C('z', 'y');
+      if (Math.hypot(vx, vy) >= 0.05) thread(out(0, i), rim(1, vx, vy), Math.hypot(vx, vy));
+    }
+  }
+
+  // ---- gates popping up, as in the game (paintGate, gatePop, paintGateLink in render.js) ----
+  const GATE_COLORS = { h: '#5ee6ff', x: '#ffd98a', z: '#8fb3ff', ry: '#c39bff', cx: '#ff8adf', cz: '#ff8adf', swap: '#e6edf7', s: '#c39bff' };
+  const GATE_SIZE = 26, GATE_DUR = 1.2;
+  let gateLayout = 'beside';
+  const pops = []; // { scope: 'pair' | 'solo', parts: [{ q, role, symbol, gate }], t0 }
+  function gatePop(k) {
+    if (reduce.matches) return { scale: 1, alpha: k < 0.15 ? k / 0.15 : k > 0.85 ? (1 - k) / 0.15 : 1, glow: k < 0.2 ? 1 : Math.max(0.35, 1 - (k - 0.2) * 2) };
+    let scale = 1;
+    if (k < 0.2) { const u = k / 0.2 - 1; scale = 1 + 2.7 * u * u * u + 1.7 * u * u; }
+    else if (k > 0.8) { const u = (k - 0.8) / 0.2; scale = 1 - u * u; }
+    return { scale: Math.max(0, scale), alpha: 1, glow: k < 0.2 ? 1 : Math.max(0.35, 1 - (k - 0.2) * 2) };
+  }
+  function paintGate(ctx, x, y, part, pop, size) {
+    const half = size / 2, color = GATE_COLORS[part.gate] || '#dbe7f5';
+    ctx.save(); ctx.translate(x, y); ctx.scale(pop.scale, pop.scale); ctx.globalAlpha = pop.alpha; ctx.lineWidth = size * 0.06;
+    const halo = ctx.createRadialGradient(0, 0, size * 0.2, 0, 0, size * 1.15);
+    halo.addColorStop(0, `rgba(255,255,255,${0.42 * pop.glow})`); halo.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = halo; ctx.fillRect(-size * 1.15, -size * 1.15, size * 2.3, size * 2.3);
+    const glow = () => { ctx.shadowColor = `rgba(255,255,255,${pop.glow})`; ctx.strokeStyle = `rgba(255,255,255,${0.6 + 0.4 * pop.glow})`; ctx.lineWidth = size * 0.07; ctx.shadowBlur = size * 0.5 * pop.glow; ctx.stroke(); ctx.shadowBlur = 0; };
+    if (part.role === 'box') {
+      ctx.beginPath(); ctx.roundRect(-half, -half, size, size, size * 0.19); ctx.fillStyle = '#152036'; ctx.fill(); ctx.strokeStyle = color; ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(-half - size * 0.08, -half - size * 0.08, size * 1.16, size * 1.16, size * 0.25); glow();
+      ctx.fillStyle = color; ctx.font = `700 ${Math.round(size * (part.symbol.length > 1 ? 0.38 : 0.46))}px 'JetBrains Mono', ui-monospace, monospace`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(part.symbol, 0, size * 0.03);
+    } else if (part.role === 'swap') {
+      const r = size * 0.28; ctx.beginPath(); ctx.moveTo(-r, -r); ctx.lineTo(r, r); ctx.moveTo(r, -r); ctx.lineTo(-r, r);
+      ctx.strokeStyle = color; ctx.lineWidth = size * 0.1; ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, r * 1.6, 0, Math.PI * 2); glow();
+    } else if (part.role === 'ctrl') {
+      ctx.beginPath(); ctx.arc(0, 0, size * 0.17, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); ctx.beginPath(); ctx.arc(0, 0, size * 0.27, 0, Math.PI * 2); glow();
+    } else {
+      const r = size * 0.37; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = '#152036'; ctx.fill(); ctx.strokeStyle = color; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(r, 0); ctx.moveTo(0, -r); ctx.lineTo(0, r); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, r + size * 0.09, 0, Math.PI * 2); glow();
+    }
+    ctx.restore();
+  }
+  function paintGateLink(ctx, a, b, pop, size) {
+    ctx.save(); ctx.globalAlpha = pop.alpha * Math.min(1, pop.scale); ctx.shadowColor = `rgba(255,255,255,${pop.glow})`;
+    ctx.strokeStyle = `rgba(255,255,255,${0.6 + 0.4 * pop.glow})`; ctx.lineWidth = size * 0.08; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.shadowBlur = size * 0.5 * pop.glow; ctx.stroke(); ctx.restore();
+  }
+  const popNow = () => performance.now() / 1000;
+  function popGate(scope, parts) { pops.push({ scope, parts, t0: popNow() }); }
+  const activePops = (scope) => pops.filter((p) => p.scope === scope && popNow() - p.t0 < GATE_DUR);
+  const popping = (scope, q) => activePops(scope).some((p) => p.parts.some((part) => part.q === q));
+  // How much of the dial shows while a gate is up, by layout: hidden in place of it, dimmed under it.
+  const dialUnderGate = (scope, q) => (!popping(scope, q) ? 1 : gateLayout === 'replace' ? 0 : gateLayout === 'over' ? 0.3 : 1);
+  // Where a gate pops up: the middle of the platform's state, moved by the layout when its dial shows.
+  function gateAt(m, dialShown) {
+    if (!dialShown) return { x: m.x, y: m.y };
+    const R = RD();
+    if (gateLayout === 'beside') return { x: m.x + R + 6 + GATE_SIZE / 2, y: m.y };
+    if (gateLayout === 'above') return { x: m.x, y: m.y - R - 6 - GATE_SIZE / 2 };
+    return { x: m.x, y: m.y }; // in place of the dial, or over it
+  }
+  function drawPops(ctx, scope, midOf, dialShownOf) {
+    for (const p of activePops(scope)) {
+      const pop = gatePop(Math.min(1, (popNow() - p.t0) / GATE_DUR));
+      const at = p.parts.map((part) => gateAt(midOf(part.q), dialShownOf(part.q)));
+      if (at.length === 2) paintGateLink(ctx, at[0], at[1], pop, GATE_SIZE);
+      p.parts.forEach((part, i) => paintGate(ctx, at[i].x, at[i].y, part, pop, GATE_SIZE));
+    }
+  }
+  const GATE_PART = { I: ['I', 'i'], H: ['H', 'h'], X: ['X', 'x'], Z: ['Z', 'z'], 'RY½': ['RY', 'ry'], 'RY⅛': ['RY', 'ry'], S: ['S', 's'] };
+
+  const pairCtx = setup(document.getElementById('pair-canvas'));
+  function drawPair() {
+    const ctx = pairCtx;
+    ctx.clearRect(0, 0, W, H);
+    for (const q of [0, 1]) platform(ctx, q);
+    for (const q of [0, 1]) {
+      const shown = definite(q) === null ? 1 : hold[q] / DIAL_HOLD;
+      const m = mid(q);
+      const has = dial(ctx, q, shown * dialUnderGate('pair', q));
+      if (definite(q) === null) tag(ctx, NAMES[q], m.x - (has || (platformDials() && shown > 0) ? Math.max(30, RD() + 19) : 0), m.y, COL.qubit, 11);
+    }
+    threads(ctx);
+    drawPops(ctx, 'pair', mid, (q) => platformDials() && (definite(q) === null || hold[q] > 0));
+  }
+
+  // ---- panel mock-up -------------------------------------------------------------------------
+  const rowsEl = document.getElementById('rows');
+  const rows = NAMES.map((n) => {
+    const row = document.createElement('div');
+    row.className = 'prob-row';
+    row.innerHTML = `<span class="q-chip">${n}</span><svg class="phase-dial" viewBox="-12 -12 24 24" aria-hidden="true"><circle class="face" r="10"/><path class="half" d=""/><path class="ticks" d="M0 -10V-7.5M10 0H7.5M0 10V7.5M-10 0H-7.5"/><line class="hand" x1="0" y1="0" x2="0" y2="0"/></svg><span class="track"><span class="seg0"></span><span class="seg1"></span></span><span class="prob-text"></span>`;
+    rowsEl.appendChild(row);
+    return { row, seg0: row.querySelector('.seg0'), seg1: row.querySelector('.seg1'), text: row.querySelector('.prob-text'), hand: row.querySelector('.hand'), half: row.querySelector('.half') };
+  });
+  function renderRack() {
+    document.getElementById('rack').classList.toggle('no-phase', !phaseOn('panel'));
+    rows.forEach((r, q) => {
+      const v = p1(q), d = definite(q);
+      r.seg0.style.width = `${(1 - v) * 100}%`; r.seg1.style.width = `${v * 100}%`;
+      r.row.className = `prob-row is-${d !== null ? 'definite' : entangled() ? 'entangled' : 'superposed'}`;
+      r.text.textContent = d !== null ? `${d} · 100%` : `0: ${Math.round((1 - v) * 100)}%  1: ${Math.round(v * 100)}%`;
+      const [bx, by] = bloch(q);
+      const empty = entangled() && Math.hypot(bx, by) < 1e-6; // no phase of its own: an empty dial
+      r.hand.style.display = empty ? 'none' : '';
+      const h = half(q);
+      const at = (t) => `${(Math.sin(t) * 9).toFixed(2)} ${(-Math.cos(t) * 9).toFixed(2)}`;
+      r.half.setAttribute('d', h ? `M0 0L${at(h.angle - Math.PI / 2)}A9 9 0 0 1 ${at(h.angle + Math.PI / 2)}Z` : '');
+      r.half.style.opacity = h ? h.alpha.toFixed(2) : '0';
+      const hx = (by * 7.5).toFixed(2), hy = (-bx * 7.5).toFixed(2);
+      r.hand.setAttribute('x2', hx); r.hand.setAttribute('y2', hy);
+    });
+    const joint = document.getElementById('joint');
+    if (!entangled()) { joint.innerHTML = ''; return; }
+    const pr = pair();
+    joint.innerHTML = `<div class="joint"><span class="joint-title">Entangled: A, B collapse together</span>${['00', '01', '10', '11']
+      .map((b, k) => (pr.p[k] > 1e-6 ? `<div class="joint-row"><span>${b}</span><span class="track"><span class="segj" style="width:${pr.p[k] * 100}%"></span></span><span>${Math.round(pr.p[k] * 100)}%</span></div>` : ''))
+      .join('')}</div>`;
+  }
+
+  // ---- controls ------------------------------------------------------------------------------
+  let last = performance.now();
+  let rackAt = 0;
+  function render() {
+    document.getElementById('ket').textContent = ket();
+    document.getElementById('trail').textContent = trail.join(' → ');
+    drawPair();
+    renderRack();
+  }
+  function changed(label) {
+    if (label) trail.push(label);
+    if (trail.length > 18) trail = ['…', ...trail.slice(-16)];
+    for (const q of [0, 1]) if (!rabi[q]) hold[q] = 0;
+    render();
+  }
+  for (const q of [0, 1]) {
+    const row = document.querySelector(`.row[data-q="${q}"]`);
+    for (const [name, g] of Object.entries(ONE)) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = g.code || name; b.title = `${g.title}, on ${NAMES[q]}`;
+      if (g.preview) b.className = 'preview';
+      b.addEventListener('click', () => {
+        if (g.run) g.run(q); else one(q, g.m);
+        popGate('pair', [{ q, role: 'box', symbol: GATE_PART[name][0], gate: GATE_PART[name][1] }]);
+        changed(`${g.code || name}(${NAMES[q]})`);
+      });
+      row.appendChild(b);
+    }
+    const look = document.createElement('button');
+    look.type = 'button'; look.className = 'look'; look.textContent = 'Look'; look.title = `The flashlight on ${NAMES[q]}: a measurement`;
+    look.addEventListener('click', () => { if (definite(q) !== null) return; const r = measure(q); changed(`look ${NAMES[q]}: ${r}`); });
+    row.appendChild(look);
+    const damp = document.createElement('button');
+    damp.type = 'button'; damp.className = 'damp'; damp.textContent = 'Damp'; damp.title = `The emergency light on ${NAMES[q]}: reset to 0`;
+    damp.addEventListener('click', () => { if (measure(q)) one(q, ONE.X.m); changed(`damp ${NAMES[q]} to 0`); });
+    row.appendChild(damp);
+  }
+  const TWO_PARTS = {
+    cxab: [{ q: 0, role: 'ctrl', gate: 'cx' }, { q: 1, role: 'target', gate: 'cx' }],
+    cxba: [{ q: 1, role: 'ctrl', gate: 'cx' }, { q: 0, role: 'target', gate: 'cx' }],
+    cz: [{ q: 0, role: 'ctrl', gate: 'cz' }, { q: 1, role: 'ctrl', gate: 'cz' }],
+    swap: [{ q: 0, role: 'swap', gate: 'swap' }, { q: 1, role: 'swap', gate: 'swap' }],
+  };
+  for (const b of document.querySelectorAll('[data-two]')) b.addEventListener('click', () => { const g = TWO[b.dataset.two]; g.run(); popGate('pair', TWO_PARTS[b.dataset.two]); changed(g.label); });
+  for (const b of document.querySelectorAll('[data-preset]')) b.addEventListener('click', () => { load(b.dataset.preset); trail = [PRESET_NAME[b.dataset.preset]]; changed(); });
+  document.getElementById('phase-display').addEventListener('change', (e) => { phaseDisplay = e.target.value; render(); soloRender(); });
+  document.getElementById('panel-dial').addEventListener('change', (e) => { panelDial = e.target.value === 'on'; render(); soloRender(); });
+  document.getElementById('fade-hz').addEventListener('input', (e) => { fadeHz = Number(e.target.value); document.getElementById('fade-hz-out').textContent = `${fadeHz.toFixed(1)} Hz`; });
+  document.getElementById('fade-1').addEventListener('change', (e) => { fade1 = e.target.value; });
+  document.getElementById('fade-2').addEventListener('change', (e) => { fade2 = e.target.value; });
+  document.getElementById('fade-rest').addEventListener('change', (e) => { fadeRest = e.target.value; });
+  document.getElementById('fade-even').addEventListener('change', (e) => { fadeEven = e.target.checked; });
+  document.getElementById('fade-depth').addEventListener('input', (e) => { fadeDepth = Number(e.target.value); document.getElementById('fade-depth-out').textContent = `${Math.round(fadeDepth * 100)}%`; });
+  document.getElementById('phase-size').addEventListener('change', (e) => { dialSize = e.target.value; render(); soloRender(); });
+  document.getElementById('gate-layout').addEventListener('change', (e) => { gateLayout = e.target.value; render(); soloRender(); });
+
+  // Rabi drive: RY on each driven qubit, a little every frame. This is the one thing that moves.
+  let driving = false;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    let any = false;
+    for (const q of [0, 1]) {
+      if (!rabi[q]) continue;
+      any = true;
+      one(q, ry(RABI_RATE * dt));
+      if (definite(q) === null) hold[q] = DIAL_HOLD; else hold[q] = Math.max(0, hold[q] - dt);
+    }
+    if (solo.rabi) {
+      soloOne(ry(RABI_RATE * dt));
+      solo.hold = soloDefinite() === null ? DIAL_HOLD : Math.max(0, solo.hold - dt);
+      document.getElementById('solo-ket').textContent = soloKet();
+      soloDraw();
+      if (now - rackAt > 100) soloRack();
+    }
+    const pairPops = activePops('pair').length > 0 || pops.some((p) => p.scope === 'pair' && popNow() - p.t0 < GATE_DUR + 0.1);
+    const soloPops = pops.some((p) => p.scope === 'solo' && popNow() - p.t0 < GATE_DUR + 0.1);
+    if ((soloPops || fadeOn()) && !solo.rabi) soloDraw();
+    if ((pairPops || fadeOn()) && !any) drawPair();
+    while (pops.length && popNow() - pops[0].t0 > GATE_DUR + 0.5) pops.shift();
+    if (any) {
+      document.getElementById('ket').textContent = ket();
+      drawPair();
+      if (now - rackAt > 100) { renderRack(); rackAt = now; }
+    }
+    requestAnimationFrame(frame);
+  }
+  for (const q of [0, 1]) {
+    const b = document.getElementById(`rabi-${q}`);
+    b.addEventListener('click', () => {
+      rabi[q] = !rabi[q];
+      b.setAttribute('aria-pressed', String(rabi[q]));
+      b.textContent = `${NAMES[q]}: ${rabi[q] ? 'on' : 'off'}`;
+      if (rabi[q]) trail.push(`Rabi on ${NAMES[q]}`); else trail.push(`Rabi off ${NAMES[q]}`);
+      changed();
+    });
+  }
+
+
+  // ---- one platform, C: a single qubit on its own -----------------------------------------
+  const solo = { re: [1, 0], im: [0, 0], trail: ['|0⟩'], rabi: false, hold: 0 };
+  const SOLO = { x: 158, w: 104, up: 58, down: 172 };
+  const soloP1 = () => solo.re[1] ** 2 + solo.im[1] ** 2;
+  const soloDefinite = () => { const v = soloP1(); return v < 1e-6 ? 0 : v > 1 - 1e-6 ? 1 : null; };
+  function soloBloch() {
+    const [ar, br] = solo.re, [ai, bi] = solo.im;
+    return [2 * (ar * br + ai * bi), 2 * (ar * bi - ai * br), ar * ar + ai * ai - br * br - bi * bi];
+  }
+  function soloOne(m) {
+    const [ar, br] = solo.re, [ai, bi] = solo.im;
+    solo.re = [m[0] * ar + m[1] * br, m[2] * ar + m[3] * br];
+    solo.im = [m[0] * ai + m[1] * bi, m[2] * ai + m[3] * bi];
+  }
+  function soloMeasure() {
+    const r = Math.random() < soloP1() ? 1 : 0;
+    solo.re = r ? [0, 1] : [1, 0]; solo.im = [0, 0];
+    return r;
+  }
+  function soloKet() {
+    const d = soloDefinite();
+    if (d !== null) return `|${d}⟩`;
+    const num = (m) => (Math.abs(m - R) < 1e-6 ? '0.71' : m.toFixed(2));
+    const term = (r, i, bits) => {
+      if (Math.abs(i) < 1e-6) return { sign: r < 0 ? '−' : '+', text: `${num(Math.abs(r))}|${bits}⟩` };
+      if (Math.abs(r) < 1e-6) return { sign: i < 0 ? '−' : '+', text: `${num(Math.abs(i))}i|${bits}⟩` };
+      return { sign: '+', text: `(${r.toFixed(2)}${i < 0 ? '−' : '+'}${Math.abs(i).toFixed(2)}i)|${bits}⟩` };
+    };
+    const [sr, si] = unphase(solo.re, solo.im);
+    const t = [term(sr[0], si[0], 0), term(sr[1], si[1], 1)];
+    return (t[0].sign === '−' ? '−' : '') + t[0].text + ` ${t[1].sign} ` + t[1].text;
+  }
+  const soloCtx = setup(document.getElementById('solo-canvas'));
+  function soloDraw() {
+    const ctx = soloCtx;
+    ctx.clearRect(0, 0, W, H);
+    const P = SOLO;
+    const slotC = (v) => ({ x: P.x, y: v ? P.up : P.down, w: P.w, h: PH });
+    ctx.strokeStyle = COL.steel; ctx.lineWidth = 2;
+    for (const x of [P.x + 12, P.x + P.w - 12]) { ctx.beginPath(); ctx.moveTo(x, P.up - 20); ctx.lineTo(x, P.down + 26); ctx.stroke(); }
+    const d = soloDefinite();
+    const m = { x: P.x + P.w / 2, y: (P.up + P.down + PH) / 2 };
+    if (d !== null) {
+      const r = slotC(d);
+      body(ctx, r);
+      tag(ctx, `C = ${d}`, r.x + r.w / 2, r.y + 24, d ? COL.torch : COL.zero);
+    } else {
+      const v1 = soloP1(), near = Math.abs(1 - 2 * v1);
+      if (near > 0.02) body(ctx, slotC(v1 > 0.5 ? 1 : 0), near * 0.85);
+      const fade = Math.max(0.2, 1 - near);
+      [[0, 1 - v1], [1, v1]].forEach(([v, pv]) => {
+        const r = slotC(v);
+        const [sbx, sby] = soloBloch();
+        ctx.save(); ctx.globalAlpha = (0.3 + 0.7 * (near > 0.02 ? 0.5 : pv)) * fade;
+        ctx.fillStyle = 'rgba(94,230,255,0.10)'; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 3); ctx.fill();
+        ctx.setLineDash([5, 4]); ctx.strokeStyle = outlineStroke(sbx, sby, v1, v); ctx.lineWidth = 1.8; ctx.stroke(); ctx.restore();
+        tag(ctx, `${v} · ${Math.round(pv * 100)}%`, r.x + r.w / 2, r.y - 10, COL.qubit);
+      });
+    }
+    const alpha = d === null ? 1 : solo.hold / DIAL_HOLD;
+    let has = false;
+    if (platformDials() && alpha > 0) {
+      has = true;
+      const [bx, by] = soloBloch();
+      const under = dialUnderGate('solo', 0);
+      if (under > 0) drawDialAt(ctx, m, RD(), bx, by, COL.qubit, null, false, alpha * under);
+    }
+    if (d === null) tag(ctx, 'C', m.x - (has ? Math.max(30, RD() + 19) : 0), m.y, COL.qubit, 11);
+    drawPops(ctx, 'solo', () => m, () => platformDials() && (d === null || solo.hold > 0));
+  }
+  const soloRow = (() => {
+    const row = document.createElement('div');
+    row.className = 'prob-row';
+    row.innerHTML = `<span class="q-chip">C</span><svg class="phase-dial" viewBox="-12 -12 24 24" aria-hidden="true"><circle class="face" r="10"/><path class="ticks" d="M0 -10V-7.5M10 0H7.5M0 10V7.5M-10 0H-7.5"/><line class="hand" x1="0" y1="0" x2="0" y2="0"/></svg><span class="track"><span class="seg0"></span><span class="seg1"></span></span><span class="prob-text"></span>`;
+    document.getElementById('solo-rows').appendChild(row);
+    return { row, seg0: row.querySelector('.seg0'), seg1: row.querySelector('.seg1'), text: row.querySelector('.prob-text'), hand: row.querySelector('.hand') };
+  })();
+  function soloRack() {
+    document.getElementById('solo-rack').classList.toggle('no-phase', !phaseOn('panel'));
+    const v = soloP1(), d = soloDefinite();
+    soloRow.seg0.style.width = `${(1 - v) * 100}%`; soloRow.seg1.style.width = `${v * 100}%`;
+    soloRow.row.className = `prob-row is-${d !== null ? 'definite' : 'superposed'}`;
+    soloRow.text.textContent = d !== null ? `${d} · 100%` : `0: ${Math.round((1 - v) * 100)}%  1: ${Math.round(v * 100)}%`;
+    const [bx, by] = soloBloch();
+    const hx = (by * 7.5).toFixed(2), hy = (-bx * 7.5).toFixed(2);
+    soloRow.hand.setAttribute('x2', hx); soloRow.hand.setAttribute('y2', hy);
+  }
+  function soloRender() {
+    document.getElementById('solo-ket').textContent = soloKet();
+    document.getElementById('solo-trail').textContent = solo.trail.join(' → ');
+    soloDraw();
+    soloRack();
+  }
+  function soloChanged(label) {
+    if (label) solo.trail.push(label);
+    if (solo.trail.length > 18) solo.trail = ['…', ...solo.trail.slice(-16)];
+    if (!solo.rabi) solo.hold = 0;
+    soloRender();
+  }
+  {
+    const row = document.getElementById('solo-gates');
+    for (const [name, g] of Object.entries(ONE)) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = g.code || name; b.title = `${g.title}, on C`;
+      if (g.preview) b.className = 'preview';
+      b.addEventListener('click', () => {
+        if (g.run) [solo.re[1], solo.im[1]] = [-solo.im[1], solo.re[1]]; // S: i on |1>
+        else soloOne(g.m);
+        popGate('solo', [{ q: 0, role: 'box', symbol: GATE_PART[name][0], gate: GATE_PART[name][1] }]);
+        soloChanged(`${g.code || name}`);
+      });
+      row.appendChild(b);
+    }
+    const look = document.createElement('button');
+    look.type = 'button'; look.className = 'look'; look.textContent = 'Look'; look.title = 'The flashlight on C: a measurement';
+    look.addEventListener('click', () => { if (soloDefinite() !== null) return; soloChanged(`look: ${soloMeasure()}`); });
+    row.appendChild(look);
+    const damp = document.createElement('button');
+    damp.type = 'button'; damp.className = 'damp'; damp.textContent = 'Damp'; damp.title = 'The emergency light on C: reset to 0';
+    damp.addEventListener('click', () => { solo.re = [1, 0]; solo.im = [0, 0]; soloChanged('damp to 0'); });
+    row.appendChild(damp);
+    const rb = document.getElementById('solo-rabi');
+    rb.addEventListener('click', () => {
+      solo.rabi = !solo.rabi;
+      rb.setAttribute('aria-pressed', String(solo.rabi));
+      rb.textContent = `C: ${solo.rabi ? 'on' : 'off'}`;
+      soloChanged(solo.rabi ? 'Rabi on' : 'Rabi off');
+    });
+  }
+
+  // Open on Φ+ so every view has something to show.
+  load('phi+'); trail = ['|00⟩', 'H(A)', 'CX A→B'];
+  render();
+  soloRender();
+  requestAnimationFrame(frame);
+  if (document.fonts) document.fonts.ready.then(() => { render(); soloRender(); });
+})();
+</script>

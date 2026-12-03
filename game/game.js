@@ -673,7 +673,7 @@ export function startGame() {
       say(`${isBonus(index) ? level.tag : `Floor ${index + 1}`}: ${level.name}. ${level.goal}`, 'info');
     }
     if (level.beast) startBeast(!carry); // a restart (R) skips the intro; a fall does not reload at all (respawn)
-    G.titleCard = level.title || null;
+    G.titleCard = carry === 'fall' ? null : level.title || null; // not again after a fall
     G.banner = null;
     ui.setHintsShown(!usesIntercom(level)); // in story mode, hints come over the intercom
     // The opening line is said every time the floor starts, restarts and falls included.
@@ -1838,7 +1838,9 @@ export function startGame() {
 
   function afterFall() {
     if (G.lives > 0 || G.infinite) {
-      respawn();
+      // `resetOnFall`: the level starts over (its qubits too), keeping the lives and falls.
+      if (G.level.resetOnFall) loadLevel(G.levelIndex, { carry: 'fall' });
+      else respawn();
       return;
     }
     // Out of lives: this floor starts over, from its starting states, with three lives.
@@ -3157,7 +3159,7 @@ export function startGame() {
       return;
     }
     const joinable = G.level.playerQubit && G.room.platforms.find((p) => p.entangle && p.state === null);
-    if (joinable && !G.titleCard) {
+    if (joinable && !G.titleCard && !(intercomNear() && !G.intercom)) { // at the intercom, its own prompt
       ui.setPrompt(`<b>${joinable.q}</b> is in superposition, and your flashlight is broken. Step onto it.`);
       return;
     }

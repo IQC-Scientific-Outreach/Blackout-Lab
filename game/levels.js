@@ -1060,6 +1060,7 @@ export const STORY_LEVELS = [
 //              with it (CNOT platform to player) instead of measuring it: one of you lands on the
 //              raised outline and the other drops to the lowered one, and both move together
 //   haze       a haze over the screen, clear only around the player
+//   resetOnFall  a fall starts the level over (qubits and all), keeping lives and falls
 export const LATER_BONUS_LEVELS = [
   {
     id: 'two-body',
@@ -1070,6 +1071,7 @@ export const LATER_BONUS_LEVELS = [
     torch: 'dead', // the flashlight is broken
     lit: true, // the room is lit, but the haze hides all but what is near you
     haze: true,
+    resetOnFall: true, // a fall starts the level over, A back in superposition
     gates: [],
     playerQubit: 'P',
     qubits: [
@@ -1096,7 +1098,15 @@ export const LATER_BONUS_LEVELS = [
     // under it. The upper path's floor keeps it off the lower path.
     lights: [{ x: 790, y: 50, angle: Math.PI / 2, spread: 0.3, range: 220, kind: 'normal', dwell: 0.3 }],
     terminals: [],
-    intercoms: [],
+    intercoms: [
+      {
+        id: 'I1',
+        x: 80,
+        y: 250,
+        zone: [0, 150],
+        lines: ['This floor seems different! You might have a hard time keeping track of yourself and could even end up as part of the superposition.'],
+      },
+    ],
     door: { x: 925, y: 250, key: null, lock: [] },
     decor: [{ type: 'entrance', x: 30, y: 250 }],
     shortest: 0,

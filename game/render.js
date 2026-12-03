@@ -1830,9 +1830,10 @@ export function createRenderer(canvas) {
     }
     if (G.canister && G.canister.qi === qi) return canisterAnchor(G);
     if (G.level.qubits[qi] && G.level.qubits[qi].role === 'player') {
-      // The player: in superposition, between the two of them.
-      const pl = G.twin ? { x: (G.twin.top.x + G.twin.bottom.x) / 2, y: (G.twin.top.y + G.twin.bottom.y) / 2 } : G.player;
-      return { x: pl.x + PLAYER.w / 2, y: pl.y + PLAYER.h / 2 };
+      // The player. In superposition, none: each of the platform's outlines is linked to its own
+      // one of them instead (drawTwinGlow).
+      if (G.twin) return null;
+      return { x: G.player.x + PLAYER.w / 2, y: G.player.y + PLAYER.h / 2 };
     }
     for (const term of room.terminals) {
       if (term.sealedQi === qi) return center(cryoRect(term));
@@ -3093,8 +3094,7 @@ export function createRenderer(canvas) {
     drawNpcs(G);
     // A story level's Professor, in the room in person (`professor`): his words come from him.
     if (G.level.professor) drawPerson(G.level.professor.x, G.level.professor.y, PEOPLE.professor, {});
-    if (G.twin) drawTwin(G);
-    else if (G.player.visible) drawPlayer(G);
+    if (G.player.visible && !G.twin) drawPlayer(G); // in superposition, only their outlines (drawTwinGlow)
 
     // A lit room (story mode) has no darkness, until its blackout (which flickers first).
     const b = G.blackout;
@@ -3128,34 +3128,69 @@ export function createRenderer(canvas) {
     drawBanner(G);
   }
 
-  // The player in superposition: both bodies, each faint.
-  function drawTwin(G) {
-    const t = G.twin;
-    const keep = G.player;
-    for (const body of [t.top, t.bottom]) {
-      G.player = body;
-      ctx.save();
-      ctx.globalAlpha = 0.75;
-      drawPlayer(G);
-      ctx.restore();
+  // The player in superposition: no body, only an outline of each of them, like a chalk outline,
+  // in the platforms' blue, with the entanglement link from each of the platform's outlines to the
+  // one of you that goes with it (raised with the upper you, lowered with the lower).
+  const CHALK = { k: 3, w: 60, top: 16 }; // drawn 3x size, in a 60 px box, the head 16 px down
+  const silhouette = document.createElement('canvas');
+  const sctx = silhouette.getContext('2d');
+  const outline = document.createElement('canvas');
+  const octx = outline.getContext('2d');
+  function chalkOutline(G, body, color) {
+    const { k, w, top } = CHALK;
+    if (silhouette.width !== w * k) {
+      silhouette.width = silhouette.height = outline.width = outline.height = w * k;
     }
-    G.player = keep;
+    const f = body.facing || 1;
+    const run = body.onGround && Math.abs(body.vx) > 20 ? Math.sin(body.anim * 14) : 0;
+    // The figure, filled, in one colour: the person, and the arm holding the (broken) flashlight.
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.globalCompositeOperation = 'source-over';
+    sctx.clearRect(0, 0, w * k, w * k);
+    sctx.setTransform(k, 0, 0, k, (w / 2) * k, top * k);
+    paintPerson(sctx, 0, 0, f, run, lookOf(G.dev && G.dev.character));
+    sctx.strokeStyle = '#000';
+    sctx.lineWidth = 4;
+    sctx.lineCap = 'round';
+    sctx.beginPath();
+    sctx.moveTo(0, 13);
+    sctx.lineTo(f * 8, 15);
+    sctx.stroke();
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.globalCompositeOperation = 'source-in';
+    sctx.fillStyle = color;
+    sctx.fillRect(0, 0, w * k, w * k);
+    // Its outline: the silhouette nudged all round, less the silhouette itself.
+    octx.globalCompositeOperation = 'source-over';
+    octx.clearRect(0, 0, w * k, w * k);
+    for (let a = 0; a < 12; a += 1) {
+      const t = (a / 12) * Math.PI * 2;
+      octx.drawImage(silhouette, Math.cos(t) * 1.6 * k, Math.sin(t) * 1.6 * k);
+    }
+    octx.globalCompositeOperation = 'destination-out';
+    octx.drawImage(silhouette, 0, 0);
+    octx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(outline, body.x + PLAYER.w / 2 - w / 2, body.y - top, w, w);
   }
 
-  // ...and over the darkness, a dashed outline round each in the platforms' blue (the platform's
-  // outlines beside them give the odds).
   function drawTwinGlow(G) {
     const t = G.twin;
-    if (!t || !G.q) return;
-    for (const body of [t.top, t.bottom]) {
+    if (!t) return;
+    const p = t.p;
+    for (const [body, v] of [[t.top, 1], [t.bottom, 0]]) {
+      const slot = slotRect(p, v);
       ctx.save();
-      ctx.strokeStyle = C.qubit;
+      ctx.strokeStyle = C.link;
       ctx.lineWidth = 1.6;
-      ctx.setLineDash([4, 3]);
-      ctx.lineDashOffset = -G.t * 12;
-      rr(ctx, body.x - 5, body.y - 5, PLAYER.w + 10, PLAYER.h + 7, 6);
+      ctx.setLineDash([2, 6]);
+      ctx.lineDashOffset = -G.t * 26;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(slot.x + slot.w / 2, slot.y + PLATFORM_H / 2);
+      ctx.lineTo(body.x + PLAYER.w / 2, body.y + PLAYER.h / 2);
       ctx.stroke();
       ctx.restore();
+      chalkOutline(G, body, C.qubit);
     }
   }
 

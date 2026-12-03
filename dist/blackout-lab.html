@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-BsNhnTrjHN/BjANFPEAaG0SC+voztRvRo9vxraGR85Q='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-tDXspNbzvMMsn4yH/AvvG6VKjdoAK7U2ejb5evgJCAA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -1833,6 +1833,7 @@ const STORY_LEVELS = [
 //              with it (CNOT platform to player) instead of measuring it: one of you lands on the
 //              raised outline and the other drops to the lowered one, and both move together
 //   haze       a haze over the screen, clear only around the player
+//   resetOnFall  a fall starts the level over (qubits and all), keeping lives and falls
 const LATER_BONUS_LEVELS = [
   {
     id: 'two-body',
@@ -1843,6 +1844,7 @@ const LATER_BONUS_LEVELS = [
     torch: 'dead', // the flashlight is broken
     lit: true, // the room is lit, but the haze hides all but what is near you
     haze: true,
+    resetOnFall: true, // a fall starts the level over, A back in superposition
     gates: [],
     playerQubit: 'P',
     qubits: [
@@ -1869,7 +1871,15 @@ const LATER_BONUS_LEVELS = [
     // under it. The upper path's floor keeps it off the lower path.
     lights: [{ x: 790, y: 50, angle: Math.PI / 2, spread: 0.3, range: 220, kind: 'normal', dwell: 0.3 }],
     terminals: [],
-    intercoms: [],
+    intercoms: [
+      {
+        id: 'I1',
+        x: 80,
+        y: 250,
+        zone: [0, 150],
+        lines: ['This floor seems different! You might have a hard time keeping track of yourself and could even end up as part of the superposition.'],
+      },
+    ],
     door: { x: 925, y: 250, key: null, lock: [] },
     decor: [{ type: 'entrance', x: 30, y: 250 }],
     shortest: 0,
@@ -5342,9 +5352,10 @@ function createRenderer(canvas) {
     }
     if (G.canister && G.canister.qi === qi) return canisterAnchor(G);
     if (G.level.qubits[qi] && G.level.qubits[qi].role === 'player') {
-      // The player: in superposition, between the two of them.
-      const pl = G.twin ? { x: (G.twin.top.x + G.twin.bottom.x) / 2, y: (G.twin.top.y + G.twin.bottom.y) / 2 } : G.player;
-      return { x: pl.x + PLAYER.w / 2, y: pl.y + PLAYER.h / 2 };
+      // The player. In superposition, none: each of the platform's outlines is linked to its own
+      // one of them instead (drawTwinGlow).
+      if (G.twin) return null;
+      return { x: G.player.x + PLAYER.w / 2, y: G.player.y + PLAYER.h / 2 };
     }
     for (const term of room.terminals) {
       if (term.sealedQi === qi) return center(cryoRect(term));
@@ -6605,8 +6616,7 @@ function createRenderer(canvas) {
     drawNpcs(G);
     // A story level's Professor, in the room in person (`professor`): his words come from him.
     if (G.level.professor) drawPerson(G.level.professor.x, G.level.professor.y, PEOPLE.professor, {});
-    if (G.twin) drawTwin(G);
-    else if (G.player.visible) drawPlayer(G);
+    if (G.player.visible && !G.twin) drawPlayer(G); // in superposition, only their outlines (drawTwinGlow)
 
     // A lit room (story mode) has no darkness, until its blackout (which flickers first).
     const b = G.blackout;
@@ -6640,34 +6650,69 @@ function createRenderer(canvas) {
     drawBanner(G);
   }
 
-  // The player in superposition: both bodies, each faint.
-  function drawTwin(G) {
-    const t = G.twin;
-    const keep = G.player;
-    for (const body of [t.top, t.bottom]) {
-      G.player = body;
-      ctx.save();
-      ctx.globalAlpha = 0.75;
-      drawPlayer(G);
-      ctx.restore();
+  // The player in superposition: no body, only an outline of each of them, like a chalk outline,
+  // in the platforms' blue, with the entanglement link from each of the platform's outlines to the
+  // one of you that goes with it (raised with the upper you, lowered with the lower).
+  const CHALK = { k: 3, w: 60, top: 16 }; // drawn 3x size, in a 60 px box, the head 16 px down
+  const silhouette = document.createElement('canvas');
+  const sctx = silhouette.getContext('2d');
+  const outline = document.createElement('canvas');
+  const octx = outline.getContext('2d');
+  function chalkOutline(G, body, color) {
+    const { k, w, top } = CHALK;
+    if (silhouette.width !== w * k) {
+      silhouette.width = silhouette.height = outline.width = outline.height = w * k;
     }
-    G.player = keep;
+    const f = body.facing || 1;
+    const run = body.onGround && Math.abs(body.vx) > 20 ? Math.sin(body.anim * 14) : 0;
+    // The figure, filled, in one colour: the person, and the arm holding the (broken) flashlight.
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.globalCompositeOperation = 'source-over';
+    sctx.clearRect(0, 0, w * k, w * k);
+    sctx.setTransform(k, 0, 0, k, (w / 2) * k, top * k);
+    paintPerson(sctx, 0, 0, f, run, lookOf(G.dev && G.dev.character));
+    sctx.strokeStyle = '#000';
+    sctx.lineWidth = 4;
+    sctx.lineCap = 'round';
+    sctx.beginPath();
+    sctx.moveTo(0, 13);
+    sctx.lineTo(f * 8, 15);
+    sctx.stroke();
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.globalCompositeOperation = 'source-in';
+    sctx.fillStyle = color;
+    sctx.fillRect(0, 0, w * k, w * k);
+    // Its outline: the silhouette nudged all round, less the silhouette itself.
+    octx.globalCompositeOperation = 'source-over';
+    octx.clearRect(0, 0, w * k, w * k);
+    for (let a = 0; a < 12; a += 1) {
+      const t = (a / 12) * Math.PI * 2;
+      octx.drawImage(silhouette, Math.cos(t) * 1.6 * k, Math.sin(t) * 1.6 * k);
+    }
+    octx.globalCompositeOperation = 'destination-out';
+    octx.drawImage(silhouette, 0, 0);
+    octx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(outline, body.x + PLAYER.w / 2 - w / 2, body.y - top, w, w);
   }
 
-  // ...and over the darkness, a dashed outline round each in the platforms' blue (the platform's
-  // outlines beside them give the odds).
   function drawTwinGlow(G) {
     const t = G.twin;
-    if (!t || !G.q) return;
-    for (const body of [t.top, t.bottom]) {
+    if (!t) return;
+    const p = t.p;
+    for (const [body, v] of [[t.top, 1], [t.bottom, 0]]) {
+      const slot = slotRect(p, v);
       ctx.save();
-      ctx.strokeStyle = C.qubit;
+      ctx.strokeStyle = C.link;
       ctx.lineWidth = 1.6;
-      ctx.setLineDash([4, 3]);
-      ctx.lineDashOffset = -G.t * 12;
-      rr(ctx, body.x - 5, body.y - 5, PLAYER.w + 10, PLAYER.h + 7, 6);
+      ctx.setLineDash([2, 6]);
+      ctx.lineDashOffset = -G.t * 26;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(slot.x + slot.w / 2, slot.y + PLATFORM_H / 2);
+      ctx.lineTo(body.x + PLAYER.w / 2, body.y + PLAYER.h / 2);
       ctx.stroke();
       ctx.restore();
+      chalkOutline(G, body, C.qubit);
     }
   }
 
@@ -8770,7 +8815,7 @@ function startGame() {
       say(`${isBonus(index) ? level.tag : `Floor ${index + 1}`}: ${level.name}. ${level.goal}`, 'info');
     }
     if (level.beast) startBeast(!carry); // a restart (R) skips the intro; a fall does not reload at all (respawn)
-    G.titleCard = level.title || null;
+    G.titleCard = carry === 'fall' ? null : level.title || null; // not again after a fall
     G.banner = null;
     ui.setHintsShown(!usesIntercom(level)); // in story mode, hints come over the intercom
     // The opening line is said every time the floor starts, restarts and falls included.
@@ -9935,7 +9980,9 @@ function startGame() {
 
   function afterFall() {
     if (G.lives > 0 || G.infinite) {
-      respawn();
+      // `resetOnFall`: the level starts over (its qubits too), keeping the lives and falls.
+      if (G.level.resetOnFall) loadLevel(G.levelIndex, { carry: 'fall' });
+      else respawn();
       return;
     }
     // Out of lives: this floor starts over, from its starting states, with three lives.
@@ -11254,7 +11301,7 @@ function startGame() {
       return;
     }
     const joinable = G.level.playerQubit && G.room.platforms.find((p) => p.entangle && p.state === null);
-    if (joinable && !G.titleCard) {
+    if (joinable && !G.titleCard && !(intercomNear() && !G.intercom)) { // at the intercom, its own prompt
       ui.setPrompt(`<b>${joinable.q}</b> is in superposition, and your flashlight is broken. Step onto it.`);
       return;
     }

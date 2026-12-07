@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-1fzraNoYIFI9xPAJdsvAoKt8InB6byR3ySJX3Lfyu+w='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-ylJyHpQ8sbnLaB5Ye7AyCjEBYqjU+/YWbW4V4jxKI6w='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -1881,6 +1881,71 @@ const STORY_LEVELS = [
       'Entanglement. A CNOT from a certain control just copies it to the target. From a control in superposition, it entangles the two: neither has a state of its own, but they always agree. One look at either settles both.',
     hints: [],
     takeaway: 'A CNOT from a superposed control made two platforms that always agree: an entangled pair. Measuring one told you the other.',
+  },  {
+    // Communication: the canister qubit, carried between two terminals across a blinking light.
+    // A must be raised to climb to the exit. T1 (far left) has H on the canister and CNOT canister
+    // to A; T2 (far right) has Z on the canister. H, Z, H on the canister makes it a certain 1
+    // (and CNOT then raises A), but the canister is in superposition on the way over and back, and
+    // the light over everything between the terminals measures it: cross while the light is off.
+    // Or entangle the canister with A (H, CNOT) and let the light settle both, which is luck.
+    id: 'story-communication',
+    name: 'Communication',
+    tag: 'Level 7',
+    title: ['LEVEL SEVEN', 'COMMUNICATION'],
+    story: true,
+    gates: ['h', 'z', 'cx'],
+    qubits: [
+      { id: 'Q', init: '0', role: 'canister' },
+      { id: 'A', init: '0', role: 'platform' },
+    ],
+    spawn: { x: 16, y: 480 },
+    solids: [
+      { kind: 'ground', x: 0, y: 480, w: 320, h: 60 }, // the left floor: the canister, T1, and A
+      { kind: 'stand', x: 0, y: 300, w: 200, h: 14 }, // the exit ledge, above the left floor
+      { kind: 'stand', x: 395, y: 455, w: 70, h: 14 }, // two hops over the pit
+      { kind: 'stand', x: 535, y: 445, w: 70, h: 14 },
+      { kind: 'ground', x: 680, y: 480, w: 280, h: 60 }, // the right floor, with T2
+    ],
+    platforms: [
+      // Raised, A is a jump up from the floor (90 px) and a step up to the exit ledge (90 more);
+      // lowered, it is a step to nowhere.
+      { q: 'A', x: 230, w: 80, y0: 450, y1: 390, need: 1 },
+    ],
+    canister: { q: 'Q', x: 70, y: 480 },
+    // Over everything between the terminals: on for 2.4 s, off for 4.6 s (just long enough to cross),
+    // flickering for the last 0.7 s before it comes back on. On, it measures a canister in superposition
+    // carried under it, quickly (and A with it, if they are entangled).
+    lights: [
+      {
+        x: 500,
+        y: 40,
+        angle: Math.PI / 2,
+        spread: 0.54,
+        range: 520,
+        kind: 'normal',
+        dwell: 0.3,
+        blink: { on: 2.4, off: 4.6, warn: 0.7 },
+        measuresCanister: true,
+      },
+    ],
+    terminals: [
+      { id: 'T1', x: 185, y: 480, ops: [{ gate: 'h', q: ['Q'] }, { gate: 'cx', q: ['Q', 'A'] }] },
+      { id: 'T2', x: 860, y: 480, ops: [{ gate: 'z', q: ['Q'] }] },
+    ],
+    intercoms: [
+      { id: 'I1', x: 115, y: 480, zone: [0, 160], lines: ['That light is going to be a problem! Each terminal has gates you’ll need. If you have a superposition state, make sure to avoid that spotlight.'] },
+    ],
+    door: { x: 70, y: 300, key: null, lock: [] },
+    decor: [{ type: 'entrance', x: 24, y: 480 }],
+    deterministic: true, // H, Z, H, CNOT, crossing while the light is off
+    shortest: 0,
+    noLuck: true,
+    noLuckText: 'Deterministic (no lucky collapses)',
+    goal: 'Raise A to climb to the exit, above the way in.',
+    concept:
+      'The canister carries your qubit between the terminals. H, Z, H turns 0 into a certain 1, but in between it is in superposition, and a light on it is a measurement.',
+    hints: [],
+    takeaway: 'You carried a superposition across the room and back without anything looking at it, and the phase it picked up at the far terminal decided the answer.',
   },
 ];
 
@@ -5314,14 +5379,17 @@ function createRenderer(canvas) {
   // (weak) lamp sparks at its wiring; an emergency lamp glows red.
   function drawLights(G) {
     for (const light of G.room.lights || []) {
-      if (!light.poly) continue;
+      // A blinking light that is off still shows its lamp (dark, flickering just before it comes on).
+      if (!light.poly && !light.blink) continue;
       const tint = LIGHT_TINT[light.kind] || LIGHT_TINT.normal;
-      const g = ctx.createRadialGradient(light.x, light.y, 4, light.x, light.y, light.range);
-      g.addColorStop(0, `rgba(${tint},${light.kind === 'emergency' ? 0.3 : 0.2})`);
-      g.addColorStop(1, `rgba(${tint},0)`);
-      ctx.fillStyle = g;
-      polyPath(ctx, light.poly);
-      ctx.fill();
+      if (light.poly) {
+        const g = ctx.createRadialGradient(light.x, light.y, 4, light.x, light.y, light.range);
+        g.addColorStop(0, `rgba(${tint},${light.kind === 'emergency' ? 0.3 : 0.2})`);
+        g.addColorStop(1, `rgba(${tint},0)`);
+        ctx.fillStyle = g;
+        polyPath(ctx, light.poly);
+        ctx.fill();
+      }
       ctx.save();
       ctx.translate(light.x, light.y);
       ctx.rotate(light.angle - Math.PI / 2);
@@ -5334,7 +5402,8 @@ function createRenderer(canvas) {
       ctx.lineTo(-8, -12);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = light.kind === 'emergency' ? '#ff5a5a' : light.kind === 'weak' ? '#e9d79a' : '#fff4d0';
+      const flicker = light.warn && Math.sin(G.t * 17) > 0; // about to come on: under 3 flashes a second
+      ctx.fillStyle = !light.poly ? (flicker ? '#c9b57a' : '#55617a') : light.kind === 'emergency' ? '#ff5a5a' : light.kind === 'weak' ? '#e9d79a' : '#fff4d0';
       ctx.fillRect(-11, -3, 22, 3);
       if (light.kind === 'weak') {
         // A faulty circuit: a few short sparks by the housing, changing several times a
@@ -8379,7 +8448,7 @@ function starsOf(level) {
   if (level.shortest > 0) stars.push({ key: 'fewest', text: `Fewest gates (${level.shortest})${level.luckFree ? '' : ', no luck'}` });
   if (level.beast) stars.push({ key: 'sure', text: level.beast.sureStar });
   else if (level.bonus && level.bonus.sequences) stars.push({ key: 'sequence', text: level.bonus.text });
-  else if (level.noLuck) stars.push({ key: 'noLuck', text: 'Solved without luck' });
+  else if (level.noLuck) stars.push({ key: 'noLuck', text: level.noLuckText || 'Solved without luck' });
   if (level.riderStar) stars.push({ key: 'rider', text: 'Qubit Rider' });
   return stars;
 }
@@ -9361,6 +9430,16 @@ function startGame() {
     }
   }
 
+  // The canister measured (by a light): it collapses, and whatever is entangled with it.
+  function measureCanister(by) {
+    const c = G.canister;
+    const before = G.q;
+    const res = Q.measure([c.qi], false, by);
+    if (!res.ok) return;
+    applySnapshot(res.state);
+    reportCollapse(before, res.state, res.measured);
+  }
+
   async function observe(platforms, by) {
     const epoch = G.epoch;
     const before = G.q;
@@ -9744,14 +9823,41 @@ function startGame() {
     const room = G.room;
     if (!room || !room.lights || !room.lights.length) return;
     const blockers = [...room.solids, ...certainRects(room).map((c) => c.r)];
-    for (const light of room.lights) light.poly = lightPolygon(light, blockers);
+    for (const light of room.lights) light.poly = light.off ? null : lightPolygon(light, blockers); // a blinking light, off: no light
+  }
+
+  // A blinking light (`blink: { on, warn, off }`, seconds): on, then off, flickering for `warn`
+  // seconds before it comes back on. It starts on. Its clock runs only while the level is played.
+  function blinkLights(dt) {
+    for (const light of G.room.lights || []) {
+      const b = light.blink;
+      if (!b) continue;
+      light.clock = ((light.clock || 0) + dt) % (b.on + b.off);
+      const t = light.clock;
+      light.off = t >= b.on;
+      light.warn = light.off && t >= b.on + b.off - b.warn; // about to come back on
+    }
   }
 
   function updateLights(dt) {
     const room = G.room;
     if (!room.lights.length || !G.q) return;
+    blinkLights(dt);
     const solids = room.solids;
     const certain = certainRects(room);
+    // A carried canister in superposition, under a light that is on, is measured too (with
+    // anything entangled with it): `measuresCanister` on the light.
+    const c = G.canister;
+    if (c && c.carried && G.q.definite[c.qi] === null && !c.pending) {
+      const pl = G.player;
+      const r = { x: pl.x, y: pl.y, w: PLAYER.w, h: PLAYER.h };
+      const light = room.lights.find((l) => l.measuresCanister && l.poly && rectInLight(r, l.poly));
+      c.lightExposure = light ? (c.lightExposure || 0) + dt : 0;
+      if (light && c.lightExposure >= (light.dwell || LIGHT_KINDS[light.kind].dwell)) {
+        c.lightExposure = 0;
+        measureCanister('light');
+      }
+    }
     for (const p of room.platforms) {
       if (p.pending) continue;
       // What a light acts on: a superposed platform, and for an emergency light anything not certainly 0.
@@ -9759,7 +9865,7 @@ function startGame() {
       let dwell = Infinity;
       for (const light of room.lights) {
         const acts = light.kind === 'emergency' ? p.state !== 0 : p.state === null;
-        if (!acts) continue;
+        if (!acts || !light.poly) continue; // off (blinking)
         // A certain platform does not shade itself.
         const own = p.state === null ? light.poly : lightPolygon(light, [...solids, ...certain.filter((c) => c.p !== p).map((c) => c.r)]);
         const seen = p.state === null ? rectInLight(slotRect(p, 0), own) || rectInLight(slotRect(p, 1), own) : rectInLight({ x: p.x, y: p.y, w: p.w, h: PLATFORM_H }, own);

@@ -1107,6 +1107,71 @@ export const STORY_LEVELS = [
       'Entanglement. A CNOT from a certain control just copies it to the target. From a control in superposition, it entangles the two: neither has a state of its own, but they always agree. One look at either settles both.',
     hints: [],
     takeaway: 'A CNOT from a superposed control made two platforms that always agree: an entangled pair. Measuring one told you the other.',
+  },  {
+    // Communication: the canister qubit, carried between two terminals across a blinking light.
+    // A must be raised to climb to the exit. T1 (far left) has H on the canister and CNOT canister
+    // to A; T2 (far right) has Z on the canister. H, Z, H on the canister makes it a certain 1
+    // (and CNOT then raises A), but the canister is in superposition on the way over and back, and
+    // the light over everything between the terminals measures it: cross while the light is off.
+    // Or entangle the canister with A (H, CNOT) and let the light settle both, which is luck.
+    id: 'story-communication',
+    name: 'Communication',
+    tag: 'Level 7',
+    title: ['LEVEL SEVEN', 'COMMUNICATION'],
+    story: true,
+    gates: ['h', 'z', 'cx'],
+    qubits: [
+      { id: 'Q', init: '0', role: 'canister' },
+      { id: 'A', init: '0', role: 'platform' },
+    ],
+    spawn: { x: 16, y: 480 },
+    solids: [
+      { kind: 'ground', x: 0, y: 480, w: 320, h: 60 }, // the left floor: the canister, T1, and A
+      { kind: 'stand', x: 0, y: 300, w: 200, h: 14 }, // the exit ledge, above the left floor
+      { kind: 'stand', x: 395, y: 455, w: 70, h: 14 }, // two hops over the pit
+      { kind: 'stand', x: 535, y: 445, w: 70, h: 14 },
+      { kind: 'ground', x: 680, y: 480, w: 280, h: 60 }, // the right floor, with T2
+    ],
+    platforms: [
+      // Raised, A is a jump up from the floor (90 px) and a step up to the exit ledge (90 more);
+      // lowered, it is a step to nowhere.
+      { q: 'A', x: 230, w: 80, y0: 450, y1: 390, need: 1 },
+    ],
+    canister: { q: 'Q', x: 70, y: 480 },
+    // Over everything between the terminals: on for 2.4 s, off for 4.6 s (just long enough to cross),
+    // flickering for the last 0.7 s before it comes back on. On, it measures a canister in superposition
+    // carried under it, quickly (and A with it, if they are entangled).
+    lights: [
+      {
+        x: 500,
+        y: 40,
+        angle: Math.PI / 2,
+        spread: 0.54,
+        range: 520,
+        kind: 'normal',
+        dwell: 0.3,
+        blink: { on: 2.4, off: 4.6, warn: 0.7 },
+        measuresCanister: true,
+      },
+    ],
+    terminals: [
+      { id: 'T1', x: 185, y: 480, ops: [{ gate: 'h', q: ['Q'] }, { gate: 'cx', q: ['Q', 'A'] }] },
+      { id: 'T2', x: 860, y: 480, ops: [{ gate: 'z', q: ['Q'] }] },
+    ],
+    intercoms: [
+      { id: 'I1', x: 115, y: 480, zone: [0, 160], lines: ['That light is going to be a problem! Each terminal has gates you’ll need. If you have a superposition state, make sure to avoid that spotlight.'] },
+    ],
+    door: { x: 70, y: 300, key: null, lock: [] },
+    decor: [{ type: 'entrance', x: 24, y: 480 }],
+    deterministic: true, // H, Z, H, CNOT, crossing while the light is off
+    shortest: 0,
+    noLuck: true,
+    noLuckText: 'Deterministic (no lucky collapses)',
+    goal: 'Raise A to climb to the exit, above the way in.',
+    concept:
+      'The canister carries your qubit between the terminals. H, Z, H turns 0 into a certain 1, but in between it is in superposition, and a light on it is a measurement.',
+    hints: [],
+    takeaway: 'You carried a superposition across the room and back without anything looking at it, and the phase it picked up at the far terminal decided the answer.',
   },
 ];
 

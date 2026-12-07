@@ -1734,14 +1734,17 @@ export function createRenderer(canvas) {
   // (weak) lamp sparks at its wiring; an emergency lamp glows red.
   function drawLights(G) {
     for (const light of G.room.lights || []) {
-      if (!light.poly) continue;
+      // A blinking light that is off still shows its lamp (dark, flickering just before it comes on).
+      if (!light.poly && !light.blink) continue;
       const tint = LIGHT_TINT[light.kind] || LIGHT_TINT.normal;
-      const g = ctx.createRadialGradient(light.x, light.y, 4, light.x, light.y, light.range);
-      g.addColorStop(0, `rgba(${tint},${light.kind === 'emergency' ? 0.3 : 0.2})`);
-      g.addColorStop(1, `rgba(${tint},0)`);
-      ctx.fillStyle = g;
-      polyPath(ctx, light.poly);
-      ctx.fill();
+      if (light.poly) {
+        const g = ctx.createRadialGradient(light.x, light.y, 4, light.x, light.y, light.range);
+        g.addColorStop(0, `rgba(${tint},${light.kind === 'emergency' ? 0.3 : 0.2})`);
+        g.addColorStop(1, `rgba(${tint},0)`);
+        ctx.fillStyle = g;
+        polyPath(ctx, light.poly);
+        ctx.fill();
+      }
       ctx.save();
       ctx.translate(light.x, light.y);
       ctx.rotate(light.angle - Math.PI / 2);
@@ -1754,7 +1757,8 @@ export function createRenderer(canvas) {
       ctx.lineTo(-8, -12);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = light.kind === 'emergency' ? '#ff5a5a' : light.kind === 'weak' ? '#e9d79a' : '#fff4d0';
+      const flicker = light.warn && Math.sin(G.t * 17) > 0; // about to come on: under 3 flashes a second
+      ctx.fillStyle = !light.poly ? (flicker ? '#c9b57a' : '#55617a') : light.kind === 'emergency' ? '#ff5a5a' : light.kind === 'weak' ? '#e9d79a' : '#fff4d0';
       ctx.fillRect(-11, -3, 22, 3);
       if (light.kind === 'weak') {
         // A faulty circuit: a few short sparks by the housing, changing several times a

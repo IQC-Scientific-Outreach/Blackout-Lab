@@ -160,7 +160,7 @@ function starsOf(level) {
   if (level.shortest > 0) stars.push({ key: 'fewest', text: `Fewest gates (${level.shortest})${level.luckFree ? '' : ', no luck'}` });
   if (level.beast) stars.push({ key: 'sure', text: level.beast.sureStar });
   else if (level.bonus && level.bonus.sequences) stars.push({ key: 'sequence', text: level.bonus.text });
-  else if (level.noLuck) stars.push({ key: 'noLuck', text: 'Solved without luck' });
+  else if (level.noLuck) stars.push({ key: 'noLuck', text: level.noLuckText || 'Solved without luck' });
   if (level.riderStar) stars.push({ key: 'rider', text: 'Qubit Rider' });
   return stars;
 }
@@ -1142,6 +1142,16 @@ export function startGame() {
     }
   }
 
+  // The canister measured (by a light): it collapses, and whatever is entangled with it.
+  function measureCanister(by) {
+    const c = G.canister;
+    const before = G.q;
+    const res = Q.measure([c.qi], false, by);
+    if (!res.ok) return;
+    applySnapshot(res.state);
+    reportCollapse(before, res.state, res.measured);
+  }
+
   async function observe(platforms, by) {
     const epoch = G.epoch;
     const before = G.q;
@@ -1525,14 +1535,41 @@ export function startGame() {
     const room = G.room;
     if (!room || !room.lights || !room.lights.length) return;
     const blockers = [...room.solids, ...certainRects(room).map((c) => c.r)];
-    for (const light of room.lights) light.poly = lightPolygon(light, blockers);
+    for (const light of room.lights) light.poly = light.off ? null : lightPolygon(light, blockers); // a blinking light, off: no light
+  }
+
+  // A blinking light (`blink: { on, warn, off }`, seconds): on, then off, flickering for `warn`
+  // seconds before it comes back on. It starts on. Its clock runs only while the level is played.
+  function blinkLights(dt) {
+    for (const light of G.room.lights || []) {
+      const b = light.blink;
+      if (!b) continue;
+      light.clock = ((light.clock || 0) + dt) % (b.on + b.off);
+      const t = light.clock;
+      light.off = t >= b.on;
+      light.warn = light.off && t >= b.on + b.off - b.warn; // about to come back on
+    }
   }
 
   function updateLights(dt) {
     const room = G.room;
     if (!room.lights.length || !G.q) return;
+    blinkLights(dt);
     const solids = room.solids;
     const certain = certainRects(room);
+    // A carried canister in superposition, under a light that is on, is measured too (with
+    // anything entangled with it): `measuresCanister` on the light.
+    const c = G.canister;
+    if (c && c.carried && G.q.definite[c.qi] === null && !c.pending) {
+      const pl = G.player;
+      const r = { x: pl.x, y: pl.y, w: PLAYER.w, h: PLAYER.h };
+      const light = room.lights.find((l) => l.measuresCanister && l.poly && rectInLight(r, l.poly));
+      c.lightExposure = light ? (c.lightExposure || 0) + dt : 0;
+      if (light && c.lightExposure >= (light.dwell || LIGHT_KINDS[light.kind].dwell)) {
+        c.lightExposure = 0;
+        measureCanister('light');
+      }
+    }
     for (const p of room.platforms) {
       if (p.pending) continue;
       // What a light acts on: a superposed platform, and for an emergency light anything not certainly 0.
@@ -1540,7 +1577,7 @@ export function startGame() {
       let dwell = Infinity;
       for (const light of room.lights) {
         const acts = light.kind === 'emergency' ? p.state !== 0 : p.state === null;
-        if (!acts) continue;
+        if (!acts || !light.poly) continue; // off (blinking)
         // A certain platform does not shade itself.
         const own = p.state === null ? light.poly : lightPolygon(light, [...solids, ...certain.filter((c) => c.p !== p).map((c) => c.r)]);
         const seen = p.state === null ? rectInLight(slotRect(p, 0), own) || rectInLight(slotRect(p, 1), own) : rectInLight({ x: p.x, y: p.y, w: p.w, h: PLATFORM_H }, own);

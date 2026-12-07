@@ -1109,11 +1109,12 @@ export const STORY_LEVELS = [
     takeaway: 'A CNOT from a superposed control made two platforms that always agree: an entangled pair. Measuring one told you the other.',
   },  {
     // Communication: the canister qubit, carried between two terminals across a blinking light.
-    // A must be raised to climb to the exit. T1 (far left) has H on the canister and CNOT canister
-    // to A; T2 (far right) has Z on the canister. H, Z, H on the canister makes it a certain 1
-    // (and CNOT then raises A), but the canister is in superposition on the way over and back, and
-    // the light over everything between the terminals measures it: cross while the light is off.
-    // Or entangle the canister with A (H, CNOT) and let the light settle both, which is luck.
+    // A must be raised to climb to the exit. T1 (far left) has Z on the canister and CNOT canister
+    // to A; T2 (far right) has H on the canister. H, Z, H on the canister makes it a certain 1 (and
+    // CNOT then raises A), so the canister goes over to T2 for H, back to T1 for Z, over again for H
+    // and back for CNOT: in superposition on the middle two crossings, and the light over
+    // everything between the terminals measures it, so make those while it is off. Or carry it
+    // back after the first H through the light and hope it collapses to 1, which is luck.
     id: 'story-communication',
     name: 'Communication',
     tag: 'Level 7',
@@ -1155,15 +1156,15 @@ export const STORY_LEVELS = [
       },
     ],
     terminals: [
-      { id: 'T1', x: 185, y: 480, ops: [{ gate: 'h', q: ['Q'] }, { gate: 'cx', q: ['Q', 'A'] }] },
-      { id: 'T2', x: 860, y: 480, ops: [{ gate: 'z', q: ['Q'] }] },
+      { id: 'T1', x: 185, y: 480, ops: [{ gate: 'z', q: ['Q'] }, { gate: 'cx', q: ['Q', 'A'] }] },
+      { id: 'T2', x: 860, y: 480, ops: [{ gate: 'h', q: ['Q'] }] },
     ],
     intercoms: [
       { id: 'I1', x: 115, y: 480, zone: [0, 160], lines: ['That light is going to be a problem! Each terminal has gates you’ll need. If you have a superposition state, make sure to avoid that spotlight.'] },
     ],
     door: { x: 70, y: 300, key: null, lock: [] },
     decor: [{ type: 'entrance', x: 24, y: 480 }],
-    deterministic: true, // H, Z, H, CNOT, crossing while the light is off
+    deterministic: true, // H at T2, Z at T1, H at T2, CNOT at T1, crossing while the light is off
     shortest: 0,
     noLuck: true,
     noLuckText: 'Deterministic (no lucky collapses)',

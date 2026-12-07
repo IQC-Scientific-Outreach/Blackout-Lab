@@ -2045,8 +2045,8 @@ async function main() {
   const sixStars = await page.getAttribute('#complete-stars', 'aria-label');
   if (sixStars !== '3 of 3 stars') throw new Error(`Level 6 with no falls and no wasted gates earns all three stars: ${sixStars}`);
   report.push(`story level 6: ${sixStars}`);
-  // Story mode, Level 7: Communication. Pick up the canister; H at T1, across while the blinking light
-  // is off, Z at T2, back while it is off again, H and CNOT at T1: A raised with no luck.
+  // Story mode, Level 7: Communication. Pick up the canister; over to T2 for H, back to T1 for Z while
+  // the blinking light is off, over again for H while it is off, back for CNOT: A raised with no luck.
   if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 6 should lead on to Level 7');
   await page.click('#btn-next');
   await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 22);
@@ -2087,22 +2087,27 @@ async function main() {
       await bot.until(() => !light.off, 12000, 'the light to come on');
       await bot.until(() => light.off, 12000, 'the light to go off');
     };
-    await bot.terminal('T1', [1]);
+    // Over to T2 with the canister still 0 (the light cannot hurt a certain qubit): H there.
+    await dash(g.room.terminals[1].x);
+    await bot.terminal('T2', [1]);
     if (Q() !== null) throw new Error('H should put the canister in superposition');
     await waitDark();
     const t0 = performance.now();
-    await dash(g.room.terminals[1].x);
-    const over = ((performance.now() - t0) / 1000).toFixed(1);
-    if (Q() !== null) throw new Error('crossing while the light is off should leave the canister in superposition');
-    await bot.terminal('T2', [1]);
-    await waitDark();
     await dash(g.room.terminals[0].x);
-    if (Q() !== null) throw new Error('crossing back while the light is off should leave the canister in superposition');
-    out.push(`H at T1; across in ${over} s while the light was off, Z at T2, and back the same way`);
-    await bot.terminal('T1', [1, 2]);
+    const back = ((performance.now() - t0) / 1000).toFixed(1);
+    if (Q() !== null) throw new Error('crossing while the light is off should leave the canister in superposition');
+    await bot.terminal('T1', [1]);
+    await waitDark();
+    await dash(g.room.terminals[1].x);
+    if (Q() !== null) throw new Error('crossing again while the light is off should leave the canister in superposition');
+    out.push(`H at T2; back in ${back} s while the light was off, Z at T1, and over again the same way`);
+    await bot.terminal('T2', [1]);
+    if (Q() !== 1) throw new Error(`H, Z, H should make the canister a certain 1: ${Q()}`);
+    await dash(g.room.terminals[0].x); // a certain 1: the light does not matter now
+    await bot.terminal('T1', [2]);
     const A = bot.platform('A');
-    if (Q() !== 1 || A.state !== 1) throw new Error(`H, Z, H should make the canister a certain 1, and CNOT raise A: ${Q()} ${A.state}`);
-    out.push('H, Z, H made the canister a certain 1, and CNOT raised A');
+    if (A.state !== 1) throw new Error(`CNOT from the canister (1) should raise A: ${A.state}`);
+    out.push('H, Z, H made the canister a certain 1; back through the light, and CNOT raised A');
     await bot.settle('A');
     await bot.hop(bot.slab('A'));
     await bot.hop(g.room.solids[1]);

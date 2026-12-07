@@ -1050,6 +1050,63 @@ export const STORY_LEVELS = [
       'Control. The canister holds your own qubit, Q. A controlled gate acts on its target only when the control is in state 1: CX flips it, CZ flips its phase.',
     hints: [],
     takeaway: 'Your qubit decided what happened to each platform and to the lock: a controlled gate only acts when its control is 1.',
+  },  {
+    // Entanglement: two pairs of platforms, each pair both raised to cross. A CNOT from a certain
+    // control just copies it; from a superposed one it entangles the pair, and one look settles both.
+    id: 'story-entanglement',
+    name: 'Entanglement',
+    tag: 'Level 6',
+    title: ['LEVEL SIX', 'ENTANGLEMENT'],
+    story: true,
+    gates: ['x', 'h', 'cx'],
+    qubits: [
+      { id: 'A', init: '0', role: 'platform' },
+      { id: 'B', init: '0', role: 'platform' },
+      { id: 'C', init: '0', role: 'platform' },
+      { id: 'D', init: '0', role: 'platform' },
+    ],
+    spawn: { x: 16, y: 490 },
+    // Steps of 60 px up, left to right: each platform raised is the next step. Lowered, each one
+    // leaves the next step out of reach (but never traps you: you can always get back up).
+    solids: [
+      { kind: 'ground', x: 0, y: 490, w: 140, h: 50 }, // the way in, with T1
+      { kind: 'stand', x: 405, y: 310, w: 140, h: 14 }, // T2's platform
+      { kind: 'ground', x: 825, y: 130, w: 135, h: 410 }, // the exit
+    ],
+    platforms: [
+      // A and B start |00> and must be |11>: X on A, then CNOT A to B.
+      { q: 'A', x: 165, w: 80, y0: 520, y1: 430, need: 1 },
+      { q: 'B', x: 285, w: 80, y0: 460, y1: 370, need: 1 },
+      // C and D start |00> and must be |11>, with only H on C and CNOT C to D: H, then CNOT, makes
+      // (|00> + |11>)/sqrt 2. One look settles both: |11> lets you across, |00> means H and CNOT again.
+      { q: 'C', x: 585, w: 80, y0: 380, y1: 250, need: 1 },
+      { q: 'D', x: 705, w: 80, y0: 320, y1: 190, need: 1 },
+    ],
+    terminals: [
+      { id: 'T1', x: 105, y: 490, ops: [{ gate: 'x', q: ['A'] }, { gate: 'cx', q: ['A', 'B'] }] },
+      { id: 'T2', x: 500, y: 310, ops: [{ gate: 'h', q: ['C'] }, { gate: 'cx', q: ['C', 'D'] }] },
+    ],
+    intercoms: [
+      { id: 'I1', x: 65, y: 490, zone: [0, 140], lines: ['Platforms can control each other too! Use the controlled gates to lift both of these platforms up.'] },
+      { id: 'I2', x: 435, y: 310, zone: [405, 545], lines: ['Uh-oh, we can only get a superposition here. What happens when we use a control from a superposition state?'] },
+      {
+        id: 'I3',
+        x: 855,
+        y: 130,
+        zone: [825, 960],
+        lines: ['Those two options became entangled with each other. If you measure one of them, the output of the other will be correlated. Follow the lines to see how the entangled states are connected.'],
+      },
+    ],
+    door: { x: 925, y: 130, key: null, lock: [] },
+    // Stars: the exit, no falls, and the fewest gates with luck allowed (`fewestPerTry`): 2 for A
+    // and B, and 2 for each try at C and D (a try ends in a look that leaves them to chance). Won
+    // by never applying a gate that does nothing for you.
+    fewestPerTry: { base: 2, each: 2 },
+    goal: 'Cross the two pairs of platforms to the exit.',
+    concept:
+      'Entanglement. A CNOT from a certain control just copies it to the target. From a control in superposition, it entangles the two: neither has a state of its own, but they always agree. One look at either settles both.',
+    hints: [],
+    takeaway: 'A CNOT from a superposed control made two platforms that always agree: an entangled pair. Measuring one told you the other.',
   },
 ];
 

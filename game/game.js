@@ -145,6 +145,12 @@ function starsOf(level) {
   ];
   // `fewestAnyLuck`: a level that needs luck can still give the fewest-gates star: `shortest` or
   // fewer gates, however the measurements came out (lucky ones included).
+  // `fewestPerTry`: { base, each }: no wasted gates, where luck decides how many tries are needed:
+  // `base` gates, and `each` more for each outcome left to chance (at least one).
+  if (level.fewestPerTry) {
+    stars.push({ key: 'fewest', text: 'Fewest gates (no wasted gates)' });
+    return stars;
+  }
   if (!level.deterministic) {
     if (level.shortest > 0 && level.fewestAnyLuck) stars.push({ key: 'fewest', text: `Fewest gates (${level.shortest})` });
     return stars;
@@ -2778,7 +2784,9 @@ export function startGame() {
     const got = {
       cleared: true,
       noFalls: s.falls === 0,
-      fewest: s.gates <= level.shortest && (!!level.fewestAnyLuck || s.chance === 0),
+      fewest: level.fewestPerTry
+        ? s.gates <= level.fewestPerTry.base + level.fewestPerTry.each * Math.max(1, s.chance)
+        : s.gates <= level.shortest && (!!level.fewestAnyLuck || s.chance === 0),
       sure: !!(G.beast && G.beast.deterministic),
       sequence: G.bonusDone,
       noLuck: s.chance === 0,
@@ -2794,7 +2802,9 @@ export function startGame() {
     setMode('complete');
     audio.play(last ? 'win' : 'unlock');
     const parts = [
-      `${count(s.gates, 'gate', 'gates')} (fewest possible: ${level.shortest})`,
+      level.fewestPerTry
+        ? `${count(s.gates, 'gate', 'gates')} (no wasted gates: ${level.fewestPerTry.base + level.fewestPerTry.each * Math.max(1, s.chance)} for ${count(Math.max(1, s.chance), 'try', 'tries')})`
+        : `${count(s.gates, 'gate', 'gates')} (fewest possible: ${level.shortest})`,
       count(s.looks, 'observation', 'observations'),
       count(s.unlucky, 'unlucky collapse', 'unlucky collapses'),
     ];

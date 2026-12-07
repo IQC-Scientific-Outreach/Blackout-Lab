@@ -290,7 +290,7 @@ async function main() {
   // Each level shows its stars (none earned yet) and the title shows the total.
   // A locked story level shows a lock instead (it opens once the level before it is cleared).
   const locked = await page.$$eval('#title-floors button.locked', (els) => els.map((el) => [el.dataset.floor, el.disabled, !!el.querySelector('.floor-lock')]));
-  if (JSON.stringify(locked) !== JSON.stringify([['16', true, true], ['17', true, true], ['18', true, true], ['19', true, true], ['20', true, true], ['14', true, true]])) throw new Error(`story levels 1 to 5 and the finale should start locked, showing a lock: ${JSON.stringify(locked)}`);
+  if (JSON.stringify(locked) !== JSON.stringify([['16', true, true], ['17', true, true], ['18', true, true], ['19', true, true], ['20', true, true], ['21', true, true], ['14', true, true]])) throw new Error(`story levels 1 to 6 and the finale should start locked, showing a lock: ${JSON.stringify(locked)}`);
   const shown = await page.$$eval('#title-floors button:not(.locked)', (els) => els.map((el) => { const all = el.querySelector('.floor-stars'); const off = all.querySelector('.off'); return all.textContent.length > 0 && !!off && off.textContent.length === all.textContent.length; }));
   if (!shown.length || !shown.every(Boolean)) throw new Error('every level should show its stars, all blank to start');
   if (!/^★ 0 of \d+ stars$/.test((await page.textContent('#star-total')).trim())) throw new Error(`the title should show the star total: ${await page.textContent('#star-total')}`);
@@ -1999,8 +1999,54 @@ async function main() {
   const fiveStars = await page.getAttribute('#complete-stars', 'aria-label');
   if (fiveStars !== '3 of 3 stars') throw new Error(`Level 5 with no falls in the fewest gates (6) earns all three stars: ${fiveStars}`);
   report.push(`story level 5: ${fiveStars}`);
-  // The finale: the beast on the roof, straight on from Level 5, with a story title card.
-  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 5 should lead on to the finale');
+  // Story mode, Level 6: Entanglement. X on A and CNOT A to B raise both; H on C and CNOT C to D
+  // entangle them, and one look settles both: |11> to cross, |00> to try again.
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 5 should lead on to Level 6');
+  await page.click('#btn-next');
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 21);
+  await step('story level 6', async () => {
+    const g = bot.G();
+    const out = [];
+    await new Promise((r) => setTimeout(r, 300));
+    bot.key('ArrowRight', true);
+    await bot.until(() => !g.titleCard, 1000, 'the title card to go');
+    bot.key('ArrowRight', false);
+    await bot.terminal('T1', [1, 2]);
+    if (bot.platform('A').state !== 1 || bot.platform('B').state !== 1) throw new Error('X on A, then CNOT A to B, should raise both');
+    out.push('X on A, then CNOT A to B, raised both');
+    await bot.settle('A');
+    await bot.settle('B');
+    await bot.hop(bot.slab('A'));
+    await bot.hop(bot.slab('B'));
+    await bot.hop(g.room.solids[1]);
+    let tries = 0;
+    for (; tries < 12; ) {
+      await bot.terminal('T2', [1, 2]);
+      tries += 1;
+      const ci = g.qIndex.C;
+      const di = g.qIndex.D;
+      if (g.q.definite[ci] !== null || g.q.definite[di] !== null || Math.abs(g.q.p1[ci] - 0.5) > 1e-9) throw new Error('H on C, then CNOT C to D, should leave them 50/50');
+      const groups = g.q.groups || [];
+      if (!groups.some((grp) => grp.includes(ci) && grp.includes(di))) throw new Error(`C and D should be entangled: ${JSON.stringify(groups)}`);
+      const seen = await bot.observe('C');
+      if (g.q.definite[di] !== seen) throw new Error(`one look at C should settle D the same way: C ${seen}, D ${g.q.definite[di]}`);
+      if (seen === 1) break;
+    }
+    out.push(`H and CNOT entangled C and D; one look at C settled both, |11> after ${tries} ${tries === 1 ? 'try' : 'tries'}`);
+    await bot.settle('C');
+    await bot.settle('D');
+    await bot.hop(bot.slab('C'));
+    await bot.hop(bot.slab('D'));
+    await bot.hop(g.room.solids[2]);
+    await bot.exit();
+    if (g.stats.gates !== 2 + 2 * tries) throw new Error(`gates: ${g.stats.gates} for ${tries} tries`);
+    return `story level 6: ${out.join('; ')}; ${g.stats.gates} gates, none wasted`;
+  });
+  const sixStars = await page.getAttribute('#complete-stars', 'aria-label');
+  if (sixStars !== '3 of 3 stars') throw new Error(`Level 6 with no falls and no wasted gates earns all three stars: ${sixStars}`);
+  report.push(`story level 6: ${sixStars}`);
+  // The finale: the beast on the roof, straight on from Level 6, with a story title card.
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 6 should lead on to the finale');
   await page.click('#btn-next');
   await page.waitForFunction(() => window.blackoutLab.state.level && window.blackoutLab.state.level.id === 'beast' && window.blackoutLab.state.beast && window.blackoutLab.state.beast.step === 'walk');
   if (JSON.stringify(await page.evaluate(() => window.blackoutLab.state.titleCard)) !== '["FINAL LEVEL","THE BEAST ON THE ROOF"]') throw new Error('the finale should open on its title card');

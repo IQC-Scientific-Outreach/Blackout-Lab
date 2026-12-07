@@ -1094,7 +1094,7 @@ export const STORY_LEVELS = [
         x: 855,
         y: 130,
         zone: [825, 960],
-        lines: ['Those two options became entangled with each other. If you measure one of them, the output of the other will be correlated. Follow the lines to see how the entangled states are connected.'],
+        lines: ['Those two platforms became entangled with each other. If you measure one of them, the output of the other will be correlated. Follow the lines to see how the entangled states are connected.'],
       },
     ],
     door: { x: 925, y: 130, key: null, lock: [] },

@@ -3594,19 +3594,9 @@ export function createRenderer(canvas) {
       ctx.fillStyle = k === 0 ? C.qubit : C.torch;
       ctx.fillText(line, WORLD.w / 2, y);
     });
-    // The level's stars, so their conditions are known before the clock starts (`G.titleStars`).
-    if (G.titleStars && G.titleStars.length) {
-      ctx.font = `600 13px ${BODY_FONT}`;
-      const text = G.titleStars.map((t) => `★ ${t}`).join('     ');
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = 'rgba(7,11,20,0.9)';
-      ctx.strokeText(text, WORLD.w / 2, WORLD.h / 2 + 96);
-      ctx.fillStyle = C.torch;
-      ctx.fillText(text, WORLD.w / 2, WORLD.h / 2 + 96);
-    }
     ctx.font = `700 13px ${MONO_FONT}`;
     ctx.fillStyle = C.ink;
-    ctx.fillText('Move to begin', WORLD.w / 2, WORLD.h / 2 + (G.titleStars && G.titleStars.length ? 124 : 96));
+    ctx.fillText('Move to begin', WORLD.w / 2, WORLD.h / 2 + 96);
     ctx.restore();
   }
 

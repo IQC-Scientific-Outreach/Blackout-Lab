@@ -706,7 +706,6 @@ export function startGame() {
     }
     if (level.beast) startBeast(!carry); // a restart (R) skips the intro; a fall does not reload at all (respawn)
     G.titleCard = carry === 'fall' ? null : level.title || null; // not again after a fall
-    G.titleStars = G.titleCard ? starsOf(level).map((st) => st.text) : null; // shown under the title
     ui.setGameLabel(`${level.tag || `Floor ${index + 1}`}: ${level.name}. ${level.goal}`);
     G.banner = null;
     ui.setHintsShown(!usesIntercom(level)); // in story mode, hints come over the intercom

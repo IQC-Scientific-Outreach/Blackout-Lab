@@ -26,7 +26,7 @@
 //              A swap op can take `delay` (seconds), overriding the swap delay; 0 is instant.
 //              Any op that touches the canister needs the canister in hand.
 //   door       the exit: { x, y, key, lock, check?, reprep?, byHand?, item? }
-//              (byHand: read only with E, never by flashlight; item: needs a key in hand)
+//              (byHand: read only with Enter, never by flashlight; item: needs a key in hand)
 //   canister   { q, x, y }   battery { x, y, diesOnArrival?, diesAt?, range?, where? }   npcs, portals
 //              (battery diesAt: [x0, x1], where a failing ('low') flashlight gives out; range: a weak spare, the beam reaching only that far; where: how the
 //              prompt tells a player with a dead flashlight where to find it)
@@ -153,7 +153,7 @@ export const LEVELS = [
     concept:
       'Superposition. H (Hadamard) puts a qubit into an equal mix of state 0 and state 1, so the platform is lowered and raised at once: the dotted outlines. Light is a measurement. Your flashlight forces it to pick one, at random.',
     hints: [
-      'Stand at terminal T1, press E, and apply H to platform A.',
+      'Stand at terminal T1 and press Enter to apply H to platform A.',
       'Step away from the terminal, then shine the flashlight (F) on one of the dotted outlines: tilt it with I and K (or aim with the mouse, if that is on in Options). Keep it there: the platform collapses to lowered (0) or raised (1), 50/50.',
       'Did it collapse to lowered? Apply H again and look again. A measurement cannot be undone, only retried.',
     ],
@@ -333,7 +333,7 @@ export const LEVELS = [
     concept:
       'The atom in the box is entangled with the qubit in the canister: together they are "both intact" and "both decayed" at once, so the cat is 50/50. Nothing done to the canister alone can change the odds inside the box. Bring the two together and one CX undoes the entanglement, leaving the atom certainly intact. The broken bridge on the way is two qubits, and it only holds when both halves are in state 1.',
     hints: [
-      'X at T1 raises A with certainty. Cross to the Professor and press E to talk to him.',
+      'X at T1 raises A with certainty. Cross to the Professor and press Enter to talk to him.',
       'From his ledge jump up and left to terminal T2. Only half E has an H; half F can only follow it through CX E to F. Look at E until it is raised and then CX copies it. Or apply H and CX before looking: the halves are entangled, and one look gives both raised or both lowered.',
       'Cross the bridge, walk into the canister to take it, and carry it back down to the box.',
       'At the box port apply CX Q to CAT. In the branch where the canister is in state 1, the atom is flipped back to intact. Then talk to the Professor.',
@@ -419,7 +419,7 @@ export const LEVELS = [
       'Talk to Bob. Take the canister, and at his terminal T1 apply H to Q, then CX Q to B. The canister and Bob’s receiver are now an entangled pair.',
       'Terminal T2 can only put platform P into superposition. Apply H, then shine your flashlight on P until it collapses to raised: this is the step Bob cannot do without a light. Carry the canister up through the door marked TO ALICE.',
       'At Alice’s teleporter: CX M to Q, then H on M, then Measure. Her note shows the two bits.',
-      'Back at Bob’s terminal: apply X to B if the note shows Q in state 1, and Z to B if it shows M in state 1. If both are in state 1, apply both; if both are in state 0, apply neither. Then press E at the exit lock.',
+      'Back at Bob’s terminal: apply X to B if the note shows Q in state 1, and Z to B if it shows M in state 1. If both are in state 1, apply both; if both are in state 0, apply neither. Then press Enter at the exit lock.',
     ],
     takeaway:
       'The key never crossed the room. Its state was rebuilt in Bob’s receiver from an entangled pair and two ordinary bits, and Alice’s original was destroyed along the way.',
@@ -473,7 +473,7 @@ export const LEVELS = [
       'T2 drives both platforms to its right. B starts in |+⟩: H puts it in state 0 for certain, then X raises it. E starts in |−⟩, the same odds with the opposite phase: a single H raises it for certain.',
       'C is entangled with D, and you need C raised and D lowered. At T3: CX C to D separates them and leaves D in state 0. Then H on C puts it in state 0 for certain, and X raises it.',
       'From C jump left onto D, then onto E, then onto the long ledge with the exit.',
-      'At T4 copy A into L1 and C into L3, leave L2 alone, then press E at the lock.',
+      'At T4 copy A into L1 and C into L3, leave L2 alone, then press Enter at the lock.',
     ],
     takeaway:
       'You crossed the floor without a single observation, because the circuit told you where everything was. A good quantum circuit works the same way: the gates are arranged so the answer is certain before anyone looks.',
@@ -536,7 +536,7 @@ export const BEAST = {
   spawn: { x: 176, y: 330 }, // where the terrace starts too
   solids: [{ kind: 'ground', x: 0, y: 330, w: 880, h: 210 }],
   platforms: [],
-  // quick: Enter (or E, or 1) applies the gate at once, with no terminal screen (there is no time).
+  // quick: Enter (or 1) applies the gate at once, with no terminal screen (there is no time).
   terminals: [
     { id: 'T1', x: 236, y: 330, quick: true, ops: [{ gate: 'ry', q: ['CAT'], angle: Math.PI / 8 }] },
     { id: 'T2', x: 700, y: 330, quick: true, ops: [{ gate: 'ry', q: ['CAT'], angle: Math.PI / 8 }] },

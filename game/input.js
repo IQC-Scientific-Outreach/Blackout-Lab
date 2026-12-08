@@ -7,8 +7,8 @@ const KEYS = {
   jump: ['Space', 'ArrowUp', 'KeyW'],
   tiltUp: ['KeyI'],
   tiltDown: ['KeyK'],
-  use: ['KeyE'], // and, at a terminal, moves the gate highlight right
-  apply: ['Enter', 'NumpadEnter', 'ArrowDown'], // Enter (or Down): at a terminal, applies the highlighted gate; tries a lock; elsewhere, as E
+  use: ['KeyE'], // at a terminal, moves the gate highlight right (with Q left); nothing else
+  apply: ['Enter', 'NumpadEnter', 'ArrowDown', 'KeyS'], // Enter (or Down, or S): the one action key: whatever is marked with the Enter tag
   selLeft: ['KeyQ', 'BracketLeft', 'Comma'], // q Q [ { , <
   selRight: ['BracketRight', 'Period'], // ] } . > (and E)
   torch: ['KeyF'],

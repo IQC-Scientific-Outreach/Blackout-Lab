@@ -448,7 +448,7 @@ export function startGame() {
     const d = G.dialogue;
     const text = d.lines[d.index];
     const more = d.index < d.lines.length - 1;
-    ui.setPrompt(`<b>${esc(d.speaker)}:</b> ${esc(text)} <span class="fine">${more ? 'E: next' : 'E: close'}</span>`);
+    ui.setPrompt(`<b>${esc(d.speaker)}:</b> ${esc(text)} <span class="fine">${more ? '↵ Next' : '↵ Close'}</span>`);
     panel.log(`${d.speaker}: ${text}`, 'info');
     ui.announce(`${d.speaker}: ${text}`);
   }
@@ -782,14 +782,13 @@ export function startGame() {
 
   // -- terminals: gates ---------------------------------------------------
 
-  // The key named for "use" in prompts: story mode is played with Enter (E works too).
-  const useKey = () => (G.level && G.level.story ? 'Enter' : 'E');
+  // The key named for "use" in prompts: Enter, everywhere.
+  const useKey = () => 'Enter';
 
-  // E, or Enter away from a terminal: use what is at hand. Both keys are taken.
+  // Enter (or Down, or S): the one action key. E is taken too (it only moves a terminal's highlight).
   function takeUse() {
-    const e = input.take('use');
-    const enter = input.take('apply');
-    return e || enter;
+    input.take('use'); // E only moves a terminal's highlight now
+    return input.take('apply');
   }
 
   // Standing at a terminal shows its gates (the player is never shut in): Enter applies the
@@ -1336,6 +1335,40 @@ export function startGame() {
     reportCollapse(before, res.state, res.measured);
   }
 
+  // Flashlight auto-aim: the tilt that points the beam at the nearest measurable thing in front
+  // (a superposed platform's nearer outline, a lock panel, the dock with both canisters in, the
+  // beast's face), within the beam's reach; null when there is none.
+  const AIM_MANUAL = 1.5; // seconds I / K keep the aim after they are let go
+  function autoAimTilt(pl) {
+    const hand = handOf(pl);
+    const t = G.torch;
+    const spots = [];
+    for (const p of G.room.platforms) {
+      if (p.state !== null || p.pending) continue;
+      spots.push(center(slotRect(p, 0)), center(slotRect(p, 1)));
+    }
+    const d = G.room.door;
+    if (d && d.key && !d.unlocked && !d.byHand) spots.push(center(lockRect(d)));
+    const k = G.dock;
+    if (k && k.slots[0] && k.slots[1] && G.q && k.slots.some((c) => G.q.definite[c.qi] === null)) spots.push({ x: k.x, y: k.y - 17 });
+    if (G.beast && G.beast.phase === 'fight' && G.q && G.q.definite[G.qIndex.CAT] === null) {
+      const r = G.level.beast.sight;
+      spots.push({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+    }
+    let best = null;
+    for (const s of spots) {
+      const dx = s.x - hand.x;
+      const dy = s.y - hand.y;
+      if (Math.sign(dx) !== pl.facing || Math.abs(dx) < 4) continue; // only in front
+      const dist = Math.hypot(dx, dy);
+      if (dist > t.range) continue;
+      const tilt = Math.atan2(-dy, Math.abs(dx));
+      if (Math.abs(tilt) > 1.35) continue;
+      if (!best || dist < best.dist) best = { dist, tilt };
+    }
+    return best ? best.tilt : null;
+  }
+
   function updateTorch(dt) {
     const pl = G.player;
     const t = G.torch;
@@ -1353,9 +1386,18 @@ export function startGame() {
     if (!input.pointer.inside || !G.dev.mouseAim) t.useMouse = false;
     if (G.mode === 'play') {
       const tilt = (input.held.tiltUp ? 1 : 0) - (input.held.tiltDown ? 1 : 0);
+      t.manual = Math.max(0, (t.manual || 0) - dt);
+      const shining = hold ? !!input.held.torch : t.on;
+      const aim = !tilt && !t.useMouse && shining && !t.manual && !dead && !none ? autoAimTilt(pl) : null;
       if (tilt) {
         t.useMouse = false;
         t.tilt = Math.max(-1.35, Math.min(1.35, t.tilt + tilt * 1.2 * dt));
+        t.walked = 0;
+        t.manual = AIM_MANUAL; // I / K win for a moment over the auto-aim
+      } else if (aim !== null) {
+        // Auto-aim: the beam swings to the nearest thing in front that it can measure.
+        const k = Math.min(1, dt * 6);
+        t.tilt += (aim - t.tilt) * k;
         t.walked = 0;
       } else if (pl.onGround && Math.abs(pl.vx) > 20) {
         t.walked = (t.walked || 0) + Math.abs(pl.vx) * dt;
@@ -1522,7 +1564,7 @@ export function startGame() {
   }
 
   // A story level's `outro`: at the exit the clock stops, and after a moment the Professor says
-  // his lines, with a pause between them, before the end screen. Space, E or Enter hurries it on.
+  // his lines, with a pause between them, before the end screen. Space or Enter hurries it on.
   const OUTRO = { first: 0.9, line: 2.6, gap: 1.4, last: 2.6 };
   const REDUCE_MOTION = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   function startOutro() {
@@ -1540,7 +1582,7 @@ export function startGame() {
     const box = G.room.intercoms.find((i) => i.person) || G.room.intercoms[0];
     if (G.intercom) G.intercom.t += dt;
     o.t += dt;
-    const hurry = input.take('jump') || takeUse() || input.take('apply');
+    const hurry = input.take('jump') || takeUse();
     // Steps: 0 waiting, then for each line k: 2k+1 speaking, 2k+2 the pause after it.
     const speakingLine = (o.step - 1) / 2;
     const due = o.step === 0 ? OUTRO.first : o.step % 2 ? (speakingLine === lines.length - 1 ? OUTRO.last : OUTRO.line) : OUTRO.gap;
@@ -1595,6 +1637,9 @@ export function startGame() {
       const right = d.x + 22;
       offer('lock', d, (left + right) / 2, d.y, (right - left) / 2 + 8);
     }
+    // An intercom right in front of you (a person: beside them): Enter calls the Professor (talks).
+    // Only when nothing else is in reach: at a terminal, Enter applies its gate and H calls.
+    if (!best && G.level.story) for (const ic of room.intercoms || []) offer('intercom', ic, ic.x, ic.y, ic.person ? 46 : 16);
     if (best) best.obj.near = true;
     return best;
   }
@@ -2346,16 +2391,6 @@ export function startGame() {
     }
   }
 
-  // H, E, X or Enter clears the Professor's bubble (H also calls him at an intercom; E and Enter
-  // still do their own jobs). So do using a terminal, walking into the bubble, and its close box.
-  window.addEventListener('keydown', (ev) => {
-    if (!G.intercom || G.mode !== 'play' || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    const tag = ev.target && ev.target.tagName;
-    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-    const enter = ev.code === 'Enter' || ev.code === 'NumpadEnter' || ev.code === 'ArrowDown'; // Down is Enter
-    if (enter && intercomFront()) return; // Enter at the box: see update()
-    if (enter || ev.code === 'KeyE' || ev.code === 'KeyX') clearIntercom();
-  });
 
   // The blackout: the exit unlocks, the building shakes, cables spark and fall from the ceiling,
   // the lights flicker and go out, and the Professor comes on the intercom. The exit opens once
@@ -2420,8 +2455,7 @@ export function startGame() {
   // The intro, like the terrace's ending at first: walk to the generator and crank it, and
   // everyone comes out onto the roof. Then the cat hides in the box, Bob opens it, and the
   // monster rises; one swipe sends Alice, Bob and the Professor off the building and brings
-  // down the string lights; it screeches at you and hides in the mist. Space, or E away from
-  // the generator, skips it while walking; E or Space skip it during the scene.
+  // down the string lights; it screeches at you and hides in the mist. Nothing skips it.
   const INTRO = [
     ['crank', 2.4],
     ['power', 3.2],
@@ -2486,7 +2520,7 @@ export function startGame() {
     G.torch.active = false; // the title screen's backdrop may have left it shining
     if (intro) {
       G.torch.on = false;
-      ui.setPrompt('The generator is at the far end of the roof: walk there and press <b>E</b> to crank it. <b>E</b> anywhere else skips the scene.');
+      ui.setPrompt('Walk to the generator at the far end of the roof.');
     } else {
       b0Fight();
     }
@@ -2534,7 +2568,7 @@ export function startGame() {
     b.line = { who, text, follow, until: b.st + (dur || 99) };
     panel.log(`${who}: ${text}`, 'info');
     ui.announce(`${who}: ${text}`);
-    ui.setPrompt(`<b>${esc(who)}:</b> ${esc(text)} <span class="fine">(E or Space skips)</span>`);
+    ui.setPrompt(`<b>${esc(who)}:</b> ${esc(text)}`);
   }
 
   function nextIntroStep() {
@@ -2561,7 +2595,7 @@ export function startGame() {
       pl.vx = 0;
       pl.facing = 1;
       say('You lean into the crank of the generator.', 'info');
-      ui.setPrompt('You lean into the crank. <span class="fine">(E or Space skips)</span>');
+      ui.setPrompt('You lean into the crank.');
     } else if (step === 'power') {
       audio.play('power');
       say('The generator catches. The lights are coming back on.', 'good');
@@ -2583,12 +2617,12 @@ export function startGame() {
       actor('professor').alarm = true;
     } else if (step === 'open') {
       b.line = null;
-      ui.setPrompt('Bob opens the box. <span class="fine">(E or Space skips)</span>');
+      ui.setPrompt('Bob opens the box.');
     } else if (step === 'reverse') beastLine('Professor', 'Quick, we need to reverse this evolution!', 'professor');
     else if (step === 'swipe') {
       const paw = b.paws[1];
       Object.assign(paw, { state: 'swipeIn', t: 0, dir: -1, startX: 640, from: { x: paw.x, y: paw.y }, target: null });
-      ui.setPrompt('The cat swipes. <span class="fine">(E or Space skips)</span>');
+      ui.setPrompt('The cat swipes.');
     } else if (step === 'roar') {
       b.mouthOpen = true;
       b.flash = 0.35;
@@ -2596,11 +2630,11 @@ export function startGame() {
       audio.play('screech');
       audio.play('roar');
       pl.facing = 1;
-      ui.setPrompt('It screeches at you. <span class="fine">(E or Space skips)</span>');
+      ui.setPrompt('It screeches at you.');
     } else if (step === 'mist') {
       b.mouthOpen = false;
       b.attacked = true;
-      ui.setPrompt('It sinks back into a mist. <span class="fine">(E or Space skips)</span>');
+      ui.setPrompt('It sinks back into a mist.');
     }
   }
 
@@ -2725,7 +2759,7 @@ export function startGame() {
       pause();
       return;
     }
-    if (input.take('restart')) {
+    if (restartHeld(dt)) {
       restartFloor();
       return;
     }
@@ -2758,19 +2792,18 @@ export function startGame() {
           else say('Find an intercom (a speaker box on the wall) and press H there to call the Professor.', 'info', true);
         }
         const front = intercomFront();
-        if (front && input.take('apply')) {
-          if (G.intercom) advanceIntercom();
-          else callBefore(front);
-        }
-        // E or Enter cranks the generator; anywhere else it does nothing (the scene cannot be skipped).
+        // Enter: moves a bubble on, cranks the generator, or calls the Professor at the intercom.
         const used = takeUse();
-        if (used && b.near) {
+        if (used && G.intercom) advanceIntercom();
+        else if (used && b.near) {
           G.intercom = null;
           b.step = 'crank';
           b.st = 0;
           enterIntroStep('crank');
-        } else if (box && !G.intercom) ui.setPrompt(front ? 'Press <b>H</b> or <b>Enter</b> to call the Professor on the intercom.' : 'Press <b>H</b> to call the Professor on the intercom.');
-        else ui.setPrompt(b.near ? `Press <b>${useKey()}</b> to crank the generator.` : `The generator is at the far end of the roof: walk there and press <b>${useKey()}</b> to crank it.`);
+        } else if (used && front) callBefore(front);
+        if (b.step === 'crank') return;
+        if (box && !G.intercom) ui.setPrompt(front ? '<b>↵</b> Call the Professor' : '<b>H</b> Call the Professor');
+        else ui.setPrompt(b.near ? '<b>↵</b> Crank the generator' : 'Walk to the generator at the far end of the roof.');
         G.torch.active = false;
         return;
       }
@@ -3113,8 +3146,8 @@ export function startGame() {
     const p0 = 1 - G.q.p1[qi];
     const superposed = G.q.definite[qi] === null;
     if (b.exposure > 0) ui.setPrompt('Looking at the cat. Hold the light on its face.');
-    else if (hit && hit.type === 'terminal') ui.setPrompt(`Press <b>1</b> or <b>${useKey()}</b> to turn the cat with R<sub>y</sub>(π/8) at <b>${hit.obj.id}</b>. Then run.`);
-    else if (intercomNear() && !G.intercom) ui.setPrompt(intercomFront() ? 'Press <b>H</b> or <b>Enter</b> to call the Professor on the intercom.' : 'Press <b>H</b> to call the Professor on the intercom.');
+    else if (hit && hit.type === 'terminal') ui.setPrompt(`<b>↵</b> Turn the cat with R<sub>y</sub>(π/8) at <b>${hit.obj.id}</b>, then run`);
+    else if (intercomNear() && !G.intercom) ui.setPrompt(hit && hit.type === 'intercom' ? '<b>↵</b> Call the Professor' : '<b>H</b> Call the Professor');
     else if (term && term.wreck > 0) ui.setPrompt(`<b>${term.id}</b> is smashed. It comes back in <b>${Math.ceil(term.wreck)}</b> s.`);
     else if (term && term.used) ui.setPrompt(`The cat is going for <b>${term.id}</b>: get away from it!`);
     else if (superposed) {
@@ -3248,7 +3281,7 @@ export function startGame() {
       pause();
       return;
     }
-    if (input.take('restart')) {
+    if (restartHeld(dt)) {
       restartFloor();
       return;
     }
@@ -3281,7 +3314,7 @@ export function startGame() {
         say('You lean into the crank of the generator.', 'info');
         ui.setPrompt('You lean into the crank.');
       } else {
-        ui.setPrompt(sc.near ? 'Press <b>E</b> to crank the generator.' : esc(TERRACE.goal));
+        ui.setPrompt(sc.near ? '<b>↵</b> Crank the generator' : esc(TERRACE.goal));
       }
     } else if (sc.phase === 'crank') {
       pl.x = sc.fromX + (CRANK_X - PLAYER.w / 2 - sc.fromX) * Math.min(1, sc.t / 0.25);
@@ -3447,6 +3480,21 @@ export function startGame() {
     loadLevel(index);
   }
 
+  // R restarts only when held for half a second (a progress ring shows round the player), so a
+  // stray tap does nothing. True on the frame it completes.
+  const RESTART_HOLD = 0.5;
+  function restartHeld(dt) {
+    input.take('restart');
+    if (!input.held.restart) {
+      G.restartHold = 0;
+      return false;
+    }
+    G.restartHold = (G.restartHold || 0) + dt;
+    if (G.restartHold < RESTART_HOLD) return false;
+    G.restartHold = 0;
+    return true;
+  }
+
   function restartFloor() {
     if (!['play', 'terminal', 'dialogue', 'cutscene', 'paused'].includes(G.mode)) return;
     loadLevel(G.levelIndex, { carry: 'restart' });
@@ -3524,22 +3572,24 @@ export function startGame() {
 
   function interactPrompt(hit) {
     if (!hit) return '';
-    if (hit.type === 'npc') return `Press <b>E</b> to talk to ${esc(hit.obj.name)}.`;
-    if (hit.type === 'portal') return `Press <b>E</b> to go through the door marked ${esc(hit.obj.label)}.`;
-    if (hit.type === 'lock') return 'Press <b>Enter</b> to try the lock.';
-    if (hit.type === 'cat') return 'Press <b>E</b> to pet the cat.';
+    if (hit.type === 'npc') return `<b>↵</b> Talk to ${esc(hit.obj.name)}`;
+    if (hit.type === 'portal') return `<b>↵</b> Go through door ${esc(hit.obj.label)}`;
+    if (hit.type === 'lock') return '<b>↵</b> Try the lock';
+    if (hit.type === 'cat') return '<b>↵</b> Pet the cat';
+    if (hit.type === 'intercom') return hit.obj.person ? '<b>↵</b> Talk' : '<b>↵</b> Call the Professor';
     if (hit.type === 'dock') {
       const d = hit.obj;
-      if (carriedCargo()) return d.slots.includes(null) ? 'Press <b>Enter</b> to put your canister in the dock.' : 'The dock is full.';
-      return d.slots.some(Boolean) ? 'Press <b>Enter</b> to take a canister back out of the dock.' : 'The dock is empty: bring a canister here.';
+      if (carriedCargo()) return d.slots.includes(null) ? '<b>↵</b> Dock your canister' : 'The dock is full.';
+      return d.slots.some(Boolean) ? '<b>↵</b> Take a canister out' : 'The dock is empty: bring a canister here.';
     }
     const term = hit.obj;
     if (term.port && !carrying()) {
       return term.box ? 'The box has a canister port. You need the canister.' : `${esc(term.id)}: a dead terminal with a working canister port. You need the canister.`;
     }
-    const call = (G.room.intercoms || []).some((i) => i.term === term.id) ? ' <b>H</b> calls the Professor on the intercom beside it.' : '';
-    if (G.dev.passiveTerminal) return `${esc(term.id)}: <b>Enter</b> applies the highlighted gate; <b>Q</b> and <b>E</b> move the highlight. Or press a gate's number, or click it.${call}`;
-    return `Press <b>E</b> to use ${term.port ? esc(term.id) : `terminal ${esc(term.id)}`}.`;
+    const call = (G.room.intercoms || []).some((i) => i.term === term.id) ? ' · <b>H</b> Professor' : '';
+    const n = (term.ops || []).length;
+    const choose = n > 1 ? ` · <b>1</b>–<b>${n}</b> Choose` : '';
+    return `${esc(term.id)}: <b>↵</b> Apply${choose}${call}`;
   }
 
   // How to shine the flashlight, in the current flashlight mode.
@@ -3569,16 +3619,16 @@ export function startGame() {
     if (G.level.story && !G.intercom) {
       const near = intercomNear();
       if (G.titleCard) {
-        ui.setPrompt('Walk with <b>&larr;</b> <b>&rarr;</b> and jump with <b>Space</b>.');
+        ui.setPrompt('<b>&larr; &rarr;</b> Walk · <b>Space</b> Jump');
         return;
       }
       if (near && near.person && !G.passive) {
         const person = typeof near.person === 'string' && (G.level.people || []).find((p) => p.id === near.person);
-        ui.setPrompt(`Press <b>H</b> or <b>Enter</b> to talk to ${person ? esc(person.name) : 'the Professor'}.`);
+        ui.setPrompt(`<b>↵</b> Talk to ${person ? esc(person.name) : 'the Professor'}`);
         return;
       }
       if (near && !G.passive) {
-        ui.setPrompt(intercomFront() ? 'Press <b>H</b> or <b>Enter</b> to call the Professor on the intercom.' : 'Press <b>H</b> to call the Professor on the intercom.');
+        ui.setPrompt(G.enterHit && G.enterHit.type === 'intercom' ? '<b>↵</b> Call the Professor' : '<b>H</b> Call the Professor');
         return;
       }
       if (G.blackout && G.blackout.over) {
@@ -3605,19 +3655,19 @@ export function startGame() {
     } else if (act && !ghost) ui.setPrompt(act);
     else if (ghost && G.torch.battery === 'dead') ui.setPrompt(`<b>${ghost.q}</b> is in superposition and you have no light to observe it. Make it certain with gates.${orAct}`);
     else if (ghost && G.level.torchOff) ui.setPrompt(`<b>${ghost.q}</b> is in superposition. Your flashlight is off, so you are not looking at it.${orAct}`);
-    else if (ghost) ui.setPrompt(`<b>${ghost.q}</b> is in superposition. ${shineWords()} on a dotted outline to observe it (<b>I</b> / <b>K</b> tilt it${G.dev.mouseAim ? ', or aim with the mouse' : ''}).${orAct}`);
+    else if (ghost) ui.setPrompt(`<b>${ghost.q}</b> is in superposition. ${shineWords()} at it to observe it.${orAct}`);
     else if (d && d.item && !d.open && G.player.x > d.x - 220) ui.setPrompt('The exit is locked, and this lock takes an ordinary key.');
     else if (d && d.key && d.key.includes('?') && !d.unlocked && G.player.x > d.x - 220) ui.setPrompt('The exit is locked, and you do not know its code yet.');
     else if (d && d.key && !d.unlocked && G.player.x > d.x - 220) {
       const byHand = d.byHand || G.torch.battery === 'dead';
       ui.setPrompt(
         byHand
-          ? 'The exit is locked. Press <b>Enter</b> at the <b>lock panel</b> to test the key.'
-          : 'The exit is locked. Shine the flashlight on the <b>lock panel</b> beside it, or press <b>Enter</b> there.'
+          ? 'The exit is locked. <b>↵</b> at the <b>lock panel</b> tests the key.'
+          : 'The exit is locked. Shine the flashlight on the <b>lock panel</b>, or <b>↵</b> there.'
       );
     }
     else if (d && d.open && (d.key || d.item)) ui.setPrompt('The exit is open. Walk through it.');
-    else ui.setPrompt('Walk with <b>&larr;</b> <b>&rarr;</b>, jump with <b>Space</b>, and apply gates at a terminal with <b>Enter</b>. The goal is at the top of the panel.');
+    else ui.setPrompt('<b>&larr; &rarr;</b> Walk · <b>Space</b> Jump · <b>↵</b> Act');
   }
 
   function update(dt) {
@@ -3693,7 +3743,7 @@ export function startGame() {
       pause();
       return;
     }
-    if (input.take('restart')) {
+    if (restartHeld(dt)) {
       restartFloor();
       return;
     }
@@ -3729,6 +3779,7 @@ export function startGame() {
     countDown(dt);
     pickUps();
     const hit = findInteract();
+    G.enterHit = hit;
     updatePassive(hit);
     // Gates tapped while one was landing: the next, once it has (only at the same terminal).
     if (G.opQueue.length && !G.busy) {
@@ -3740,28 +3791,30 @@ export function startGame() {
     const riding = G.player.standing;
     if (G.swap && G.swap.travel && riding && (riding === G.swap.a || riding === G.swap.b) && riding.state === 1) G.stats.rode = true;
     for (let k = 1; k <= 9; k += 1) if (input.take(`op${k}`) && G.passive) applyOp(k - 1);
-    // Enter right in front of an intercom calls the Professor (or moves his bubble on), before a terminal.
-    const front = intercomFront();
-    if (front && input.take('apply')) {
-      if (G.intercom) advanceIntercom();
-      else callIntercom(front);
-    }
+    // Q and E (and [ ] , .) move a terminal's highlight; nothing else.
     if (G.passive && !G.passive.quick) {
       if (input.take('selLeft')) moveSelection(-1);
       if (input.take('selRight') || input.take('use')) moveSelection(1);
-      if (input.take('apply') && !G.busy) applyOp(G.sel);
     } else {
       input.take('selLeft');
       input.take('selRight');
+      input.take('use');
     }
-    // Enter tries a lock (E is the gate highlight's partner, with Q); E or Enter does the rest.
-    const pressedE = input.take('use');
-    const pressedEnter = input.take('apply');
-    if (hit && hit.type === 'lock') {
-      if (pressedEnter) tryDoor();
-    } else if ((pressedE || pressedEnter) && hit) {
-      if (hit.type === 'terminal' && hit.obj.quick) quickTerminal(hit.obj);
-      else if (hit.type === 'terminal') useTerminal(hit.obj);
+    // Enter (or Down, or S), the one action key: with a speech bubble up it moves it on; otherwise
+    // it acts on the one thing marked with the Enter tag (`hit`): apply the highlighted gate, talk,
+    // try the lock, use the dock, go through a door.
+    const act = input.take('apply');
+    // Enter: a bubble with more to say (its ↵ ▸) moves on first; otherwise whatever is in reach
+    // (using it clears a bubble, as before), and with nothing in reach it clears the bubble.
+    const more = G.intercom && G.intercom.index < G.intercom.lines.length - 1;
+    if (act && G.intercom && (more || !hit || hit.type === 'intercom')) advanceIntercom();
+    else if (act && hit) {
+      if (hit.type === 'lock') tryDoor();
+      else if (hit.type === 'intercom') callIntercom(hit.obj);
+      else if (hit.type === 'terminal' && hit.obj.quick) quickTerminal(hit.obj);
+      else if (hit.type === 'terminal' && G.passive === hit.obj) {
+        if (!G.busy) applyOp(G.sel);
+      } else if (hit.type === 'terminal') useTerminal(hit.obj);
       else if (hit.type === 'npc') {
         const talk = (story().talk || {})[hit.obj.id];
         if (talk) talk(storyCtx(hit.obj));

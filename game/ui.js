@@ -191,11 +191,11 @@ export function createUI(dom, handlers) {
       })
       .join('');
     if (passive && term.quick) {
-      setTerminalStatus('Press 1 or Enter, or click the gate. Then run: the cat comes for this terminal.', '');
+      setTerminalStatus('↵ or 1 Apply, then run: the cat comes for this terminal.', '');
       return;
     }
     if (passive) {
-      setTerminalStatus(`Enter applies the highlighted gate. Q or E moves the highlight (also [ and ], or comma and full stop). Or press ${range}, or click a gate.`, '');
+      setTerminalStatus(keys > 1 ? `↵ Apply · 1–${keys} Choose` : '↵ Apply', '');
       return;
     }
     setTerminalStatus(

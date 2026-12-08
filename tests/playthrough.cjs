@@ -179,23 +179,28 @@ function installBot() {
       for (let k = 0; G().sel !== n - 1 && k < 12; k += 1) await tap(G().sel < n - 1 ? 'KeyE' : 'KeyQ');
       if (G().sel !== n - 1 || !button.classList.contains('is-selected')) throw new Error(`E and Q should highlight gate ${n} at ${id}`);
       const before = G().q.ops.length;
+      await hush(); // Enter moves a bubble with more to say on before it applies a gate
       await tap('Enter');
       await until(() => G().q.ops.length > before && !G().busy, 12000, `gate ${n} at ${id}`); // a swap counts down, then travels
     }
     if (G().mode !== 'play') throw new Error(`${id} should never take the player out of play: ${G().mode}`);
+  }
+  // Clear the Professor's bubble (H moves it on, and past its last line clears it).
+  async function hush() {
+    for (let k = 0; G().intercom && k < 12; k += 1) await tap('KeyH');
   }
   // Talk to someone until they have nothing more to say (later lines may arrive after a measurement).
   async function talk(id) {
     const npc = G().room.npcs.find((n) => n.id === id);
     await walkTo(npc.x - 20);
     await until(() => npc.near, 2000, `stand by ${id}`);
-    await tap('KeyE');
+    await tap('Enter');
     await until(() => G().mode === 'dialogue', 2000, `${id} to speak`);
     let quiet = 0;
     while (quiet < 25) {
       if (G().mode === 'dialogue') {
         quiet = 0;
-        await tap('KeyE');
+        await tap('Enter');
       } else {
         quiet += 1;
         await frame();
@@ -206,7 +211,7 @@ function installBot() {
     const portal = G().room.portals.find((p) => p.label === label);
     const before = G().room.id;
     await walkTo(portal.x);
-    await tap('KeyE');
+    await tap('Enter');
     await until(() => G().room.id !== before, 2000, `go through ${label}`);
   }
   // Read the exit lock with the flashlight; true if it opened.
@@ -221,7 +226,7 @@ function installBot() {
     await until(() => d.exposure === 0, 1000, 'look away');
     return ok;
   }
-  // Read the exit lock with the E key (the only way when the flashlight is dead).
+  // Read the exit lock with the Enter key (the only way when the flashlight is dead).
   async function unlockByHand() {
     const d = G().door;
     const left = d.x - 32 - (30 + d.lock.length * 20);
@@ -238,7 +243,7 @@ function installBot() {
     if (G().mode !== 'complete') await walkTo(G().door.x);
     await until(() => G().mode === 'complete', 3000, 'floor to complete');
   }
-  window.bot = { G, frame, key, tap, until, walkTo, hop, aim, dark, observe, terminal, talk, through, unlock, unlockByHand, exit, slab, solid, platform, settle };
+  window.bot = { G, frame, key, tap, until, hush, walkTo, hop, aim, dark, observe, terminal, talk, through, unlock, unlockByHand, exit, slab, solid, platform, settle };
 }
 
 async function main() {
@@ -538,8 +543,8 @@ async function main() {
     await bot.until(() => box.near, 2000, 'stand by the box');
     await bot.frame();
     const prompt = document.getElementById('prompt').textContent;
-    if (!/pet the cat/.test(prompt)) throw new Error(`the box should offer the cat, not its port: "${prompt}"`);
-    await bot.tap('KeyE');
+    if (!/pet the cat/i.test(prompt)) throw new Error(`the box should offer the cat, not its port: "${prompt}"`);
+    await bot.tap('Enter');
     await bot.frame();
     if (g.mode !== 'play' || !g.bubbles.some((b) => b.cat && /meow/.test(b.text))) throw new Error('petting the cat should get a meow');
     await bot.exit();
@@ -669,7 +674,7 @@ async function main() {
     bot.key('ArrowRight', false);
     await bot.until(() => Math.abs(g.player.vx) < 1, 2000, 'stop');
     if (g.player.x + 18 >= g.level.scene.generator.x - 30) throw new Error('the player should not walk through the generator');
-    await bot.tap('KeyE');
+    await bot.tap('Enter');
     await bot.until(() => sc.phase === 'power', 6000, 'the generator to catch');
     await bot.until(() => sc.power === 1, 6000, 'every light to come on');
   });
@@ -772,8 +777,8 @@ async function main() {
     // T1 cannot be used: no E, and the prompt says it is broken. It turns P by itself.
     await bot.walkTo(t1.x);
     if (t1.near || !document.getElementById('prompt').textContent.includes('T1 is broken')) throw new Error(`T1 should be broken: ${document.getElementById('prompt').textContent}`);
-    await bot.tap('KeyE');
-    if (g.mode !== 'play') throw new Error('E at a broken terminal should do nothing');
+    await bot.tap('Enter');
+    if (g.mode !== 'play') throw new Error('Enter at a broken terminal should do nothing');
     const turns = () => g.q.ops.filter((op) => op.kind === 'auto' && op.gate === 'ry').length;
     await bot.until(() => turns() >= 2, 5000, 'T1 to turn P by itself');
     const ticks = turns();
@@ -1561,18 +1566,17 @@ async function main() {
     await bot.walkTo(118);
     if (!g.intercom || g.floorTime !== t0) throw new Error('the bubble should stay while walking, and its time should not count');
     if (g.room.intercoms[0].near !== true) throw new Error('the intercom should know the player is in front of it');
-    await bot.tap('KeyX');
-    if (g.intercom) throw new Error('X should clear the bubble');
+    for (let k = 0; g.intercom && k < 8; k += 1) await bot.tap('Enter');
+    if (g.intercom) throw new Error('Enter should move the bubble on and clear it');
     if (!/Professor: Thank heavens/.test(document.getElementById('log').textContent)) throw new Error('the message should be in the log');
-    out.push('title card held the clock; I1 spoke on entry, stayed up while walking (clock still), X cleared it, and it went to the log');
+    out.push('title card held the clock; I1 spoke on entry, stayed up while walking (clock still), Enter cleared it, and it went to the log');
     // H at the box calls him back; H clears him again; then a click on the close box, and walking into the bubble.
     const cleared = [];
-    for (const how of ['H', 'E', 'Enter', 'click', 'walk into it']) {
+    for (const how of ['H', 'Enter', 'click', 'walk into it']) {
       await bot.tap('KeyH');
       await bot.until(() => g.intercom && g.intercom.rect, 1000, 'H to call the Professor');
       const r = g.intercom.closeRect;
       if (how === 'H') await bot.tap('KeyH');
-      else if (how === 'E') await bot.tap('KeyE');
       else if (how === 'Enter') await bot.tap('Enter');
       else if (how === 'click') {
         const c = document.getElementById('game').getBoundingClientRect();
@@ -1722,7 +1726,7 @@ async function main() {
     const A = bot.platform('A');
     if (A.state !== 1) throw new Error('A never came up raised');
     out.push(`A came up raised after ${looks} look${looks === 1 ? '' : 's'}${unlucky ? ' (the Professor said "Bad luck!" and explained H first)' : ''}, "That was lucky!"`);
-    await bot.tap('KeyX');
+    await bot.hush();
     const [stand2, stand3] = [g.room.solids[2], g.room.solids[3]];
     await bot.hop(bot.slab('A'));
     await bot.hop(stand2);
@@ -1744,7 +1748,7 @@ async function main() {
         n += 1;
       }
       if (bot.platform(q).state !== want) throw new Error(`${q} never came to ${want}`);
-      await bot.tap('KeyX');
+      await bot.hush();
       return n;
     };
     const nB = await retry('T2', 'B', 1);
@@ -1843,6 +1847,7 @@ async function main() {
     await bot.until(() => Math.abs(B.y - B.y1) < 1, 3000, 'B to rise');
     // SWAP (the second gate: E moves the highlight, Enter applies), then onto B during the countdown.
     await bot.tap('KeyE');
+    await bot.hush();
     await bot.tap('Enter');
     await bot.until(() => g.swap, 2000, 'the swap countdown');
     await bot.hop(bot.slab('B'));
@@ -2301,7 +2306,7 @@ async function main() {
     if (b().phase !== 'intro' || cat() !== 1) throw new Error('it should open on the intro, with the cat a monster (1)');
     // As on the terrace: the power is off, the terminals too, and a box sits in the middle of the roof.
     if (b().power !== 0 || b().termsOn || b().box.state !== 'shut' || g.room.terminals.some((t) => t.near)) throw new Error('the roof should start dark, with the terminals off and the box shut');
-    // Space only jumps here (over the box, say), and E or Enter away from the generator does nothing:
+    // Space only jumps here (over the box, say), and E or Enter away from the generator does not crank:
     // nothing skips the scene before the generator is on.
     await bot.tap('Space');
     for (let k = 0; k < 10; k += 1) await frame();
@@ -2311,7 +2316,7 @@ async function main() {
     if (b().phase !== 'intro' || b().step !== 'walk' || b().crank !== 0) throw new Error(`Space, E and Enter should not skip the opening, and the crank should not turn before it is used: ${b().phase} ${b().step} ${b().crank}`);
     await bot.walkTo(700);
     await until(() => b().near, 2000, 'the generator');
-    await bot.tap('KeyE');
+    await bot.tap('Enter');
     await until(() => g.mode === 'cutscene' && b().step === 'crank', 1000, 'the crank');
     await until(() => b().step === 'kitty', 25000, 'everyone out, the cat in the box, and Bob calling it');
     if (b().power !== 1 || !b().termsOn || b().cat.state !== 'in' || b().actors.length !== 3 || b().line.text !== "It's OK, here kitty kitty!") {
@@ -2450,7 +2455,8 @@ async function main() {
       await until(() => !(t.wreck > 0) && !t.used, 3000, `${t.id} to be back`);
       await go(t.x, () => t.near || t.wreck > 0, 20000, `stand at ${t.id}`);
       if (!t.near) continue;
-      await bot.tap('KeyE');
+      await bot.hush();
+      await bot.tap('Enter');
       if (!t.used && b().phase === 'fight') continue;
       turns += 1;
       if (b().phase !== 'fight') break;

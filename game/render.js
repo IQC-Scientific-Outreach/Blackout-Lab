@@ -976,7 +976,33 @@ export function createRenderer(canvas) {
     }
   }
 
+  // Hold R to restart: a ring fills round the player while R is held (0.5 s).
+  function drawRestartRing(G) {
+    const k = Math.min(1, (G.restartHold || 0) / 0.5);
+    if (k <= 0) return;
+    const pl = G.player;
+    const x = pl.x + PLAYER.w / 2;
+    const y = pl.y + PLAYER.h / 2;
+    ctx.save();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath();
+    ctx.arc(x, y, 30, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = C.torch;
+    ctx.beginPath();
+    ctx.arc(x, y, 30, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2);
+    ctx.stroke();
+    ctx.font = 'bold 11px ui-monospace, monospace';
+    ctx.fillStyle = C.torch;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('R', x, y - 42);
+    ctx.restore();
+  }
+
   function drawPlayer(G) {
+    drawRestartRing(G);
     const p = G.player;
     const f = p.facing;
     const cx = p.x + PLAYER.w / 2;
@@ -1436,12 +1462,11 @@ export function createRenderer(canvas) {
       for (let i = 0; i < 6; i += 1) ctx.fillRect(term.x - 10 + i * 3.6, term.y - 30, 2, 1.5);
     }
     const catOut = !!(term.box && G.flags.opened);
-    // A passive terminal (developer option) needs no E: its gates show by themselves. Petting the cat still does.
+    // A passive terminal (developer option) needs no Enter: its gates show by themselves. Petting the cat still does.
     const passive = G.dev.passiveTerminal && !catOut && !term.quick;
     if (term.near && G.mode === 'play' && !passive && (!term.port || carrying || catOut)) {
       const bob = Math.sin(G.t * 5) * 2;
-      // Story mode is played with Enter: a quick terminal (the beast's) shows its key.
-      tag(term.quick && G.level.story ? '↵' : 'E', term.x + (catOut ? 3 : 0), s.y - (catOut ? 28 : 14) + bob, C.torch);
+      tag('↵', term.x + (catOut ? 3 : 0), s.y - (catOut ? 28 : 14) + bob, C.torch);
     }
     if (term.sealed) {
       const c = cryoRect(term);
@@ -1534,7 +1559,7 @@ export function createRenderer(canvas) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(p.label, r.x + r.w / 2, r.y - 16.5);
-      if (p.near && G.mode === 'play') tag('E', r.x + r.w / 2, r.y - 38 + (Math.sin(G.t * 5) * 2), C.torch);
+      if (p.near && G.mode === 'play') tag('↵', r.x + r.w / 2, r.y - 38 + (Math.sin(G.t * 5) * 2), C.torch);
     }
     const door = G.room.door;
     if (!door) return;
@@ -1839,7 +1864,7 @@ export function createRenderer(canvas) {
     }
     for (const n of G.room.npcs) {
       tag(n.name, n.x, n.y - 46, C.ink);
-      if (n.near && G.mode === 'play') tag('E', n.x, n.y - 64 + (Math.sin(G.t * 5) * 2), C.torch);
+      if (n.near && G.mode === 'play') tag('↵', n.x, n.y - 64 + (Math.sin(G.t * 5) * 2), C.torch);
     }
   }
 
@@ -2327,7 +2352,7 @@ export function createRenderer(canvas) {
     const bob = Math.sin(G.t * 5) * 2;
     if (sc.phase === 'walk') {
       tag('GENERATOR', gen.x, roof - 108, C.ok);
-      if (sc.near) tag('E', gen.x - 36, roof - 46 + bob, C.torch);
+      if (sc.near) tag('↵', gen.x - 36, roof - 46 + bob, C.torch);
     }
     for (const a of sc.actors) {
       if (!a.out) continue;
@@ -2842,7 +2867,7 @@ export function createRenderer(canvas) {
     if (b.phase === 'intro' && b.step === 'walk') {
       const bob = Math.sin(G.t * 5) * 2;
       tag('GENERATOR', s.generator.x, roof - 108, C.ok);
-      if (b.near) tag(G.level.story ? '↵' : 'E', s.generator.x - 36, roof - 46 + bob, C.torch); // story mode is played with Enter
+      if (b.near) tag('↵', s.generator.x - 36, roof - 46 + bob, C.torch);
     }
 
     // Terminals: working, waiting to be smashed, or smashed and rebuilding.
@@ -3360,7 +3385,7 @@ export function createRenderer(canvas) {
       const y = i.y - 50;
       const on = speaking === i;
       if (i.person) {
-        if (i.near && !G.intercom && G.mode === 'play') tag('H', x, y - 30 + Math.sin(G.t * 5) * 2, C.torch);
+        if (i.near && !G.intercom && G.mode === 'play') tag(G.enterHit && G.enterHit.obj === i ? '↵' : 'H', x, y - 30 + Math.sin(G.t * 5) * 2, C.torch);
         continue;
       }
       const blink = on ? 0.6 + 0.4 * Math.sin(G.t * 14) : 1;
@@ -3370,7 +3395,7 @@ export function createRenderer(canvas) {
       ctx.arc(x + 6, y + 9, 2, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
-      if (i.near && !G.intercom && G.mode === 'play') tag('H', x, y - 30 + Math.sin(G.t * 5) * 2, C.torch);
+      if (i.near && !G.intercom && G.mode === 'play') tag(G.enterHit && G.enterHit.obj === i ? '↵' : 'H', x, y - 30 + Math.sin(G.t * 5) * 2, C.torch);
     }
   }
 
@@ -3539,7 +3564,7 @@ export function createRenderer(canvas) {
     if (ic.index < ic.lines.length - 1) {
       ctx.textAlign = 'right';
       ctx.fillStyle = '#35607a';
-      ctx.fillText('H ▸', close.x - 8, by + 11);
+      ctx.fillText('↵ ▸', close.x - 8, by + 11);
     }
     ic.rect = { x: bx, y: by, w, h };
     ic.closeRect = { x: close.x - 4, y: close.y - 4, w: close.w + 8, h: close.h + 8 }; // a little extra to hit

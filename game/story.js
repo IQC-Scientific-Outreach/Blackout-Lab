@@ -7,7 +7,7 @@
 //   ctx.p1(id)             probability that the qubit reads 1
 //   ctx.carrying           true while the player holds the canister
 //   ctx.doorOpen           true once the exit is unlocked
-//   ctx.say(who, lines, then)   a conversation the player steps through with E
+//   ctx.say(who, lines, then)   a conversation the player steps through with Enter
 //   ctx.remark(text)       a short thought bubble over the player
 //   ctx.bubble(at, text)   a short bubble over something in the room
 //   ctx.measure(ids, by)   measure qubits; resolves to their results

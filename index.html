@@ -24,7 +24,7 @@
       <span class="hud-item hud-torch" id="hud-torch" hidden></span>
     </div>
     <div class="top-actions">
-      <button type="button" class="key-btn" id="btn-restart" disabled>Restart floor <kbd>R</kbd></button>
+      <button type="button" class="key-btn" id="btn-restart" disabled>Restart floor <kbd>Hold R</kbd></button>
       <button type="button" class="key-btn" id="btn-pause" disabled>Pause <kbd>P</kbd></button>
       <button type="button" class="key-btn" id="btn-sound" aria-pressed="true">Sound <kbd>M</kbd></button>
       <button type="button" class="key-btn" id="btn-menu" disabled>Main menu</button>
@@ -159,18 +159,32 @@
             </div>
             <div class="title-side">
               <h2>Controls</h2>
-              <dl class="keys">
-                <div><dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd> or <kbd>A</kbd> <kbd>D</kbd></dt><dd>Walk</dd></div>
-                <div><dt><kbd>Space</kbd>, <kbd>&uarr;</kbd> or <kbd>W</kbd></dt><dd>Jump</dd></div>
-                <div><dt><kbd>F</kbd></dt><dd>Flashlight (Hold F or Press F: see Options)</dd></div>
-                <div><dt><kbd>I</kbd> <kbd>K</kbd>, or the mouse (Mouse Aim)</dt><dd>Aim the flashlight</dd></div>
-                <div><dt><kbd>Enter</kbd> or <kbd>&darr;</kbd></dt><dd>Apply the highlighted gate at a terminal; try a lock</dd></div>
-                <div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Change highlighted gate at a terminal (also <kbd>[</kbd> <kbd>]</kbd>, <kbd>,</kbd> <kbd>.</kbd>)</dd></div>
-                <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>&hellip;</dt><dd>Apply a gate at a terminal</dd></div>
-                <div><dt><kbd>H</kbd></dt><dd>Use intercom for a hint</dd></div>
-                <div><dt><kbd>T</kbd></dt><dd>Describe what is around you (for screen readers)</dd></div>
-                <div><dt><kbd>P</kbd></dt><dd>Pause and options</dd></div>
-              </dl>
+              <div class="keys">
+                <h3 class="keys-h">Move</h3>
+                <dl>
+                  <div><dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd> or <kbd>A</kbd> <kbd>D</kbd></dt><dd>Walk</dd></div>
+                  <div><dt><kbd>Space</kbd>, <kbd>&uarr;</kbd> or <kbd>W</kbd></dt><dd>Jump</dd></div>
+                </dl>
+                <h3 class="keys-h">Act</h3>
+                <dl>
+                  <div><dt><kbd>Enter</kbd>, <kbd>&darr;</kbd> or <kbd>S</kbd></dt><dd>Act on what is marked <kbd>&#8629;</kbd></dd></div>
+                  <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>&hellip;</dt><dd>Apply a gate at a terminal</dd></div>
+                  <div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Change highlighted gate at a terminal</dd></div>
+                </dl>
+                <h3 class="keys-h">Look</h3>
+                <dl>
+                  <div><dt><kbd>F</kbd></dt><dd>Flashlight (aims itself)</dd></div>
+                  <div><dt><kbd>I</kbd> <kbd>K</kbd>, or the mouse (Mouse Aim)</dt><dd>Adjust the aim</dd></div>
+                </dl>
+                <h3 class="keys-h">Help</h3>
+                <dl>
+                  <div><dt><kbd>H</kbd></dt><dd>Use intercom for a hint</dd></div>
+                  <div><dt><kbd>T</kbd></dt><dd>Describe what is around you (for screen readers)</dd></div>
+                  <div><dt><kbd>P</kbd></dt><dd>Pause and options</dd></div>
+                  <div><dt>Hold <kbd>R</kbd></dt><dd>Restart the floor</dd></div>
+                  <div><dt><kbd>M</kbd></dt><dd>Sound on or off</dd></div>
+                </dl>
+              </div>
               <p class="fine">Fall into the gap and you lose a life, but every qubit stays as you left it. Lose all
                 three on one floor and you start again from floor 1. Stars are for the fewest gates and for solving
                 without luck, never for speed. Unlimited Lives is under Options.</p>

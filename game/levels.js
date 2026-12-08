@@ -660,7 +660,7 @@ export const STORY_LEVELS = [
     shortest: 4, // X on A; X on B and SWAP; X on the lock lamp
     luckFree: true, // nothing here is random: the fewest-gates star needs no "no luck"
     deterministic: true,
-    goal: 'Make your way to the stairs at the top left.',
+    goal: 'Make your way to the stairs at the top right.',
     concept:
       'X flips a qubit with certainty: a lowered platform rises. SWAP exchanges two qubits, so the platforms trade places. A lock reads its lamps: set them to match the key and it opens.',
     hints: [],

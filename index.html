@@ -75,6 +75,13 @@
                     <label><input type="radio" name="opt-lives" id="opt-lives" value="on"> On</label>
                   </span>
                 </div>
+                <div class="opt-row" role="radiogroup" aria-labelledby="opt-timing-name">
+                  <b class="opt-name" id="opt-timing-name">Timing</b>
+                  <span class="opt-choices">
+                    <label title="The timed challenges as designed."><input type="radio" name="opt-timing" id="opt-timing-normal" value="normal" checked> Normal</label>
+                    <label title="More time for timed challenges: lights take twice as long to measure, blinking lights stay off longer, and the beast's paws wait longer before they drop."><input type="radio" name="opt-timing" id="opt-timing-relaxed" value="relaxed"> Relaxed</label>
+                  </span>
+                </div>
                 <div class="opt-row" role="radiogroup" aria-labelledby="opt-torch-name">
                   <b class="opt-name" id="opt-torch-name">Flashlight Switch</b>
                   <span class="opt-choices">
@@ -161,6 +168,7 @@
                 <div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Change highlighted gate at a terminal (also <kbd>[</kbd> <kbd>]</kbd>, <kbd>,</kbd> <kbd>.</kbd>)</dd></div>
                 <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>&hellip;</dt><dd>Apply a gate at a terminal</dd></div>
                 <div><dt><kbd>H</kbd></dt><dd>Use intercom for a hint</dd></div>
+                <div><dt><kbd>T</kbd></dt><dd>Describe what is around you (for screen readers)</dd></div>
                 <div><dt><kbd>P</kbd></dt><dd>Pause and options</dd></div>
               </dl>
               <p class="fine">Fall into the gap and you lose a life, but every qubit stays as you left it. Lose all

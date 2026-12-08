@@ -58,6 +58,7 @@ const DEV_DEFAULTS = {
   phaseAnim: true, // Options: a superposed platform's outlines shift colour with its phase (see render.js)
   panelDial: true, // developer option: the phase dial beside each bar in the panel
   character: 0, // Options: the player's look, 0 to 3 (PLAYER_LOOKS in render.js)
+  timing: 'normal', // Options: 'normal', or 'relaxed' (more time for the timed challenges)
 };
 const PHASE_SIZES = ['off', 'medium', 'large'];
 
@@ -71,6 +72,7 @@ function loadDev() {
     if (dev.panel !== 'bottom') dev.panel = 'right';
     if (!PHASE_SIZES.includes(dev.phaseSize)) dev.phaseSize = DEV_DEFAULTS.phaseSize;
     if (![0, 1, 2, 3].includes(dev.character)) dev.character = 0;
+    if (dev.timing !== 'relaxed') dev.timing = 'normal';
     return { ...dev, ...ALWAYS_ON };
   } catch (err) {
     return { ...DEV_DEFAULTS, ...ALWAYS_ON };
@@ -705,6 +707,7 @@ export function startGame() {
     if (level.beast) startBeast(!carry); // a restart (R) skips the intro; a fall does not reload at all (respawn)
     G.titleCard = carry === 'fall' ? null : level.title || null; // not again after a fall
     G.titleStars = G.titleCard ? starsOf(level).map((st) => st.text) : null; // shown under the title
+    ui.setGameLabel(`${level.tag || `Floor ${index + 1}`}: ${level.name}. ${level.goal}`);
     G.banner = null;
     ui.setHintsShown(!usesIntercom(level)); // in story mode, hints come over the intercom
     // The opening line is said every time the floor starts, restarts and falls included.
@@ -1522,6 +1525,7 @@ export function startGame() {
   // A story level's `outro`: at the exit the clock stops, and after a moment the Professor says
   // his lines, with a pause between them, before the end screen. Space, E or Enter hurries it on.
   const OUTRO = { first: 0.9, line: 2.6, gap: 1.4, last: 2.6 };
+  const REDUCE_MOTION = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   function startOutro() {
     G.outro = { t: 0, step: 0 };
     G.player.vx = 0;
@@ -1745,6 +1749,12 @@ export function startGame() {
   const certainRects = (room) => room.platforms.filter((p) => p.state !== null).map((p) => ({ p, r: { x: p.x, y: p.y, w: p.w, h: PLATFORM_H } }));
 
   // Every frame, in any mode: the lit area of each light, for drawing and for updateLights.
+  // Options, Timing: Relaxed gives the timed challenges more time (WCAG 2.2.1, adjustable time
+  // limits): lights take twice as long to measure, blinking lights stay off half as long again,
+  // and the beast's paws wind up twice as long before they drop.
+  const relaxed = () => G.dev.timing === 'relaxed';
+  const dwellOf = (light) => (light.dwell || LIGHT_KINDS[light.kind].dwell) * (relaxed() ? 2 : 1);
+
   function traceLights() {
     const room = G.room;
     if (!room || !room.lights || !room.lights.length) return;
@@ -1758,10 +1768,11 @@ export function startGame() {
     for (const light of G.room.lights || []) {
       const b = light.blink;
       if (!b) continue;
-      light.clock = ((light.clock === undefined ? b.phase || 0 : light.clock) + dt) % (b.on + b.off);
+      const off = b.off * (relaxed() ? 1.5 : 1);
+      light.clock = ((light.clock === undefined ? b.phase || 0 : light.clock) + dt) % (b.on + off);
       const t = light.clock;
       light.off = t >= b.on;
-      light.warn = light.off && t >= b.on + b.off - b.warn; // about to come back on
+      light.warn = light.off && t >= b.on + off - b.warn; // about to come back on
     }
   }
 
@@ -1779,7 +1790,7 @@ export function startGame() {
       const r = { x: pl.x, y: pl.y, w: PLAYER.w, h: PLAYER.h };
       const light = room.lights.find((l) => l.measuresCanister && l.poly && rectInLight(r, l.poly));
       k.lightExposure = light ? (k.lightExposure || 0) + dt : 0;
-      if (light && k.lightExposure >= (light.dwell || LIGHT_KINDS[light.kind].dwell)) {
+      if (light && k.lightExposure >= dwellOf(light)) {
         k.lightExposure = 0;
         G.stats.lightHits = (G.stats.lightHits || 0) + 1;
         const before = G.q;
@@ -1797,7 +1808,7 @@ export function startGame() {
       const r = { x: pl.x, y: pl.y, w: PLAYER.w, h: PLAYER.h };
       const light = room.lights.find((l) => l.measuresCanister && l.poly && rectInLight(r, l.poly));
       c.lightExposure = light ? (c.lightExposure || 0) + dt : 0;
-      if (light && c.lightExposure >= (light.dwell || LIGHT_KINDS[light.kind].dwell)) {
+      if (light && c.lightExposure >= dwellOf(light)) {
         c.lightExposure = 0;
         measureCanister('light');
       }
@@ -1814,7 +1825,7 @@ export function startGame() {
         const own = p.state === null ? light.poly : lightPolygon(light, [...solids, ...certain.filter((c) => c.p !== p).map((c) => c.r)]);
         const seen = p.state === null ? rectInLight(slotRect(p, 0), own) || rectInLight(slotRect(p, 1), own) : rectInLight({ x: p.x, y: p.y, w: p.w, h: PLATFORM_H }, own);
         // A light can set its own time to measure (`dwell`, in seconds); the quickest one acts.
-        const lightDwell = light.dwell || LIGHT_KINDS[light.kind].dwell;
+        const lightDwell = dwellOf(light);
         if (seen && (!kind || lightDwell < dwell || light.kind === 'emergency')) {
           kind = light.kind;
           dwell = lightDwell;
@@ -2082,7 +2093,7 @@ export function startGame() {
     const r = { x: t.top.x, y: t.top.y, w: PLAYER.w, h: PLAYER.h };
     const light = G.room.lights.find((l) => l.poly && rectInLight(r, l.poly));
     t.exposure = light ? t.exposure + dt : 0;
-    if (light && t.exposure >= (light.dwell || LIGHT_KINDS[light.kind].dwell)) collapseTwin('light');
+    if (light && t.exposure >= dwellOf(light)) collapseTwin('light');
   }
 
   // Developer option: coming down onto either outline of a superposed platform
@@ -2371,7 +2382,9 @@ export function startGame() {
     if (!b) return;
     b.t += dt;
     if (b.t < 1.3) {
-      b.flickerOff = Math.sin(b.t * 31) * Math.sin(b.t * 7) > 0.2;
+      // About 2 flashes a second, under the 3 a second that can trigger seizures (WCAG 2.3.1);
+      // none at all for players who ask for reduced motion.
+      b.flickerOff = !REDUCE_MOTION.matches && Math.sin(b.t * Math.PI * 2 * 2) > 0.5;
       if (Math.random() < dt * 6) audio.play('spark');
     } else if (!b.dark) {
       b.dark = true;
@@ -2900,7 +2913,7 @@ export function startGame() {
         }
       } else if (paw.state === 'windup') {
         paw.y = cfg.top - 16 * Math.min(1, paw.t / 0.2); // it stops, and draws back
-        if (paw.t >= PAW.windup) {
+        if (paw.t >= PAW.windup * (relaxed() ? 2 : 1)) {
           paw.state = 'slam';
           paw.t = 0;
           paw.vy = 250;
@@ -2926,7 +2939,7 @@ export function startGame() {
           audio.play('windup');
         }
       } else if (paw.state === 'swipeWind') {
-        if (paw.t >= SWIPE.windup) {
+        if (paw.t >= SWIPE.windup * (relaxed() ? 2 : 1)) {
           paw.state = 'swipe';
           paw.t = 0;
           audio.play('swoosh');
@@ -3390,6 +3403,39 @@ export function startGame() {
     ui.announce('Thank you for playing.');
   }
 
+  // T: what is around the player, in words, for players using a screen reader: where they are,
+  // what the prompt says, each platform (by distance) and its state, the exit, and what they carry.
+  function describeSurroundings() {
+    const pl = G.player;
+    const cx = pl.x + PLAYER.w / 2;
+    const feet = pl.y + PLAYER.h;
+    const where = (x, y) => {
+      const dx = x - cx;
+      const dy = y - feet;
+      const side = Math.abs(dx) < 30 ? 'right here' : `${Math.round(Math.abs(dx) / 40)} steps to the ${dx < 0 ? 'left' : 'right'}`;
+      const height = dy < -40 ? `, ${Math.round(-dy / 40)} steps above you` : dy > 40 ? `, ${Math.round(dy / 40)} steps below you` : '';
+      return side + height;
+    };
+    const parts = [`${G.level.tag || `Floor ${G.levelIndex + 1}`}: ${G.level.name}.`];
+    const under = G.room.solids.find((so) => Math.abs(so.y - feet) < 3 && pl.x + PLAYER.w > so.x && pl.x < so.x + so.w);
+    const on = pl.standing ? `on platform ${pl.standing.q}` : under ? (under.kind === 'ground' ? 'on the floor' : 'on a ledge') : 'in the air';
+    const height = feet > WORLD.h * 0.66 ? 'low in the room' : feet > WORLD.h * 0.33 ? 'halfway up the room' : 'high up in the room';
+    parts.push(`You are ${on}, ${Math.round((cx / WORLD.w) * 100)} percent of the way across, ${height}.`);
+    if (G.twin) parts.push(`You are in superposition with ${G.twin.p.q}: one of you on each path.`);
+    const prompt = (document.getElementById('prompt') || {}).textContent;
+    if (prompt) parts.push(prompt);
+    const near = [...G.room.platforms].sort((a, b) => Math.abs(a.x + a.w / 2 - cx) - Math.abs(b.x + b.w / 2 - cx));
+    for (const p of near) {
+      const mid = p.x + p.w / 2;
+      const state = p.state === null ? `in superposition, ${Math.round(p.p1 * 100)} percent raised` : p.state ? 'raised' : 'lowered';
+      parts.push(`Platform ${p.q}: ${state}, ${where(mid, p.state === null ? (p.y0 + p.y1) / 2 : p.y)}.`);
+    }
+    const d = G.room.door;
+    if (d) parts.push(`The exit: ${where(d.x, d.y)}, ${d.open ? 'open' : d.key ? `locked, key ${d.key.split('').join(' ')}` : 'closed'}.`);
+    if (carrying()) parts.push('You are carrying a canister.');
+    ui.announce(parts.join(' '));
+  }
+
   // A story level with intercoms: H calls the Professor (on the roof, with none, H gives a hint).
   function usesIntercom(level) {
     return !!(level && level.story && roomsOf(level).some((room) => (room.intercoms || []).length));
@@ -3656,6 +3702,7 @@ export function startGame() {
       if (usesIntercom(G.level)) hintKey(); // H: the intercom
       else showHint();
     }
+    if (input.take('describe')) describeSurroundings(); // T: for screen readers
 
     let left = dt;
     while (left > 1e-6) {

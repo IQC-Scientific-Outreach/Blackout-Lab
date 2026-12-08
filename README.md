@@ -199,11 +199,33 @@ node tests/playthrough.cjs https://<you>.github.io/<repo>/   # a published copy
 
 ## Accessibility
 
-- Fully playable from the keyboard; the mouse can be switched on in Options as a second way to aim the flashlight, over the game only. Fixed-height jumps, no timers, no quick reactions required, pause at any time.
-- Unlimited lives are an option.
-- State is never carried by colour alone: every qubit shows `0` / `1`, lowered / raised, percentages, and solid versus dotted outlines.
-- Terminals and menus are real buttons with visible focus, labelled for screen readers. Every quantum event and every line of dialogue is written to the event log and announced through a live region, and the circuit has a text description. Speech bubbles are repeated as text under the game. The ending plays by itself, but every line of it is also logged and announced, and E moves a spoken line on early.
-- Sound is optional and never the only signal.
+The target is **WCAG 2.0 Level AA**, the standard AODA's Integrated Accessibility Standards set for web content (WCAG 2.1 AA where it costs nothing extra).
+
+**What the game provides**
+
+- **No mouse needed.** Everything is done from the keyboard: walking, jumping, terminals (Enter, 1 to 9, Q / E), locks, intercoms (H, Enter), the flashlight (F, aimed with I / K), menus, Options and the level lists (Tab and Enter), the end screen (Enter for Next, arrows or W A S D between its choices) and pause (P or Escape). The mouse is an optional second way to aim the flashlight (Options, Mouse Aim).
+- **Screen readers.**
+  - Every quantum event, every gate and its result, and every line of dialogue is written to the event log and announced through a live region.
+  - The circuit has a text description.
+  - The game picture's accessible name is the level and its goal.
+  - **T** describes the surroundings: where you are, the current prompt, each platform's state and direction (in steps), the exit and its key, and what you carry.
+  - Terminals, menus and options are real buttons, radio groups and selects with labels and visible focus.
+- **Time.** Options, **Timing: Relaxed**, gives every timed challenge more time: lights take twice as long to measure, blinking lights stay off half as long again, and the beast's paws wait twice as long before they drop (WCAG 2.2.1). The clock never affects stars, the game pauses at any time (P), and time spent on dialogue is not counted.
+- **Flashing.** Nothing flashes more than three times a second (WCAG 2.3.1): the blackout flickers about twice a second, the failing flashlight 2.4 times, a blinking light's warning 2.7 times, a terminal about to be smashed under twice. With the system's reduce-motion setting, the blackout does not flicker, the screen does not shake, and pulsing effects hold still.
+- **Colour.** State is never carried by colour alone: every qubit shows 0 / 1, lowered / raised, percentages, and solid versus dotted outlines; locks show their key and lamps as digits.
+- **Other.** Unlimited Lives is an option, sound is optional and never the only signal, missed dialogue comes back with H (or from the log), and the page reflows to phone width.
+
+**Checked**
+
+- axe-core (WCAG 2.0 / 2.1 A and AA rules): no violations on the title screen, Options and Developer options open, the level list, play (title card, at a terminal, a speech bubble), the pause menu, the end screen, and at 390 px wide.
+- Keyboard only: the Tab order on the title and pause screens, a level started and played from the keyboard, the pause menu and the end screen. The playthrough bot plays every level through key events.
+- The live region's announcements during play, and the flash rates above.
+
+**Known limits, for a formal AODA review**
+
+- The platforming itself is visual: a screen-reader user gets every event, the state of every qubit and the T description, but jumping between platforms still depends on sight. Treat this as the game's essential visual content (WCAG 1.1.1, sensory experience), and offer the puzzles another way where it matters (for example the circuit and Qiskit code in the panel).
+- Text drawn on the canvas (tags, speech bubbles) is not checked by automated tools for contrast; its information is repeated in the log, the live region and the panel.
+- Not yet tested with real assistive technology (NVDA, JAWS, VoiceOver) or by users with disabilities: both are recommended before publishing.
 
 ## Judging summary
 

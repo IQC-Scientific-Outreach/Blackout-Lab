@@ -355,6 +355,8 @@ export function createUI(dom, handlers) {
   for (const radio of dialRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('phaseSize', radio.value));
   const animRadios = Array.from(document.querySelectorAll('input[name="opt-anim"]'));
   for (const radio of animRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('phaseAnim', radio.value === 'on'));
+  const timingRadios = Array.from(document.querySelectorAll('input[name="opt-timing"]'));
+  for (const radio of timingRadios) radio.addEventListener('change', () => radio.checked && handlers.dev('timing', radio.value));
   // Character: four looks; the preview beside the options shows the chosen one.
   const charRadios = Array.from(document.querySelectorAll('input[name="opt-char"]'));
   const charPreview = document.getElementById('opt-char-preview');
@@ -476,6 +478,7 @@ export function createUI(dom, handlers) {
       for (const radio of animRadios) radio.checked = (radio.value === 'on') === !!dev.phaseAnim;
       for (const radio of panelDialRadios) radio.checked = (radio.value === 'on') === !!dev.panelDial;
       for (const radio of charRadios) radio.checked = Number(radio.value) === dev.character;
+      for (const radio of timingRadios) radio.checked = radio.value === dev.timing;
       if (charPreview) {
         paintAvatar(charPreview, dev.character);
         const look = PLAYER_LOOKS[dev.character] || PLAYER_LOOKS[0];
@@ -501,6 +504,10 @@ export function createUI(dom, handlers) {
         '<h3 class="plate plate-small">Stars</h3><ul class="star-list">' +
         stars.map((st) => `<li class="${st.got ? '' : 'missed'}">${esc(st.text)}</li>`).join('') +
         '</ul>';
+    },
+    // The game picture's accessible name: the level and what to do, not a fixed description.
+    setGameLabel(text) {
+      dom.game.setAttribute('aria-label', `${text} Everything that happens is also given as text in the panel and announced. Press T to hear what is around you.`);
     },
     setOptions({ lives, floor }) {
       for (const radio of livesRadios) radio.checked = (radio.value === 'on') === !!lives;

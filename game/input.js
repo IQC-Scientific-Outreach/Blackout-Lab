@@ -16,6 +16,7 @@ const KEYS = {
   restart: ['KeyR'],
   mute: ['KeyM'],
   hint: ['KeyH'],
+  describe: ['KeyT'], // says what is around the player, for screen readers
 };
 // 1 to 9 apply a terminal's gates directly.
 for (let k = 1; k <= 9; k += 1) KEYS[`op${k}`] = [`Digit${k}`, `Numpad${k}`];

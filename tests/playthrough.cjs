@@ -290,7 +290,7 @@ async function main() {
   // Each level shows its stars (none earned yet) and the title shows the total.
   // A locked story level shows a lock instead (it opens once the level before it is cleared).
   const locked = await page.$$eval('#title-floors button.locked', (els) => els.map((el) => [el.dataset.floor, el.disabled, !!el.querySelector('.floor-lock')]));
-  if (JSON.stringify(locked) !== JSON.stringify([['16', true, true], ['17', true, true], ['18', true, true], ['19', true, true], ['20', true, true], ['21', true, true], ['22', true, true], ['23', true, true], ['14', true, true]])) throw new Error(`story levels 1 to 8 and the finale should start locked, showing a lock: ${JSON.stringify(locked)}`);
+  if (JSON.stringify(locked) !== JSON.stringify([['16', true, true], ['17', true, true], ['18', true, true], ['19', true, true], ['20', true, true], ['21', true, true], ['22', true, true], ['23', true, true], ['24', true, true], ['14', true, true]])) throw new Error(`story levels 1 to 9 and the finale should start locked, showing a lock: ${JSON.stringify(locked)}`);
   const shown = await page.$$eval('#title-floors button:not(.locked)', (els) => els.map((el) => { const all = el.querySelector('.floor-stars'); const off = all.querySelector('.off'); return all.textContent.length > 0 && !!off && off.textContent.length === all.textContent.length; }));
   if (!shown.length || !shown.every(Boolean)) throw new Error('every level should show its stars, all blank to start');
   if (!/^★ 0 of \d+ stars$/.test((await page.textContent('#star-total')).trim())) throw new Error(`the title should show the star total: ${await page.textContent('#star-total')}`);
@@ -2229,8 +2229,57 @@ async function main() {
   const eightStars = await page.getAttribute('#complete-stars', 'aria-label');
   if (eightStars !== '3 of 3 stars') throw new Error(`Level 8 with no falls, out of the light, earns all three stars: ${eightStars}`);
   report.push(`story level 8: ${eightStars}`);
-  // The finale: the beast on the roof, straight on from Level 8, with a story title card.
-  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 8 should lead on to the finale');
+  // Story mode, Level 9: Lights Out, the original floor 7 with the Professor on intercoms: no
+  // flashlight, every platform put in place with gates alone.
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 8 should lead on to Level 9');
+  await page.click('#btn-next');
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 24);
+  await step('story level 9', async () => {
+    const g = bot.G();
+    const said = () => (g.intercom ? g.intercom.lines[g.intercom.index] : '');
+    g.dev.autoHints = true;
+    await new Promise((r) => setTimeout(r, 300));
+    bot.key('ArrowRight', true);
+    await bot.until(() => !g.titleCard, 1000, 'the title card to go');
+    bot.key('ArrowRight', false);
+    if (g.torch.battery !== 'dead') throw new Error('the flashlight should be dead');
+    await bot.until(() => /the flashlight went out again/.test(said()), 3000, 'the first intercom');
+    if (G_bubbles(g)) throw new Error('the player should not remark on the flashlight: the Professor does');
+    await bot.terminal('T1', [1, 2, 1]);
+    await bot.settle('A');
+    await bot.hop(bot.slab('A'));
+    await bot.hop(bot.solid(1));
+    await bot.terminal('T2', [1, 2, 3]);
+    await bot.settle('B');
+    await bot.settle('E');
+    await bot.hop(bot.slab('B'));
+    await bot.hop(bot.solid(2));
+    await bot.until(() => /This entangled state is risky/.test(said()), 3000, 'the intercom by T3');
+    await bot.terminal('T3', [1, 2, 3]);
+    await bot.settle('C');
+    await bot.settle('D');
+    const got = ['A', 'B', 'C', 'D', 'E'].map((q) => g.q.definite[g.qIndex[q]]).join('');
+    if (got !== '11101') throw new Error(`A B C D E should be certain 1 1 1 0 1, got ${got}`);
+    await bot.hop(bot.slab('C'));
+    await bot.hop(bot.slab('D'));
+    await bot.hop(bot.slab('E'));
+    await bot.hop(bot.solid(3));
+    await bot.until(() => /Almost there! Just one more lock to crack/.test(said()), 3000, 'the intercom by T4');
+    await bot.terminal('T4', [1, 3]);
+    if (!(await bot.unlockByHand())) throw new Error('the 1 0 1 key was refused');
+    await bot.exit();
+    g.dev.autoHints = false;
+    if (g.stats.gates !== 11) throw new Error(`11 gates: ${g.stats.gates}`);
+    return 'story level 9: the Professor at the start, by T3 and by T4; H, Z, H; H, X and H on E; CNOT, H, X; 1 0 1: 11 gates';
+    function G_bubbles(gg) {
+      return gg.bubbles.some((b) => b.anchor === 'player');
+    }
+  });
+  const nineStars = await page.getAttribute('#complete-stars', 'aria-label');
+  if (nineStars !== '3 of 3 stars') throw new Error(`Level 9 with no falls in 11 gates earns all three stars: ${nineStars}`);
+  report.push(`story level 9: ${nineStars}`);
+  // The finale: the beast on the roof, straight on from Level 9, with a story title card.
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 9 should lead on to the finale');
   await page.click('#btn-next');
   await page.waitForFunction(() => window.blackoutLab.state.level && window.blackoutLab.state.level.id === 'beast' && window.blackoutLab.state.beast && window.blackoutLab.state.beast.step === 'walk');
   if (JSON.stringify(await page.evaluate(() => window.blackoutLab.state.titleCard)) !== '["FINAL LEVEL","THE BEAST ON THE ROOF"]') throw new Error('the finale should open on its title card');

@@ -1288,6 +1288,21 @@ export const STORY_LEVELS = [
       'Entanglement swapping. Bob is entangled with one canister and Alice with another. Bring the two canisters together, DISENTANGLE them and look: Alice and Bob, who never met, are now entangled with each other.',
     hints: [],
     takeaway: 'Two pairs, one entangled with Bob and one with Alice, became one pair across the room: entanglement swapping, the trick behind quantum repeaters.',
+  },  {
+    // Lights Out, from the original floors (floor 7), as a story level: the same room, gates and
+    // stars, with the Professor on intercoms instead of the player's own remark at the start.
+    ...JSON.parse(JSON.stringify(LEVELS.find((l) => l.id === 'lights-out'))),
+    id: 'story-lights-out',
+    name: 'Lights Out',
+    tag: 'Level 9',
+    title: ['LEVEL NINE', 'LIGHTS OUT'],
+    story: true,
+    intercoms: [
+      { id: 'I1', x: 55, y: 495, zone: [0, 110], lines: ['Uh-oh, the flashlight went out again. Get the platforms to exactly the right places to make it to the top.'] },
+      { id: 'I3', x: 685, y: 275, zone: [665, 775], lines: ['This entangled state is risky. Control and Hadamard gates create entanglement, can they undo it too?'] },
+      { id: 'I4', x: 412, y: 110, zone: [380, 440], lines: ['Almost there! Just one more lock to crack.'] },
+    ],
+    decor: [{ type: 'plate', x: 236, y: 56, text: 'TO ROOF' }],
   },
 ];
 

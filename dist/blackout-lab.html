@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-93EanlbdP8T/Nv/cuBZ9E7qhSGYbJcQ8OxgoMS2kNp0='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-sc+nGMPHA114bSfWRCO+Fi388GjK85+as/9DqXomxX4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -2062,6 +2062,21 @@ const STORY_LEVELS = [
       'Entanglement swapping. Bob is entangled with one canister and Alice with another. Bring the two canisters together, DISENTANGLE them and look: Alice and Bob, who never met, are now entangled with each other.',
     hints: [],
     takeaway: 'Two pairs, one entangled with Bob and one with Alice, became one pair across the room: entanglement swapping, the trick behind quantum repeaters.',
+  },  {
+    // Lights Out, from the original floors (floor 7), as a story level: the same room, gates and
+    // stars, with the Professor on intercoms instead of the player's own remark at the start.
+    ...JSON.parse(JSON.stringify(LEVELS.find((l) => l.id === 'lights-out'))),
+    id: 'story-lights-out',
+    name: 'Lights Out',
+    tag: 'Level 9',
+    title: ['LEVEL NINE', 'LIGHTS OUT'],
+    story: true,
+    intercoms: [
+      { id: 'I1', x: 55, y: 495, zone: [0, 110], lines: ['Uh-oh, the flashlight went out again. Get the platforms to exactly the right places to make it to the top.'] },
+      { id: 'I3', x: 685, y: 275, zone: [665, 775], lines: ['This entangled state is risky. Control and Hadamard gates create entanglement, can they undo it too?'] },
+      { id: 'I4', x: 412, y: 110, zone: [380, 440], lines: ['Almost there! Just one more lock to crack.'] },
+    ],
+    decor: [{ type: 'plate', x: 236, y: 56, text: 'TO ROOF' }],
   },
 ];
 

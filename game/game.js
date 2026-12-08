@@ -1182,6 +1182,7 @@ export function startGame() {
       if (G.swapState !== 'done') return;
       speak(box, lines, () => {}, who);
       if (G.door) G.door.key = code; // the lock now takes it
+      if (box) box.lines = [lines[lines.length - 1]]; // nudge him again: he repeats the code
     }, 1200);
     panel.log(`Measured ${bits}. Bob adjusts his qubit, and Alice and Bob are perfectly entangled.`, 'quantum');
   }

@@ -1196,9 +1196,8 @@ export const STORY_LEVELS = [
     story: true,
     gates: ['entangle', 'disentangle', 'x'],
     qubits: [
-      { id: 'C1', init: '0', role: 'cargo' }, // your canister
-      { id: 'C2', init: '0', role: 'cargo' }, // the spare by Bob
-      { id: 'C3', init: '0', role: 'cargo' }, // the spare by Alice
+      { id: 'C1', init: '0', role: 'cargo' }, // the spare canister by Bob
+      { id: 'C2', init: '0', role: 'cargo' }, // the spare by Alice
       { id: 'B', init: '0', role: 'friend' }, // Bob's qubit
       { id: 'A', init: '0', role: 'friend' }, // Alice's qubit
       { id: 'L1', init: '0', role: 'door' },
@@ -1220,14 +1219,13 @@ export const STORY_LEVELS = [
     ],
     platforms: [],
     people: [
-      { id: 'bob', kind: 'bob', name: 'Bob', x: 100, y: 470, q: 'B', side: -1 }, // well clear of T4 (Enter at him talks)
+      { id: 'bob', kind: 'bob', name: 'Bob', x: 100, y: 470, q: 'B', side: -1 },
       { id: 'alice', kind: 'alice', name: 'Alice', x: 915, y: 470, q: 'A', side: -1 },
     ],
-    // Canisters to carry, one at a time: yours (in hand to start), and a spare by each of them.
+    // Canisters to carry, one at a time: a spare on the floor by each of them (they hold their own).
     cargo: [
-      { q: 'C1', x: 120, y: 470, carried: true },
-      { q: 'C2', x: 150, y: 470 },
-      { q: 'C3', x: 860, y: 470 },
+      { q: 'C1', x: 150, y: 470 },
+      { q: 'C2', x: 860, y: 470 },
     ],
     dock: { x: 480, y: 470 },
     // Flickering lights over both crossings, out of step: on, they measure a carried canister at once.
@@ -1236,7 +1234,8 @@ export const STORY_LEVELS = [
       { x: 680, y: 30, angle: Math.PI / 2, spread: 0.2, range: 470, kind: 'normal', dwell: 0.05, blink: { on: 1.6, off: 2.0, warn: 0.5, phase: 1.8 }, measuresCanister: true },
     ],
     terminals: [
-      { id: 'T4', x: 30, y: 470, ops: [{ gate: 'x', q: ['L1'] }, { gate: 'x', q: ['L2'] }, { gate: 'x', q: ['L3'] }, { gate: 'x', q: ['L4'] }] },
+      // Upstairs, on the door's ledge just right of the door (the lock panel is on its left).
+      { id: 'T4', x: 192, y: 290, ops: [{ gate: 'x', q: ['L1'] }, { gate: 'x', q: ['L2'] }, { gate: 'x', q: ['L3'] }, { gate: 'x', q: ['L4'] }] },
       { id: 'T1', x: 185, y: 470, ops: [{ gate: 'entangle', q: ['B', '@carried'] }] },
       { id: 'T2', x: 545, y: 470, ops: [{ gate: 'disentangle', q: ['@dock1', '@dock2'] }] },
       { id: 'T3', x: 820, y: 470, ops: [{ gate: 'entangle', q: ['A', '@carried'] }] },

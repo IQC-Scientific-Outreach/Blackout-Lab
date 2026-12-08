@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-ZDAhcWeAWMCYPB7K1I6wDDYR8TQXr1VWfFS87x/Dax0='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-93EanlbdP8T/Nv/cuBZ9E7qhSGYbJcQ8OxgoMS2kNp0='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -1970,9 +1970,8 @@ const STORY_LEVELS = [
     story: true,
     gates: ['entangle', 'disentangle', 'x'],
     qubits: [
-      { id: 'C1', init: '0', role: 'cargo' }, // your canister
-      { id: 'C2', init: '0', role: 'cargo' }, // the spare by Bob
-      { id: 'C3', init: '0', role: 'cargo' }, // the spare by Alice
+      { id: 'C1', init: '0', role: 'cargo' }, // the spare canister by Bob
+      { id: 'C2', init: '0', role: 'cargo' }, // the spare by Alice
       { id: 'B', init: '0', role: 'friend' }, // Bob's qubit
       { id: 'A', init: '0', role: 'friend' }, // Alice's qubit
       { id: 'L1', init: '0', role: 'door' },
@@ -1994,14 +1993,13 @@ const STORY_LEVELS = [
     ],
     platforms: [],
     people: [
-      { id: 'bob', kind: 'bob', name: 'Bob', x: 100, y: 470, q: 'B', side: -1 }, // well clear of T4 (Enter at him talks)
+      { id: 'bob', kind: 'bob', name: 'Bob', x: 100, y: 470, q: 'B', side: -1 },
       { id: 'alice', kind: 'alice', name: 'Alice', x: 915, y: 470, q: 'A', side: -1 },
     ],
-    // Canisters to carry, one at a time: yours (in hand to start), and a spare by each of them.
+    // Canisters to carry, one at a time: a spare on the floor by each of them (they hold their own).
     cargo: [
-      { q: 'C1', x: 120, y: 470, carried: true },
-      { q: 'C2', x: 150, y: 470 },
-      { q: 'C3', x: 860, y: 470 },
+      { q: 'C1', x: 150, y: 470 },
+      { q: 'C2', x: 860, y: 470 },
     ],
     dock: { x: 480, y: 470 },
     // Flickering lights over both crossings, out of step: on, they measure a carried canister at once.
@@ -2010,7 +2008,8 @@ const STORY_LEVELS = [
       { x: 680, y: 30, angle: Math.PI / 2, spread: 0.2, range: 470, kind: 'normal', dwell: 0.05, blink: { on: 1.6, off: 2.0, warn: 0.5, phase: 1.8 }, measuresCanister: true },
     ],
     terminals: [
-      { id: 'T4', x: 30, y: 470, ops: [{ gate: 'x', q: ['L1'] }, { gate: 'x', q: ['L2'] }, { gate: 'x', q: ['L3'] }, { gate: 'x', q: ['L4'] }] },
+      // Upstairs, on the door's ledge just right of the door (the lock panel is on its left).
+      { id: 'T4', x: 192, y: 290, ops: [{ gate: 'x', q: ['L1'] }, { gate: 'x', q: ['L2'] }, { gate: 'x', q: ['L3'] }, { gate: 'x', q: ['L4'] }] },
       { id: 'T1', x: 185, y: 470, ops: [{ gate: 'entangle', q: ['B', '@carried'] }] },
       { id: 'T2', x: 545, y: 470, ops: [{ gate: 'disentangle', q: ['@dock1', '@dock2'] }] },
       { id: 'T3', x: 820, y: 470, ops: [{ gate: 'entangle', q: ['A', '@carried'] }] },
@@ -5626,7 +5625,7 @@ function createRenderer(canvas) {
       return { x: k.x, y: k.y - 12 };
     }
     const pp = (G.level.people || []).find((p) => p.q && G.qIndex[p.q] === qi);
-    if (pp) return { x: pp.x + (pp.side || 1) * 16, y: pp.y - 12 };
+    if (pp) return { x: pp.x + (pp.side || 1) * 9, y: pp.y - 19 };
     if (G.level.qubits[qi] && G.level.qubits[qi].role === 'player') {
       // The player. In superposition, none: each of the platform's outlines is linked to its own
       // one of them instead (drawTwinGlow).
@@ -6892,10 +6891,10 @@ function createRenderer(canvas) {
     drawNpcs(G);
     // A story level's Professor, in the room in person (`professor`): his words come from him.
     if (G.level.professor) drawPerson(G.level.professor.x, G.level.professor.y, PEOPLE.professor, {});
-    // A level's `people`, each holding their own canister qubit (`q`) at their side.
+    // A level's `people`, each holding their own canister qubit (`q`) in front of them.
     for (const pp of G.level.people || []) {
       drawPerson(pp.x, pp.y, PEOPLE[pp.kind], {});
-      if (pp.q) drawCanister(pp.x + (pp.side || 1) * 16, pp.y);
+      if (pp.q) drawCanister(pp.x + (pp.side || 1) * 9, pp.y - 7);
     }
     drawCargo(G);
     if (G.player.visible && !G.twin) drawPlayer(G); // in superposition, only their outlines (drawTwinGlow)
@@ -9636,6 +9635,7 @@ function startGame() {
       if (G.swapState !== 'done') return;
       speak(box, lines, () => {}, who);
       if (G.door) G.door.key = code; // the lock now takes it
+      if (box) box.lines = [lines[lines.length - 1]]; // nudge him again: he repeats the code
     }, 1200);
     panel.log(`Measured ${bits}. Bob adjusts his qubit, and Alice and Bob are perfectly entangled.`, 'quantum');
   }

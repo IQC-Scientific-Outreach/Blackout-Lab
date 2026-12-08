@@ -1862,7 +1862,7 @@ export function createRenderer(canvas) {
       return { x: k.x, y: k.y - 12 };
     }
     const pp = (G.level.people || []).find((p) => p.q && G.qIndex[p.q] === qi);
-    if (pp) return { x: pp.x + (pp.side || 1) * 16, y: pp.y - 12 };
+    if (pp) return { x: pp.x + (pp.side || 1) * 9, y: pp.y - 19 };
     if (G.level.qubits[qi] && G.level.qubits[qi].role === 'player') {
       // The player. In superposition, none: each of the platform's outlines is linked to its own
       // one of them instead (drawTwinGlow).
@@ -3128,10 +3128,10 @@ export function createRenderer(canvas) {
     drawNpcs(G);
     // A story level's Professor, in the room in person (`professor`): his words come from him.
     if (G.level.professor) drawPerson(G.level.professor.x, G.level.professor.y, PEOPLE.professor, {});
-    // A level's `people`, each holding their own canister qubit (`q`) at their side.
+    // A level's `people`, each holding their own canister qubit (`q`) in front of them.
     for (const pp of G.level.people || []) {
       drawPerson(pp.x, pp.y, PEOPLE[pp.kind], {});
-      if (pp.q) drawCanister(pp.x + (pp.side || 1) * 16, pp.y);
+      if (pp.q) drawCanister(pp.x + (pp.side || 1) * 9, pp.y - 7);
     }
     drawCargo(G);
     if (G.player.visible && !G.twin) drawPlayer(G); // in superposition, only their outlines (drawTwinGlow)

@@ -2168,6 +2168,9 @@ async function main() {
     };
     const q = (id) => g.qIndex[id];
     const bell = (a, b) => (g.q.groups || []).some((grp) => grp.length === 2 && grp.includes(q(a)) && grp.includes(q(b)));
+    if (g.cargo.some((c) => c.carried)) throw new Error('you should start with empty hands');
+    await bot.walkTo(g.cargo[0].x);
+    await bot.until(() => g.cargo[0].carried, 2000, 'the spare canister by Bob');
     await bot.terminal('T1', [1]);
     if (!bell('B', 'C1')) throw new Error('ENTANGLE at T1 should pair Bob’s qubit with your canister');
     await waitDark(L1);
@@ -2175,19 +2178,19 @@ async function main() {
     if (!bell('B', 'C1')) throw new Error('crossing while the light is off should keep the pair');
     await bot.tap('Enter');
     await bot.until(() => g.dock.slots[0] && g.dock.slots[0].q === 'C1', 2000, 'your canister in the dock');
-    out.push('ENTANGLE paired Bob’s qubit with your canister; across in the dark, and into the dock');
+    out.push('picked up the spare by Bob; ENTANGLE paired his qubit with it; across in the dark, and into the dock');
     await waitDark(L2);
-    await dash(g.cargo[2].x);
-    await bot.until(() => g.cargo[2].carried, 2000, 'Alice’s spare canister');
+    await dash(g.cargo[1].x);
+    await bot.until(() => g.cargo[1].carried, 2000, 'Alice’s spare canister');
     await bot.until(() => /You made it! Quick, entangle us/.test(said()), 3000, 'Alice to speak');
     await bot.tap('KeyH');
     await bot.terminal('T3', [1]);
-    if (!bell('A', 'C3')) throw new Error('ENTANGLE at T3 should pair Alice’s qubit with her spare');
+    if (!bell('A', 'C2')) throw new Error('ENTANGLE at T3 should pair Alice’s qubit with her spare');
     await waitDark(L2);
     await dash(g.dock.x);
-    if (!bell('A', 'C3')) throw new Error('crossing back while the light is off should keep the pair');
+    if (!bell('A', 'C2')) throw new Error('crossing back while the light is off should keep the pair');
     await bot.tap('Enter');
-    await bot.until(() => g.dock.slots[1] && g.dock.slots[1].q === 'C3', 2000, 'the spare in the dock');
+    await bot.until(() => g.dock.slots[1] && g.dock.slots[1].q === 'C2', 2000, 'the spare in the dock');
     out.push('Alice’s spare, ENTANGLE with Alice, back in the dark, and into the dock');
     await bot.terminal('T2', [1]);
     await bot.until(() => /That’s perfect! Use your flashlight/.test(said()), 3000, 'Alice: that’s perfect');
@@ -2207,10 +2210,17 @@ async function main() {
     if (!said().includes(code) || g.door.key !== code || code === '0000') throw new Error(`Bob should give the code, and the lock take it: ${code} ${g.door.key}`);
     await bot.tap('KeyH');
     out.push(`DISENTANGLE (Alice: perfect), a look at the dock (${bits}), Bob’s adjustment left Alice and Bob a perfect pair, and the code ${code}`);
-    await dash(g.room.terminals[0].x); // back over the pit (the light no longer matters)
-    await bot.terminal('T4', [...code].map((b, k) => (b === '1' ? k + 1 : 0)).filter(Boolean));
+    await dash(200); // back over the pit (the light no longer matters)
+    const bob = g.level.people.find((p) => p.id === 'bob');
+    await bot.walkTo(bob.x + 30);
+    await bot.tap('Enter');
+    await bot.until(() => said().includes(code), 2000, 'Bob to repeat the code when nudged');
+    await bot.tap('KeyH');
+    out.push('nudged again, Bob repeated it');
+    await bot.walkTo(200);
     await bot.hop(g.room.solids[1]);
     await bot.hop(g.room.solids[2]);
+    await bot.terminal('T4', [...code].map((b, k) => (b === '1' ? k + 1 : 0)).filter(Boolean));
     if (!(await bot.unlockByHand())) throw new Error('the code should open the lock');
     await bot.exit();
     if (g.stats.lightHits) throw new Error(`the lights should never have caught a canister: ${g.stats.lightHits}`);

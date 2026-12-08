@@ -998,6 +998,7 @@ export const STORY_LEVELS = [
       { id: 'Q', init: '0', role: 'canister' }, // always first: the top line of the circuit
       { id: 'A', init: '0', role: 'platform' },
       { id: 'B', init: '+', role: 'platform' },
+      { id: 'C', init: '1', role: 'platform' }, // Dr. Whiskers' perch, above the way in
       { id: 'L1', init: '0', role: 'door' },
       { id: 'L2', init: '0', role: 'door' },
       { id: 'L3', init: '0', role: 'door' },
@@ -1013,11 +1014,18 @@ export const STORY_LEVELS = [
       { q: 'A', x: 300, w: 80, y0: 520, y1: 400, need: 1 },
       // B starts |+⟩: with Q in state 1, CZ flips its phase (|-⟩), and H raises it.
       { q: 'B', x: 610, w: 80, y0: 400, y1: 260, need: 1 },
+      // Dr. Whiskers, the Professor's cat, stuck on a narrow perch above the way in. Lowered (0),
+      // it is low enough for the cat to jump down to him (an optional star).
+      { q: 'C', x: 36, w: 44, y0: 365, y1: 295, need: 0 },
     ],
+    // `cat`: the cat sits on platform `on`; once it is certainly 0 and still, she meows and jumps
+    // down to the Professor, who says `lines`. The star `star` is for that.
+    cat: { on: 'C', star: 'Save Dr. Whiskers', lines: ['There you are Dr. Whiskers!'], from: 'P' },
     professor: { x: 120, y: 450 },
     canister: { q: 'Q', x: 168, y: 450 }, // on the floor to the Professor's right
     terminals: [
-      { id: 'T1', x: 235, y: 450, ops: [{ gate: 'x', q: ['Q'] }, { gate: 'cx', q: ['Q', 'A'] }] },
+      // CX Q to C lowers the cat's perch (Q in state 1): optional, so it is not counted in the gates.
+      { id: 'T1', x: 235, y: 450, ops: [{ gate: 'x', q: ['Q'] }, { gate: 'cx', q: ['Q', 'A'] }, { gate: 'cx', q: ['Q', 'C'], extra: true }] },
       { id: 'T2', x: 530, y: 330, ops: [{ gate: 'x', q: ['Q'] }, { gate: 'h', q: ['B'] }, { gate: 'cz', q: ['Q', 'B'] }] },
       {
         id: 'T3',

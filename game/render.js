@@ -1066,6 +1066,7 @@ export function createRenderer(canvas) {
     for (const ic of room.intercoms || []) hole(ic.x, ic.y - 50, 26, 0.35);
     if (G.canister && !G.canister.carried && G.canister.roomId === room.id) hole(G.canister.x, G.canister.y - 12, 34, 0.5);
     for (const pp of G.level.people || []) hole(pp.x, pp.y - 20, 50, 0.6);
+    if (G.catPet && G.catPet.x) hole(G.catPet.x, G.catPet.y - 12, 36, 0.55);
     for (const c of G.cargo || []) if (!c.carried && c.slot === null) hole(c.x, c.y - 12, 30, 0.45);
     if (G.dock) hole(G.dock.x, G.dock.y - 20, 56, 0.55);
     for (const d of room.decor) {
@@ -3129,6 +3130,12 @@ export function createRenderer(canvas) {
     // A story level's Professor, in the room in person (`professor`): his words come from him.
     if (G.level.professor) drawPerson(G.level.professor.x, G.level.professor.y, PEOPLE.professor, {});
     // A level's `people`, each holding their own canister qubit (`q`) in front of them.
+    // Dr. Whiskers (Control): on her perch, or jumping down, or home by the Professor.
+    const cp = G.catPet;
+    if (cp && cp.x) {
+      if (cp.state === 'jump') drawCatRun(cp.x, cp.y, 0.9, cp.t < 0.35 ? -0.4 : 0.4);
+      else drawCat(cp.x, cp.y - 1);
+    }
     for (const pp of G.level.people || []) {
       drawPerson(pp.x, pp.y, PEOPLE[pp.kind], {});
       if (pp.q) drawCanister(pp.x + (pp.side || 1) * 9, pp.y - 7);

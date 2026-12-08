@@ -1967,9 +1967,16 @@ async function main() {
     await bot.tap('Enter');
     await bot.until(() => !g.intercom, 2000, 'his bubble to close');
     out.push('talked to the Professor: three lines, and the canister (QUBIT CANISTER ACQUIRED!) with the third');
-    await bot.terminal('T1', [1, 2]);
+    if (g.catPet.state !== 'stuck' || bot.platform('C').state !== 1) throw new Error('Dr. Whiskers should start stuck on her raised perch');
+    await bot.terminal('T1', [1, 2, 3]);
     const A = bot.platform('A');
     if (A.state !== 1) throw new Error(`X on Q then CX Q to A should raise A: ${A.state}`);
+    if (bot.platform('C').state !== 0) throw new Error('CX Q to C (Q in state 1) should lower the perch');
+    await bot.until(() => g.catPet.state === 'home', 5000, 'Dr. Whiskers to jump down to the Professor');
+    await bot.until(() => /There you are Dr. Whiskers!/.test(said()), 2000, 'the Professor to greet her');
+    await bot.tap('KeyH');
+    if (g.stats.gates !== 2) throw new Error(`the perch's CX is optional and not counted: ${g.stats.gates} gates`);
+    out.push('CX Q to C lowered the perch: Dr. Whiskers jumped down, and the Professor greeted her (that gate not counted)');
     await bot.settle('A');
     await bot.hop(bot.slab('A'));
     await bot.hop(g.room.solids[1]);
@@ -1997,7 +2004,7 @@ async function main() {
     return `story level 5: ${out.join('; ')}`;
   });
   const fiveStars = await page.getAttribute('#complete-stars', 'aria-label');
-  if (fiveStars !== '3 of 3 stars') throw new Error(`Level 5 with no falls in the fewest gates (6) earns all three stars: ${fiveStars}`);
+  if (fiveStars !== '4 of 4 stars') throw new Error(`Level 5 with no falls in the fewest gates (6), with Dr. Whiskers saved, earns all four stars: ${fiveStars}`);
   report.push(`story level 5: ${fiveStars}`);
   // Story mode, Level 6: Entanglement. X on A and CX A to B raise both; H on C and CX C to D
   // entangle them, and one look settles both: |11> to cross, |00> to try again.

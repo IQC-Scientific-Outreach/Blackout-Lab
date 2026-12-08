@@ -145,6 +145,8 @@ function starsOf(level) {
   ];
   // `fewestAnyLuck`: a level that needs luck can still give the fewest-gates star: `shortest` or
   // fewer gates, however the measurements came out (lucky ones included).
+  // `cat`: an optional star for getting the Professor's cat down (Control).
+  if (level.cat) stars.push({ key: 'cat', text: level.cat.star });
   // `darkStar`: a star for never being caught by a light (`lightHits`).
   if (level.darkStar) stars.push({ key: 'dark', text: level.darkStar });
   // `fewestPerTry`: { base, each }: no wasted gates, where luck decides how many tries are needed:
@@ -648,6 +650,7 @@ export function startGame() {
     G.outro = null; // a story level's parting words at the exit (`outro`)
     G.lastLine = null; // the line last closed, which H brings back for a few seconds
     G.twin = null; // the player in superposition (`playerQubit`): two bodies, upper and lower
+    G.catPet = level.cat ? { state: 'stuck', t: 0, x: 0, y: 0 } : null; // Dr. Whiskers (Control)
     G.sel = 0;
     G.opQueue = [];
   }
@@ -1245,7 +1248,7 @@ export function startGame() {
       ui.setTerminalStatus(`That gate did not go through. ${res.error}`, 'bad');
       return;
     }
-    G.stats.gates += 1;
+    if (!op.extra) G.stats.gates += 1; // `extra`: an optional gate (a side quest), not counted
     applySnapshot(res.state);
     checkBonus(res.state, target);
 
@@ -2028,6 +2031,46 @@ export function startGame() {
     audio.play(v ? 'collapse1' : 'collapse0');
     G.shake = 0.4;
     if (v === fell) loseLife(); // the branch that fell is the one that was real
+  }
+
+  // Dr. Whiskers on her perch: once it is certainly lowered and still, she meows, jumps down to the
+  // Professor (`level.cat`), and he says his line.
+  function updateCatPet(dt) {
+    const c = G.catPet;
+    if (!c) return;
+    const cfg = G.level.cat;
+    const perch = G.room.platforms.find((p) => p.q === cfg.on);
+    const home = { x: G.level.professor.x - 26, y: G.level.professor.y };
+    if (c.state === 'stuck') {
+      c.x = perch.x + perch.w / 2;
+      c.y = perch.y;
+      if (perch.state === 0 && Math.abs(perch.y - perch.y0) < 0.5) {
+        c.state = 'meow';
+        c.t = 0;
+        audio.play('meow');
+        say('MEOW!', 'info');
+      }
+    } else if (c.state === 'meow') {
+      c.t += dt;
+      if (c.t > 0.6) {
+        c.state = 'jump';
+        c.t = 0;
+        c.from = { x: c.x, y: c.y };
+      }
+    } else if (c.state === 'jump') {
+      c.t += dt;
+      const k = Math.min(1, c.t / 0.7);
+      c.x = c.from.x + (home.x - c.from.x) * k;
+      c.y = c.from.y + (home.y - c.from.y) * k - Math.sin(k * Math.PI) * 40;
+      if (k >= 1) {
+        c.state = 'home';
+        audio.play('land');
+        const box = G.room.intercoms.find((i) => i.id === cfg.from);
+        G.intercom = null;
+        speak(box, cfg.lines);
+        panel.log('Dr. Whiskers is back with the Professor.', 'good');
+      }
+    }
   }
 
   function updateTwin(dt) {
@@ -3085,6 +3128,7 @@ export function startGame() {
       sequence: G.bonusDone,
       noLuck: s.chance === 0,
       dark: !s.lightHits,
+      cat: !!(G.catPet && G.catPet.state === 'home'),
       rider: !!s.rode,
     };
     const earned = starsOf(level).map((star) => ({ key: star.key, got: got[star.key], text: star.text }));
@@ -3623,6 +3667,7 @@ export function startGame() {
 
     updateLights(dt);
     updateTwin(dt);
+    updateCatPet(dt);
     if (G.mode !== 'play') return; // fallen
     updateCavities(dt);
     updateDials(dt);

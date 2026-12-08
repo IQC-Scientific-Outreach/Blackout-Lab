@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-OjefRvl0Xau+/vxjAHU6px8i/cfau1z3utHbPa+I5/I='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-uidf8wq36WyCW2TD7L5hD+vDSN95MJ4B1+Urscu0D08='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -1776,6 +1776,7 @@ const STORY_LEVELS = [
       { id: 'Q', init: '0', role: 'canister' }, // always first: the top line of the circuit
       { id: 'A', init: '0', role: 'platform' },
       { id: 'B', init: '+', role: 'platform' },
+      { id: 'C', init: '1', role: 'platform' }, // Dr. Whiskers' perch, above the way in
       { id: 'L1', init: '0', role: 'door' },
       { id: 'L2', init: '0', role: 'door' },
       { id: 'L3', init: '0', role: 'door' },
@@ -1791,11 +1792,18 @@ const STORY_LEVELS = [
       { q: 'A', x: 300, w: 80, y0: 520, y1: 400, need: 1 },
       // B starts |+⟩: with Q in state 1, CZ flips its phase (|-⟩), and H raises it.
       { q: 'B', x: 610, w: 80, y0: 400, y1: 260, need: 1 },
+      // Dr. Whiskers, the Professor's cat, stuck on a narrow perch above the way in. Lowered (0),
+      // it is low enough for the cat to jump down to him (an optional star).
+      { q: 'C', x: 36, w: 44, y0: 365, y1: 295, need: 0 },
     ],
+    // `cat`: the cat sits on platform `on`; once it is certainly 0 and still, she meows and jumps
+    // down to the Professor, who says `lines`. The star `star` is for that.
+    cat: { on: 'C', star: 'Save Dr. Whiskers', lines: ['There you are Dr. Whiskers!'], from: 'P' },
     professor: { x: 120, y: 450 },
     canister: { q: 'Q', x: 168, y: 450 }, // on the floor to the Professor's right
     terminals: [
-      { id: 'T1', x: 235, y: 450, ops: [{ gate: 'x', q: ['Q'] }, { gate: 'cx', q: ['Q', 'A'] }] },
+      // CX Q to C lowers the cat's perch (Q in state 1): optional, so it is not counted in the gates.
+      { id: 'T1', x: 235, y: 450, ops: [{ gate: 'x', q: ['Q'] }, { gate: 'cx', q: ['Q', 'A'] }, { gate: 'cx', q: ['Q', 'C'], extra: true }] },
       { id: 'T2', x: 530, y: 330, ops: [{ gate: 'x', q: ['Q'] }, { gate: 'h', q: ['B'] }, { gate: 'cz', q: ['Q', 'B'] }] },
       {
         id: 'T3',
@@ -4848,6 +4856,7 @@ function createRenderer(canvas) {
     for (const ic of room.intercoms || []) hole(ic.x, ic.y - 50, 26, 0.35);
     if (G.canister && !G.canister.carried && G.canister.roomId === room.id) hole(G.canister.x, G.canister.y - 12, 34, 0.5);
     for (const pp of G.level.people || []) hole(pp.x, pp.y - 20, 50, 0.6);
+    if (G.catPet && G.catPet.x) hole(G.catPet.x, G.catPet.y - 12, 36, 0.55);
     for (const c of G.cargo || []) if (!c.carried && c.slot === null) hole(c.x, c.y - 12, 30, 0.45);
     if (G.dock) hole(G.dock.x, G.dock.y - 20, 56, 0.55);
     for (const d of room.decor) {
@@ -6911,6 +6920,12 @@ function createRenderer(canvas) {
     // A story level's Professor, in the room in person (`professor`): his words come from him.
     if (G.level.professor) drawPerson(G.level.professor.x, G.level.professor.y, PEOPLE.professor, {});
     // A level's `people`, each holding their own canister qubit (`q`) in front of them.
+    // Dr. Whiskers (Control): on her perch, or jumping down, or home by the Professor.
+    const cp = G.catPet;
+    if (cp && cp.x) {
+      if (cp.state === 'jump') drawCatRun(cp.x, cp.y, 0.9, cp.t < 0.35 ? -0.4 : 0.4);
+      else drawCat(cp.x, cp.y - 1);
+    }
     for (const pp of G.level.people || []) {
       drawPerson(pp.x, pp.y, PEOPLE[pp.kind], {});
       if (pp.q) drawCanister(pp.x + (pp.side || 1) * 9, pp.y - 7);
@@ -8665,6 +8680,8 @@ function starsOf(level) {
   ];
   // `fewestAnyLuck`: a level that needs luck can still give the fewest-gates star: `shortest` or
   // fewer gates, however the measurements came out (lucky ones included).
+  // `cat`: an optional star for getting the Professor's cat down (Control).
+  if (level.cat) stars.push({ key: 'cat', text: level.cat.star });
   // `darkStar`: a star for never being caught by a light (`lightHits`).
   if (level.darkStar) stars.push({ key: 'dark', text: level.darkStar });
   // `fewestPerTry`: { base, each }: no wasted gates, where luck decides how many tries are needed:
@@ -9168,6 +9185,7 @@ function startGame() {
     G.outro = null; // a story level's parting words at the exit (`outro`)
     G.lastLine = null; // the line last closed, which H brings back for a few seconds
     G.twin = null; // the player in superposition (`playerQubit`): two bodies, upper and lower
+    G.catPet = level.cat ? { state: 'stuck', t: 0, x: 0, y: 0 } : null; // Dr. Whiskers (Control)
     G.sel = 0;
     G.opQueue = [];
   }
@@ -9765,7 +9783,7 @@ function startGame() {
       ui.setTerminalStatus(`That gate did not go through. ${res.error}`, 'bad');
       return;
     }
-    G.stats.gates += 1;
+    if (!op.extra) G.stats.gates += 1; // `extra`: an optional gate (a side quest), not counted
     applySnapshot(res.state);
     checkBonus(res.state, target);
 
@@ -10548,6 +10566,46 @@ function startGame() {
     audio.play(v ? 'collapse1' : 'collapse0');
     G.shake = 0.4;
     if (v === fell) loseLife(); // the branch that fell is the one that was real
+  }
+
+  // Dr. Whiskers on her perch: once it is certainly lowered and still, she meows, jumps down to the
+  // Professor (`level.cat`), and he says his line.
+  function updateCatPet(dt) {
+    const c = G.catPet;
+    if (!c) return;
+    const cfg = G.level.cat;
+    const perch = G.room.platforms.find((p) => p.q === cfg.on);
+    const home = { x: G.level.professor.x - 26, y: G.level.professor.y };
+    if (c.state === 'stuck') {
+      c.x = perch.x + perch.w / 2;
+      c.y = perch.y;
+      if (perch.state === 0 && Math.abs(perch.y - perch.y0) < 0.5) {
+        c.state = 'meow';
+        c.t = 0;
+        audio.play('meow');
+        say('MEOW!', 'info');
+      }
+    } else if (c.state === 'meow') {
+      c.t += dt;
+      if (c.t > 0.6) {
+        c.state = 'jump';
+        c.t = 0;
+        c.from = { x: c.x, y: c.y };
+      }
+    } else if (c.state === 'jump') {
+      c.t += dt;
+      const k = Math.min(1, c.t / 0.7);
+      c.x = c.from.x + (home.x - c.from.x) * k;
+      c.y = c.from.y + (home.y - c.from.y) * k - Math.sin(k * Math.PI) * 40;
+      if (k >= 1) {
+        c.state = 'home';
+        audio.play('land');
+        const box = G.room.intercoms.find((i) => i.id === cfg.from);
+        G.intercom = null;
+        speak(box, cfg.lines);
+        panel.log('Dr. Whiskers is back with the Professor.', 'good');
+      }
+    }
   }
 
   function updateTwin(dt) {
@@ -11605,6 +11663,7 @@ function startGame() {
       sequence: G.bonusDone,
       noLuck: s.chance === 0,
       dark: !s.lightHits,
+      cat: !!(G.catPet && G.catPet.state === 'home'),
       rider: !!s.rode,
     };
     const earned = starsOf(level).map((star) => ({ key: star.key, got: got[star.key], text: star.text }));
@@ -12143,6 +12202,7 @@ function startGame() {
 
     updateLights(dt);
     updateTwin(dt);
+    updateCatPet(dt);
     if (G.mode !== 'play') return; // fallen
     updateCavities(dt);
     updateDials(dt);

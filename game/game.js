@@ -162,7 +162,8 @@ function starsOf(level) {
   if (level.shortest > 0) stars.push({ key: 'fewest', text: `Fewest gates (${level.shortest})${level.luckFree ? '' : ', no luck'}` });
   if (level.beast) stars.push({ key: 'sure', text: level.beast.sureStar });
   else if (level.bonus && level.bonus.sequences) stars.push({ key: 'sequence', text: level.bonus.text });
-  else if (level.noLuck) stars.push({ key: 'noLuck', text: level.noLuckText || 'Solved without luck' });
+  // Story mode names the same test the same way everywhere: No luck.
+  else if (level.noLuck) stars.push({ key: 'noLuck', text: level.noLuckText || (level.story ? 'No luck' : 'Solved without luck') });
   if (level.riderStar) stars.push({ key: 'rider', text: 'Qubit Rider' });
   return stars;
 }
@@ -645,6 +646,7 @@ export function startGame() {
     G.titleCard = null; // a story level's name, over the screen until the player first moves
     G.blackout = null; // a story level's blackout, once its exit unlocks
     G.outro = null; // a story level's parting words at the exit (`outro`)
+    G.lastLine = null; // the line last closed, which H brings back for a few seconds
     G.twin = null; // the player in superposition (`playerQubit`): two bodies, upper and lower
     G.sel = 0;
     G.opQueue = [];
@@ -678,7 +680,11 @@ export function startGame() {
       G.hints = 0;
     }
     if (!backdrop) ui.setAbout(false);
-    panel.setLevel(level, isBonus(index) ? index - BONUS_FROM : index, isBonus(index) ? BONUS_LEVELS.length + 1 : LEVELS.length);
+    // A story level's gates that no earlier story level used: NEW in the lab notes.
+    const pos = storyPos(index);
+    const seen = new Set(pos > 0 ? STORY_ORDER.slice(0, pos).flatMap((i) => levelAt(i).gates || []) : []);
+    const newGates = pos >= 0 ? (level.gates || []).filter((g) => !seen.has(g)) : [];
+    panel.setLevel({ ...level, newGates }, isBonus(index) ? index - BONUS_FROM : index, isBonus(index) ? BONUS_LEVELS.length + 1 : LEVELS.length);
     panel.setHints(G.hints);
     applySnapshot(res.state);
     updateHud();
@@ -695,6 +701,7 @@ export function startGame() {
     }
     if (level.beast) startBeast(!carry); // a restart (R) skips the intro; a fall does not reload at all (respawn)
     G.titleCard = carry === 'fall' ? null : level.title || null; // not again after a fall
+    G.titleStars = G.titleCard ? starsOf(level).map((st) => st.text) : null; // shown under the title
     G.banner = null;
     ui.setHintsShown(!usesIntercom(level)); // in story mode, hints come over the intercom
     // The opening line is said every time the floor starts, restarts and falls included.
@@ -931,7 +938,7 @@ export function startGame() {
     }
   }
 
-  // How a gate reads in a sentence: "H on A", "CNOT on A and B", "RY(pi/2) on P".
+  // How a gate reads in a sentence: "H on A", "CX on A and B", "RY(π/2) on P".
   function opWords(op) {
     const turns = op.angle / Math.PI;
     const angle = Math.abs(turns - 0.5) < 1e-9 ? '\u03c0/2' : Math.abs(turns - 1) < 1e-9 ? '\u03c0' : Number(op.angle).toFixed(2);
@@ -1050,7 +1057,7 @@ export function startGame() {
     ui.setTerminalBusy(false, carrying());
   }
 
-  // Gates made of two (ENTANGLE: H, then CNOT; DISENTANGLE: CNOT, then H), and gates on
+  // Gates made of two (ENTANGLE: H, then CX; DISENTANGLE: CX, then H), and gates on
   // whichever canister is in hand ('@carried') or in the dock ('@dock1', '@dock2').
   const COMPOSITE = {
     entangle: [['h', [0]], ['cx', [0, 1]]],
@@ -1096,7 +1103,7 @@ export function startGame() {
     }
     G.stats.gates += 1;
     const info = GATE_INFO[op.gate];
-    const text = `${info.name} on ${ids.join(' and ')}: ${op.gate === 'entangle' ? `H on ${ids[0]}, then CNOT ${ids[0]} to ${ids[1]}` : op.gate === 'disentangle' ? `CNOT ${ids[0]} to ${ids[1]}, then H on ${ids[0]}` : info.name}.`;
+    const text = `${info.name} on ${ids.join(' and ')}: ${op.gate === 'entangle' ? `H on ${ids[0]}, then CX ${ids[0]} to ${ids[1]}` : op.gate === 'disentangle' ? `CX ${ids[0]} to ${ids[1]}, then H on ${ids[0]}` : info.name}.`;
     say(text, 'quantum');
     ui.setTerminalStatus(text, 'quantum');
     if (op.gate === 'disentangle') afterSwap();
@@ -1249,7 +1256,7 @@ export function startGame() {
     }
 
     const info = GATE_INFO[op.gate];
-    const what = op.gate === 'cx' ? `CNOT ${op.q[0]} to ${op.q[1]}` : op.gate === 'cz' ? `CZ on ${op.q[0]} and ${op.q[1]}` : `${info.symbol} on ${op.q[0]}`;
+    const what = op.gate === 'cx' ? `CX ${op.q[0]} to ${op.q[1]}` : op.gate === 'cz' ? `CZ on ${op.q[0]} and ${op.q[1]}` : `${info.symbol} on ${op.q[0]}`;
     let text = `${what}. ${stateSentence(res.state, target)}`;
     if (op.gate === 'z' && !nowDefinite) text = `${what}. The odds did not move, but the phase flipped. ${stateSentence(res.state, target)}`;
     if (op.gate === 'cx' && wasDefinite && nowDefinite && before.definite[target] === res.state.definite[target]) {
@@ -1871,7 +1878,7 @@ export function startGame() {
     if (res.ok) applySnapshot(res.state, true);
   }
 
-  // An emergency light: amplitude damping, all the way, so the qubit ends in |0>.
+  // An emergency light: amplitude damping, all the way, so the qubit ends in |0⟩.
   async function dampToZero(p) {
     const epoch = G.epoch;
     const before = G.q;
@@ -1965,7 +1972,7 @@ export function startGame() {
 
   // -- the player in superposition (a level's `playerQubit`) -----------------------
   //
-  // Stepping onto a superposed platform marked `entangle` applies CNOT from it to the player's
+  // Stepping onto a superposed platform marked `entangle` applies CX from it to the player's
   // qubit: one body lands on the raised outline (player 1, the upper path) and the other drops to
   // the lowered one (player 0). Both move with the same keys, each seeing the platform where its
   // own branch has it. A body falling off, or the upper one under a light, measures the player:
@@ -2181,11 +2188,18 @@ export function startGame() {
     speak(box, [box.lines[k]]);
   }
 
+  const REPEAT_SECONDS = 5;
+  // The line on screen as a bubble closes, for H to bring it back just after (a line missed mid-jump).
+  function rememberLine(ic, k) {
+    G.lastLine = { box: ic.box, text: ic.lines[k], who: ic.who ? ic.who[k] : undefined, at: G.t };
+  }
+
   function advanceIntercom() {
     const ic = G.intercom;
     if (!ic) return;
     ic.index += 1;
     if (ic.index >= ic.lines.length) {
+      rememberLine(ic, ic.lines.length - 1);
       G.intercom = null;
       if (ic.done) ic.done();
       return;
@@ -2211,6 +2225,7 @@ export function startGame() {
   function clearIntercom() {
     const ic = G.intercom;
     if (!ic) return;
+    rememberLine(ic, ic.index);
     G.intercom = null;
     if (ic.done) ic.done();
   }
@@ -2218,6 +2233,15 @@ export function startGame() {
   function hintKey() {
     if (G.intercom) {
       advanceIntercom();
+      return;
+    }
+    // H within a few seconds of a bubble closing brings its line back (not at another intercom,
+    // which H calls as usual, nor for one that says its lines in turn, where H means the next).
+    const last = G.lastLine;
+    const at = intercomNear();
+    if (last && G.t - last.at < REPEAT_SECONDS && !last.box.sequence && (!at || at === last.box)) {
+      G.lastLine = null;
+      speak(last.box, [last.text], null, last.who ? [last.who] : undefined);
       return;
     }
     const near = intercomNear();
@@ -2327,7 +2351,7 @@ export function startGame() {
   // the skyline, plain to see until the first attack, then hidden in a mist that only the
   // flashlight parts: lit, it shows as what it certainly is, monster or cute (a superposed
   // cat is measured first). Its paws take turns: rise, follow the player, stop (the
-  // wind-up), drop straight down. A quick terminal turns the cat by RY(pi/8), and the cat answers by
+  // wind-up), drop straight down. A quick terminal turns the cat by RY(π/8), and the cat answers by
   // smashing that terminal, which comes back after a while. The flashlight resting on
   // its face measures it: cute ends the fight, monster starts the count again.
   // Times in seconds, speeds in pixels a second. The wind-up (the warning) is not hurried.
@@ -3345,6 +3369,8 @@ export function startGame() {
     G.pausedFrom = G.mode;
     setMode('paused');
     ui.setOptions({ lives: G.infinite, floor: G.levelIndex });
+    const earned = ((progress[G.level.id] || {}).stars) || {};
+    ui.setPauseStars(G.level.outdoor && !G.level.beast ? [] : starsOf(G.level).map((st) => ({ text: st.text, got: earned[st.key] === true })));
     ui.showScreen('pause');
   }
 

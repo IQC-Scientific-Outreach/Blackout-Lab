@@ -170,7 +170,7 @@ test('a floor can start entangled, and the floor\'s own gates are not the player
   assert.deepEqual(snap.groups, [[0, 1]]);
   assert.equal(snap.stats.gates, 0);
   assert.deepEqual(snap.ops.map((op) => op.kind), ['auto', 'auto']);
-  // Schrödinger's lab: bringing the partner back and applying CNOT undoes the entanglement.
+  // Schrödinger's lab: bringing the partner back and applying CX undoes the entanglement.
   q.apply('cx', [0, 1]);
   snap = q.snapshot();
   assert.deepEqual(snap.definite, [null, 0]);
@@ -179,7 +179,7 @@ test('a floor can start entangled, and the floor\'s own gates are not the player
   assert.match(q.code(), /done by the floor itself/);
 });
 
-test('the wrong CNOT direction leaves the cat uncertain', () => {
+test('the wrong CX direction leaves the cat uncertain', () => {
   const q = new Lab([{ id: 'Q' }, { id: 'CAT' }], { prep: [{ gate: 'h', qubits: [0] }, { gate: 'cx', qubits: [0, 1] }] });
   q.apply('cx', [1, 0]);
   const snap = q.snapshot();
@@ -321,7 +321,7 @@ test('bonus level 3, stage 2: A ends 0 and B ends 1 with H, Z on A, H on B and C
   assert.deepEqual(q.snapshot().definite, [0, 1]);
 });
 
-test('bonus level 1: the loop H, CNOT, CNOT, H never makes B a certain 1; after A reads 1 it does', () => {
+test('bonus level 1: the loop H, CX, CX, H never makes B a certain 1; after A reads 1 it does', () => {
   const loop = [['h', [0]], ['cx', [0, 1]], ['cx', [0, 1]], ['h', [0]]];
   const q = lab(['0', '0']);
   for (let k = 0; k < 12; k += 1) {
@@ -446,7 +446,7 @@ test('pairs: an H after a Bell pair moves its correlation from X with X to X wit
 
 test('story level 8: entanglement swapping leaves Alice and Bob a perfect pair, after Bob adjusts', () => {
   // C1 and C3 are the canisters; B and A are Bob's and Alice's qubits. ENTANGLE B with C1 and A
-  // with C3 (H, then CNOT), DISENTANGLE the canisters (CNOT, then H), measure both: B and A are a
+  // with C3 (H, then CX), DISENTANGLE the canisters (CX, then H), measure both: B and A are a
   // Bell pair with no partner. Bob's adjustment (X if they disagree in Z, Z if they disagree in X)
   // makes it (|00> + |11>)/sqrt 2, whatever was measured.
   const seen = new Set();

@@ -106,10 +106,10 @@ const MEASURED_BY = { torch: 'Flashlight observed', lock: 'Door lock read', mach
 function opWords(op, labels) {
   const names = op.qubits.map((q) => labels[q]);
   if (op.kind === 'measure') return `${MEASURED_BY[op.by] || 'Measured'} ${names[0]}: found in state ${op.result}`;
-  if (op.gate === 'ry') return `${op.kind === 'drive' ? 'Cavity drive: ' : ''}Y rotation by ${(op.angle / Math.PI).toFixed(2)} pi on ${names[0]}`;
+  if (op.gate === 'ry') return `${op.kind === 'drive' ? 'Cavity drive: ' : ''}Y rotation by ${(op.angle / Math.PI).toFixed(2)}π on ${names[0]}`;
   if (op.kind === 'reset') return op.by === 'emergency' ? `Emergency light damped ${names[0]} to state 0` : `${names[0]} reset to state 0`;
   const who = op.kind === 'auto' ? 'The floor applied ' : '';
-  if (op.gate === 'cx') return `${who}CNOT, control ${names[0]}, target ${names[1]}`;
+  if (op.gate === 'cx') return `${who}CX, control ${names[0]}, target ${names[1]}`;
   if (op.gate === 'cz') return `${who}CZ on ${names[0]} and ${names[1]}`;
   if (op.gate === 'swap') return `${who}SWAP ${names[0]} and ${names[1]}`;
   return `${who}${op.gate.toUpperCase()} on ${names[0]}`;
@@ -158,8 +158,10 @@ export function createPanel(dom) {
     dom.goal.dataset.text = level.goal;
     dom.goal.innerHTML = richHtml(level.goal); // R_y (or RY) written R with a subscript y
     dom.concept.innerHTML = richHtml(level.concept);
+    // `level.newGates`: gates this story level is the first to use, marked NEW.
+    const fresh = new Set(level.newGates || []);
     dom.gateList.innerHTML = level.gates
-      .map((g) => `<li><span class="gate-chip">${gateSymbolHtml(GATE_INFO[g].symbol)}</span><span><b>${esc(GATE_INFO[g].name)}.</b> ${esc(GATE_INFO[g].text)}</span></li>`)
+      .map((g) => `<li${fresh.has(g) ? ' class="new-gate"' : ''}><span class="gate-chip">${gateSymbolHtml(GATE_INFO[g].symbol)}</span><span>${fresh.has(g) ? '<em class="new-tag">NEW</em> ' : ''}<b>${esc(GATE_INFO[g].name)}.</b> ${esc(GATE_INFO[g].text)}</span></li>`)
       .join('');
     setHints(0);
     renderLog();
@@ -184,14 +186,31 @@ export function createPanel(dom) {
   function renderCircuit(snap) {
     const n = snap.labels.length;
     const { cols, count } = layoutColumns(snap.ops, n, sequential);
+    const states = snap.labels.map((_, q) => describe(snap, q));
+    // A lock's lamps that no gate has touched yet share one line, "Lock", until one is used: a
+    // tall circuit (Level 8 has nine qubits) then mostly fits.
+    const touched = new Set(snap.ops.flatMap((op) => op.qubits || []));
+    let fold = level.qubits.map((qq, q) => qq.role === 'door' && !touched.has(q) && states[q].kind === 'definite');
+    if (fold.filter(Boolean).length < 2) fold = fold.map(() => false);
+    const rowOf = [];
+    let rows = 0;
+    let firstFold = -1;
+    for (let q = 0; q < n; q += 1) {
+      if (fold[q] && firstFold >= 0) rowOf[q] = rowOf[firstFold];
+      else {
+        if (fold[q]) firstFold = q;
+        rowOf[q] = rows;
+        rows += 1;
+      }
+    }
+    const folded = level.qubits.map((_, q) => q).filter((q) => fold[q]);
     const room = expanded
       ? Math.floor(((dom.circuitGates.parentElement.clientWidth || 0) - LABEL_W - READ_W) / COL)
       : Math.ceil((dom.circuitGates.clientWidth || 0) / COL);
     const nCols = Math.max(MIN_COLS, count + 1, room);
-    const height = TOP * 2 + n * ROW;
-    const yOf = (q) => TOP + q * ROW + ROW / 2;
+    const height = TOP * 2 + rows * ROW;
+    const yOf = (q) => TOP + rowOf[q] * ROW + ROW / 2;
     const svg = (w, extra, body) => `<svg class="circuit-svg" width="${w}" height="${height}" viewBox="0 0 ${w} ${height}" ${extra}>${body}</svg>`;
-    const states = snap.labels.map((_, q) => describe(snap, q));
 
     let left = '';
     let mid = '';
@@ -200,6 +219,17 @@ export function createPanel(dom) {
       const y = yOf(q);
       const role = level.qubits[q].role;
       const d = states[q];
+      if (fold[q]) {
+        if (q !== firstFold) continue;
+        const bits = folded.map((k) => states[k].p1).join('');
+        left += `<text class="wire-id q-${look(level.qubits[q])}" x="8" y="${y + 0.5}">Lock</text>`;
+        left += `<line class="wire" x1="${LABEL_W - 6}" y1="${y}" x2="${LABEL_W}" y2="${y}"/>`;
+        mid += `<line class="wire wire-definite" x1="0" y1="${y}" x2="${nCols * COL}" y2="${y}"/>`;
+        right += `<line class="wire wire-definite" x1="0" y1="${y}" x2="6" y2="${y}"/>`;
+        right += `<g class="readout r-definite"><rect x="6" y="${y - 11}" width="${16 + bits.length * 8}" height="22" rx="11"/>`;
+        right += `<text class="r-ket" x="${14 + bits.length * 4}" y="${y + 0.5}">${bits}</text><text class="r-word" x="${26 + bits.length * 8}" y="${y + 0.5}">${esc(folded.map((k) => snap.labels[k]).join(' '))}</text></g>`;
+        continue;
+      }
       left += `<text class="wire-id q-${look(level.qubits[q])}" x="8" y="${y + 0.5}">${esc(snap.labels[q])}</text>`;
       left += `<text class="wire-init" x="40" y="${y + 0.5}">${KET[snap.init[q]]}</text>`;
       left += `<line class="wire" x1="${LABEL_W - 6}" y1="${y}" x2="${LABEL_W}" y2="${y}"/>`;
@@ -327,7 +357,7 @@ export function createPanel(dom) {
   // Canister view (developer option): the qubits in hand, enlarged on black: the canister
   // you carry, and at the Professor's box (floor 5) the cat as well, canister on the left.
   // Each shows its state over its middle, or what it is entangled with, and gates (show
-  // gates) pop up over them, a CNOT between the two joined by its line.
+  // gates) pop up over them, a CX between the two joined by its line.
   const canisterModule = document.getElementById('canister-module');
   const canisterHeading = document.getElementById('canister-h');
   const canisterCanvas = document.getElementById('canister-canvas');

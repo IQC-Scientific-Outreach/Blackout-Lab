@@ -113,7 +113,7 @@ export function paintCanister(ctx, x, baseY, state) {
 
 // Show gates (developer option): a gate popping up over a qubit, drawn like the
 // circuit diagram. `part.role` is 'box' (a gate square with its letter), 'ctrl'
-// (a CNOT's control dot) or 'targ' (its target, a circled plus). `k` runs 0 to 1
+// (a CX's control dot) or 'targ' (its target, a circled plus). `k` runs 0 to 1
 // over the animation: in with a spring, hold, then out. `size` is the box width.
 export const GATE_COLORS = { h: '#5ee6ff', x: '#ffd98a', z: '#8fb3ff', ry: '#c39bff', cx: '#ff8adf', cz: '#ff8adf', swap: '#e6edf7' };
 
@@ -215,7 +215,7 @@ export function paintGate(ctx, x, y, part, pop, size) {
   ctx.restore();
 }
 
-// The glowing white line joining a CNOT's control and target.
+// The glowing white line joining a CX's control and target.
 export function paintGateLink(ctx, a, b, pop, size) {
   ctx.save();
   ctx.globalAlpha = pop.alpha * Math.min(1, pop.scale);
@@ -1933,7 +1933,7 @@ export function createRenderer(canvas) {
     for (const a of at) {
       if (!a.pos) continue;
       // The canister view tile shows a qubit's gate; on the player's back stays only a
-      // CNOT's dot, so the line still starts somewhere. Without the tile the canister gets it all, small.
+      // CX's dot, so the line still starts somewhere. Without the tile the canister gets it all, small.
       if (a.tile && a.part.role !== 'ctrl') continue;
       const small = G.canister && a.part.qi === G.canister.qi;
       paintGate(ctx, a.pos.x, a.pos.y, a.part, pop, small ? 16 : 26);
@@ -3592,9 +3592,19 @@ export function createRenderer(canvas) {
       ctx.fillStyle = k === 0 ? C.qubit : C.torch;
       ctx.fillText(line, WORLD.w / 2, y);
     });
+    // The level's stars, so their conditions are known before the clock starts (`G.titleStars`).
+    if (G.titleStars && G.titleStars.length) {
+      ctx.font = `600 13px ${BODY_FONT}`;
+      const text = G.titleStars.map((t) => `★ ${t}`).join('     ');
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(7,11,20,0.9)';
+      ctx.strokeText(text, WORLD.w / 2, WORLD.h / 2 + 96);
+      ctx.fillStyle = C.torch;
+      ctx.fillText(text, WORLD.w / 2, WORLD.h / 2 + 96);
+    }
     ctx.font = `700 13px ${MONO_FONT}`;
     ctx.fillStyle = C.ink;
-    ctx.fillText('Move to begin', WORLD.w / 2, WORLD.h / 2 + 96);
+    ctx.fillText('Move to begin', WORLD.w / 2, WORLD.h / 2 + (G.titleStars && G.titleStars.length ? 124 : 96));
     ctx.restore();
   }
 

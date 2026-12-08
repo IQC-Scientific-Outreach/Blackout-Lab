@@ -395,3 +395,6 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
 @media (prefers-reduced-motion: reduce) {
   .seg, input[role="switch"]::after { transition: none; }
 }
+
+/* Lab notes: a gate this story level is the first to use. */
+.new-tag { font: 700 10px var(--mono); font-style: normal; letter-spacing: 0.08em; color: #1c1403; background: var(--torch); border-radius: 3px; padding: 1px 4px; margin-right: 2px; }

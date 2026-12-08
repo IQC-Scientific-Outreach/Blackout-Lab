@@ -474,7 +474,7 @@ async function main() {
   });
   await nextFloor(4);
 
-  // Floor 5: the Professor's box. Both bridge halves must read 1; one CNOT at the box makes the cat certain.
+  // Floor 5: the Professor's box. Both bridge halves must read 1; one CX at the box makes the cat certain.
   await step('floor 5 to the professor', async () => {
     const g = bot.G();
     if (JSON.stringify(g.q.groups) !== '[[3,4]]') throw new Error(`Q and CAT should start entangled: ${JSON.stringify(g.q.groups)}`);
@@ -508,7 +508,7 @@ async function main() {
     if (g.hasKey) throw new Error('the Professor must not open an uncertain box');
     await bot.hop(bot.solid(4));
     await bot.terminal('T2', [1, 2]);
-    if (g.room.terminals.find((t) => t.id === 'T2').ops.length !== 2) throw new Error('T2 should offer H on E and CNOT E to F only');
+    if (g.room.terminals.find((t) => t.id === 'T2').ops.length !== 2) throw new Error('T2 should offer H on E and CX E to F only');
   });
   await page.waitForTimeout(150);
   await shot('05-broken-bridge');
@@ -530,7 +530,7 @@ async function main() {
     await bot.hop(bot.solid(4));
     await bot.hop(bot.solid(3));
     await bot.terminal('Box port', [1]);
-    if (g.q.definite[g.qIndex.CAT] !== 0) throw new Error('CNOT Q to CAT should leave the atom certainly intact');
+    if (g.q.definite[g.qIndex.CAT] !== 0) throw new Error('CX Q to CAT should leave the atom certainly intact');
     await bot.talk('professor');
     await bot.until(() => g.hasKey && g.door.open, 3000, 'the key');
     const box = g.room.terminals.find((t) => t.box);
@@ -828,8 +828,8 @@ async function main() {
     if (g.torch.range !== 170 || !g.torch.on) throw new Error(`the spare should be weak: range ${g.torch.range}`);
     // Look at A until it reads 1 in the right phase of T2's loop (a 0 is turned back into a superposition by
     // the loop). A 1 seen just before the loop's first H is the wrong phase: the H turns it into a superposition
-    // that the CNOTs entangle with B, and A is only certain between the two Hs. A is then 1 with T2's next gate
-    // the first H (step 0); in the right phase A stays 1 through the CNOTs (steps 1 to 3).
+    // that the CXs entangle with B, and A is only certain between the two Hs. A is then 1 with T2's next gate
+    // the first H (step 0); in the right phase A stays 1 through the CXs (steps 1 to 3).
     await bot.walkTo(436);
     bot.aim(A.x + A.w / 2, A.y1 + 30);
     await until(() => A.state === 1 && t2.step !== 0, 30000, 'A to read 1 in phase');
@@ -1469,7 +1469,7 @@ async function main() {
   });
   await shot('17-canister-view');
 
-  // Canister view, continued: at Port D (its CNOT reaches the lock lamp D) the lock shows magnified.
+  // Canister view, continued: at Port D (its CX reaches the lock lamp D) the lock shows magnified.
   await step('lock view', async () => {
     const g = bot.G();
     const lock = document.getElementById('lock-module');
@@ -1940,7 +1940,7 @@ async function main() {
   if (fourStars !== '3 of 3 stars') throw new Error(`Level 4 with no falls in 13 gates or fewer earns all three stars: ${fourStars}`);
   report.push(`story level 4: ${fourStars}`);
   // Story mode, Level 5: Control. "Next level" from Level 4. The Professor, in person, hands over
-  // the canister (Q, state 0); X on Q and CNOT Q to A; CZ and H on B; CNOT Q to L2 and L3 (011);
+  // the canister (Q, state 0); X on Q and CX Q to A; CZ and H on B; CX Q to L2 and L3 (011);
   // at the exit the clock stops and he says goodbye before the end screen.
   if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 4 should lead on to Level 5');
   await page.click('#btn-next');
@@ -1969,20 +1969,20 @@ async function main() {
     out.push('talked to the Professor: three lines, and the canister (QUBIT CANISTER ACQUIRED!) with the third');
     await bot.terminal('T1', [1, 2]);
     const A = bot.platform('A');
-    if (A.state !== 1) throw new Error(`X on Q then CNOT Q to A should raise A: ${A.state}`);
+    if (A.state !== 1) throw new Error(`X on Q then CX Q to A should raise A: ${A.state}`);
     await bot.settle('A');
     await bot.hop(bot.slab('A'));
     await bot.hop(g.room.solids[1]);
     await bot.terminal('T2', [3, 2]);
     const B = bot.platform('B');
     if (B.state !== 1) throw new Error(`CZ (Q in state 1), then H, should raise B: ${B.state}`);
-    out.push('X on Q and CNOT raised A; CZ then H raised B');
+    out.push('X on Q and CX raised A; CZ then H raised B');
     await bot.settle('B');
     await bot.hop(bot.slab('B'));
     await bot.hop(g.room.solids[2]);
     await bot.terminal('T3', [3, 4]);
-    if (!(await bot.unlockByHand())) throw new Error('CNOT Q to L2 and L3 should set 011 and open the lock');
-    out.push('CNOT Q to L2 and L3 set the key, 011');
+    if (!(await bot.unlockByHand())) throw new Error('CX Q to L2 and L3 should set 011 and open the lock');
+    out.push('CX Q to L2 and L3 set the key, 011');
     const clock = g.floorTime;
     await bot.walkTo(g.door.x);
     await bot.until(() => g.mode === 'cutscene' && g.outro, 2000, 'the outro');
@@ -1999,7 +1999,7 @@ async function main() {
   const fiveStars = await page.getAttribute('#complete-stars', 'aria-label');
   if (fiveStars !== '3 of 3 stars') throw new Error(`Level 5 with no falls in the fewest gates (6) earns all three stars: ${fiveStars}`);
   report.push(`story level 5: ${fiveStars}`);
-  // Story mode, Level 6: Entanglement. X on A and CNOT A to B raise both; H on C and CNOT C to D
+  // Story mode, Level 6: Entanglement. X on A and CX A to B raise both; H on C and CX C to D
   // entangle them, and one look settles both: |11> to cross, |00> to try again.
   if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 5 should lead on to Level 6');
   await page.click('#btn-next');
@@ -2012,8 +2012,8 @@ async function main() {
     await bot.until(() => !g.titleCard, 1000, 'the title card to go');
     bot.key('ArrowRight', false);
     await bot.terminal('T1', [1, 2]);
-    if (bot.platform('A').state !== 1 || bot.platform('B').state !== 1) throw new Error('X on A, then CNOT A to B, should raise both');
-    out.push('X on A, then CNOT A to B, raised both');
+    if (bot.platform('A').state !== 1 || bot.platform('B').state !== 1) throw new Error('X on A, then CX A to B, should raise both');
+    out.push('X on A, then CX A to B, raised both');
     await bot.settle('A');
     await bot.settle('B');
     await bot.hop(bot.slab('A'));
@@ -2025,14 +2025,14 @@ async function main() {
       tries += 1;
       const ci = g.qIndex.C;
       const di = g.qIndex.D;
-      if (g.q.definite[ci] !== null || g.q.definite[di] !== null || Math.abs(g.q.p1[ci] - 0.5) > 1e-9) throw new Error('H on C, then CNOT C to D, should leave them 50/50');
+      if (g.q.definite[ci] !== null || g.q.definite[di] !== null || Math.abs(g.q.p1[ci] - 0.5) > 1e-9) throw new Error('H on C, then CX C to D, should leave them 50/50');
       const groups = g.q.groups || [];
       if (!groups.some((grp) => grp.includes(ci) && grp.includes(di))) throw new Error(`C and D should be entangled: ${JSON.stringify(groups)}`);
       const seen = await bot.observe('C');
       if (g.q.definite[di] !== seen) throw new Error(`one look at C should settle D the same way: C ${seen}, D ${g.q.definite[di]}`);
       if (seen === 1) break;
     }
-    out.push(`H and CNOT entangled C and D; one look at C settled both, |11> after ${tries} ${tries === 1 ? 'try' : 'tries'}`);
+    out.push(`H and CX entangled C and D; one look at C settled both, |11> after ${tries} ${tries === 1 ? 'try' : 'tries'}`);
     await bot.settle('C');
     await bot.settle('D');
     await bot.hop(bot.slab('C'));
@@ -2046,7 +2046,7 @@ async function main() {
   if (sixStars !== '3 of 3 stars') throw new Error(`Level 6 with no falls and no wasted gates earns all three stars: ${sixStars}`);
   report.push(`story level 6: ${sixStars}`);
   // Story mode, Level 7: Communication. Pick up the canister; over to T2 for H, back to T1 for Z while
-  // the blinking light is off, over again for H while it is off, back for CNOT: A raised with no luck.
+  // the blinking light is off, over again for H while it is off, back for CX: A raised with no luck.
   if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 6 should lead on to Level 7');
   await page.click('#btn-next');
   await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 22);
@@ -2106,8 +2106,8 @@ async function main() {
     await dash(g.room.terminals[0].x); // a certain 1: the light does not matter now
     await bot.terminal('T1', [2]);
     const A = bot.platform('A');
-    if (A.state !== 1) throw new Error(`CNOT from the canister (1) should raise A: ${A.state}`);
-    out.push('H, Z, H made the canister a certain 1; back through the light, and CNOT raised A');
+    if (A.state !== 1) throw new Error(`CX from the canister (1) should raise A: ${A.state}`);
+    out.push('H, Z, H made the canister a certain 1; back through the light, and CX raised A');
     await bot.settle('A');
     await bot.hop(bot.slab('A'));
     await bot.hop(g.room.solids[1]);
@@ -2270,7 +2270,7 @@ async function main() {
     await bot.exit();
     g.dev.autoHints = false;
     if (g.stats.gates !== 11) throw new Error(`11 gates: ${g.stats.gates}`);
-    return 'story level 9: the Professor at the start, by T3 and by T4; H, Z, H; H, X and H on E; CNOT, H, X; 1 0 1: 11 gates';
+    return 'story level 9: the Professor at the start, by T3 and by T4; H, Z, H; H, X and H on E; CX, H, X; 1 0 1: 11 gates';
     function G_bubbles(gg) {
       return gg.bubbles.some((b) => b.anchor === 'player');
     }

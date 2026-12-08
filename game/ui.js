@@ -15,7 +15,7 @@ export function grabDom() {
     'btn-restart-2', 'btn-quit', 'complete-eyebrow', 'complete-h', 'complete-stars', 'complete-star-list', 'complete-takeaway',
     'complete-stats', 'btn-next', 'btn-replay', 'btn-complete-title', 'btn-retry', 'btn-over-quit', 'win-stars', 'win-stats', 'win-floors', 'btn-home', 'error-text',
     'btn-error-retry', 'circuit-labels', 'circuit-gates', 'circuit-readout', 'circuit-desc', 'stats', 'code', 'copy-code', 'probs', 'joint', 'floor-tag', 'goal', 'concept',
-    'gate-list', 'hints', 'hint-button', 'log', 'live', 'about', 'circuit-expand', 'dev', 'dev-circuit-right', 'dev-swap-delay', 'dev-swap-delay-text', 'pause-dev-slot', 'pause-keys',
+    'gate-list', 'hints', 'hint-button', 'log', 'live', 'about', 'circuit-expand', 'dev', 'dev-circuit-right', 'dev-swap-delay', 'dev-swap-delay-text', 'pause-dev-slot', 'pause-keys', 'pause-stars',
   ];
   const dom = {};
   for (const id of ids) {
@@ -181,7 +181,7 @@ export function createUI(dom, handlers) {
       .map((op, i) => {
         const info = GATE_INFO[op.gate];
         const locked = op.needsCanister && !carrying;
-        const what = locked ? 'needs a canister' : op.gate === 'entangle' ? 'H, then CNOT' : op.gate === 'disentangle' ? 'CNOT, then H' : op.gate === 'cx' ? 'control → target' : op.gate === 'cz' ? 'phase if both are 1' : op.gate === 'swap' ? 'trade places' : op.gate === 'ry' ? `${piText(op.angle)} rotation` : info.name;
+        const what = locked ? 'needs a canister' : op.gate === 'entangle' ? 'H, then CX' : op.gate === 'disentangle' ? 'CX, then H' : op.gate === 'cx' ? 'control → target' : op.gate === 'cz' ? 'phase if both are 1' : op.gate === 'swap' ? 'trade places' : op.gate === 'ry' ? `${piText(op.angle)} rotation` : info.name;
         const on = op.gate === 'cx' ? `from ${op.q[0]} to ${op.q[1]}` : `on ${op.q.join(' and ')}`;
         return (
           `<button type="button" class="op-btn" data-op="${i}" data-locked="${locked ? 1 : 0}" title="${esc(info.text)}" aria-label="${esc(`${info.name} ${on}. ${locked ? 'Needs the canister. ' : ''}${info.text}`)}"${locked ? ' disabled' : ''}>` +
@@ -493,6 +493,14 @@ export function createUI(dom, handlers) {
     },
     setSound(on) {
       dom.btnSound.setAttribute('aria-pressed', on ? 'true' : 'false');
+    },
+    // The pause menu: this level's stars, each marked earned (in this browser) or not yet.
+    setPauseStars(stars) {
+      dom.pauseStars.hidden = !stars.length;
+      dom.pauseStars.innerHTML =
+        '<h3 class="plate plate-small">Stars</h3><ul class="star-list">' +
+        stars.map((st) => `<li class="${st.got ? '' : 'missed'}">${esc(st.text)}</li>`).join('') +
+        '</ul>';
     },
     setOptions({ lives, floor }) {
       for (const radio of livesRadios) radio.checked = (radio.value === 'on') === !!lives;

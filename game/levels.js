@@ -88,7 +88,7 @@ export const GATE_INFO = {
     text: 'Flips the hidden phase. The odds do not move; only a later H shows the difference.',
   },
   cx: {
-    symbol: 'CNOT',
+    symbol: 'CX',
     name: 'Controlled flip',
     text: 'Flips the target only when the control is in state 1. A control in superposition leaves the two entangled.',
   },
@@ -100,17 +100,17 @@ export const GATE_INFO = {
   ry: {
     symbol: 'RY',
     name: 'Y rotation',
-    text: 'Turns the state part of the way round, 0 towards + towards 1. A quarter turn (pi/2) is the same step a cavity takes in a quarter of its cycle.',
+    text: 'Turns the state part of the way round, 0 towards + towards 1. A quarter turn (π/2) is the same step a cavity takes in a quarter of its cycle.',
   },
   entangle: {
     symbol: 'ENTANGLE',
     name: 'Entangle',
-    text: 'H on the first qubit, then CNOT from it to the second: the two end up entangled, always agreeing.',
+    text: 'H on the first qubit, then CX from it to the second: the two end up entangled, always agreeing.',
   },
   disentangle: {
     symbol: 'DISENTANGLE',
     name: 'Disentangle',
-    text: 'CNOT from the first qubit to the second, then H on the first: undoes an ENTANGLE. On two canisters each entangled with someone else, it links those two instead.',
+    text: 'CX from the first qubit to the second, then H on the first: undoes an ENTANGLE. On two canisters each entangled with someone else, it links those two instead.',
   },
   cz: {
     symbol: 'CZ',
@@ -233,14 +233,14 @@ export const LEVELS = [
     shortest: 4,
     goal: 'The terminals on some platforms are dead, but their canister ports still work. Carry the canister across and set the lock lamp D to match the key.',
     concept:
-      'Entanglement. The canister holds one sealed qubit, Q, and no light gets in, so your flashlight cannot read it. CNOT flips its target only when its control is in state 1. Plug a superposed Q into a platform port and the two become one state: neither is in state 0 or 1 on its own, but they always agree. Look at the platform and you have measured the canister too.',
+      'Entanglement. The canister holds one sealed qubit, Q, and no light gets in, so your flashlight cannot read it. CX flips its target only when its control is in state 1. Plug a superposed Q into a platform port and the two become one state: neither is in state 0 or 1 on its own, but they always agree. Look at the platform and you have measured the canister too.',
     hints: [
-      'Walk into the canister to pick it up. At terminal T1 apply H to Q, then at Port A apply CNOT Q to A.',
+      'Walk into the canister to pick it up. At terminal T1 apply H to Q, then at Port A apply CX Q to A.',
       'Shine the flashlight on A. If it rises, the canister is in state 1 as well. If it drops, charge Q with H again and repeat.',
       'A canister in state 1 flips whatever it is plugged into. Use Port B on the next ledge, then Port D by the exit, and light the lock panel.',
     ],
     takeaway:
-      'You never saw inside the canister. You learned its state by entangling it with a platform you could look at. The canister’s job has a name in quantum computing: it is the control qubit of each CNOT. It decides whether the target flips, and is left unchanged itself.',
+      'You never saw inside the canister. You learned its state by entangling it with a platform you could look at. The canister’s job has a name in quantum computing: it is the control qubit of each CX. It decides whether the target flips, and is left unchanged itself.',
   },
   {
     id: 'low-battery',
@@ -281,10 +281,10 @@ export const LEVELS = [
     concept:
       'A gate works at any distance, but you can only observe what your light reaches. Platform F is set from the far terminal and checked from close by, so every 50/50 that lands wrong costs another trip. The exit key has two lamps now: D1 copies the canister, D2 copies platform F.',
     hints: [
-      'As on the last floor: H on Q at T1, CNOT at Port A, and look at A until it rises. The canister is then in state 1.',
+      'As on the last floor: H on Q at T1, CX at Port A, and look at A until it rises. The canister is then in state 1.',
       'Climb up and left to the battery station. At terminal T2 apply H to F, then walk right until your beam reaches F.',
       'F dropped? Go back to T2 for another H. When F is up, cross it to the exit.',
-      'At T3: CNOT Q to D1 and CNOT F to D2. Both controls are in state 1, so the lock reads 1 1.',
+      'At T3: CX Q to D1 and CX F to D2. Both controls are in state 1, so the lock reads 1 1.',
     ],
     takeaway:
       'A gate reaches across the room, but an observation needs your light on the spot. A coin flip you cannot check from where you stand costs a walk every time it lands wrong.',
@@ -331,12 +331,12 @@ export const LEVELS = [
     shortest: 4,
     goal: 'Reach the Professor at the exit. Then fetch the canister from the top of the room and bring it back to his box.',
     concept:
-      'The atom in the box is entangled with the qubit in the canister: together they are "both intact" and "both decayed" at once, so the cat is 50/50. Nothing done to the canister alone can change the odds inside the box. Bring the two together and one CNOT undoes the entanglement, leaving the atom certainly intact. The broken bridge on the way is two qubits, and it only holds when both halves are in state 1.',
+      'The atom in the box is entangled with the qubit in the canister: together they are "both intact" and "both decayed" at once, so the cat is 50/50. Nothing done to the canister alone can change the odds inside the box. Bring the two together and one CX undoes the entanglement, leaving the atom certainly intact. The broken bridge on the way is two qubits, and it only holds when both halves are in state 1.',
     hints: [
       'X at T1 raises A with certainty. Cross to the Professor and press E to talk to him.',
-      'From his ledge jump up and left to terminal T2. Only half E has an H; half F can only follow it through CNOT E to F. Look at E until it is raised and then CNOT copies it. Or apply H and CNOT before looking: the halves are entangled, and one look gives both raised or both lowered.',
+      'From his ledge jump up and left to terminal T2. Only half E has an H; half F can only follow it through CX E to F. Look at E until it is raised and then CX copies it. Or apply H and CX before looking: the halves are entangled, and one look gives both raised or both lowered.',
       'Cross the bridge, walk into the canister to take it, and carry it back down to the box.',
-      'At the box port apply CNOT Q to CAT. In the branch where the canister is in state 1, the atom is flipped back to intact. Then talk to the Professor.',
+      'At the box port apply CX Q to CAT. In the branch where the canister is in state 1, the atom is flipped back to intact. Then talk to the Professor.',
     ],
     takeaway:
       'While the box stayed shut, the entanglement could still be undone. Opening it first would have settled the cat’s fate at random.',
@@ -416,9 +416,9 @@ export const LEVELS = [
     concept:
       'Teleportation. Alice cannot copy her key qubit M or carry it out, but she can send its state if she and Bob share an entangled pair. She entangles M with her half of the pair and measures both. That destroys M and prints two ordinary bits. Bob’s half now holds the key, scrambled in one of four ways, and the two bits tell him which fix to apply. Until those two bits reach Bob his qubit is useless, so teleportation is never faster than an ordinary message.',
     hints: [
-      'Talk to Bob. Take the canister, and at his terminal T1 apply H to Q, then CNOT Q to B. The canister and Bob’s receiver are now an entangled pair.',
+      'Talk to Bob. Take the canister, and at his terminal T1 apply H to Q, then CX Q to B. The canister and Bob’s receiver are now an entangled pair.',
       'Terminal T2 can only put platform P into superposition. Apply H, then shine your flashlight on P until it collapses to raised: this is the step Bob cannot do without a light. Carry the canister up through the door marked TO ALICE.',
-      'At Alice’s teleporter: CNOT M to Q, then H on M, then Measure. Her note shows the two bits.',
+      'At Alice’s teleporter: CX M to Q, then H on M, then Measure. Her note shows the two bits.',
       'Back at Bob’s terminal: apply X to B if the note shows Q in state 1, and Z to B if it shows M in state 1. If both are in state 1, apply both; if both are in state 0, apply neither. Then press E at the exit lock.',
     ],
     takeaway:
@@ -467,11 +467,11 @@ export const LEVELS = [
     shortest: 11,
     goal: 'No flashlight, so no observing. Put every platform exactly where you need it with gates alone, then set the three-lamp key.',
     concept:
-      'Without light you cannot look and retry, and a platform in superposition cannot hold you: jump at one and you fall straight through. Only gates with a certain result will do. H, Z, H is a certain flip. H undoes H. |+⟩ and |−⟩ have the same 50/50 odds but opposite phase, and H tells them apart. The right CNOT pulls two entangled qubits apart again.',
+      'Without light you cannot look and retry, and a platform in superposition cannot hold you: jump at one and you fall straight through. Only gates with a certain result will do. H, Z, H is a certain flip. H undoes H. |+⟩ and |−⟩ have the same 50/50 odds but opposite phase, and H tells them apart. The right CX pulls two entangled qubits apart again.',
     hints: [
       'T1 has no X: H, Z, H raises A for certain.',
       'T2 drives both platforms to its right. B starts in |+⟩: H puts it in state 0 for certain, then X raises it. E starts in |−⟩, the same odds with the opposite phase: a single H raises it for certain.',
-      'C is entangled with D, and you need C raised and D lowered. At T3: CNOT C to D separates them and leaves D in state 0. Then H on C puts it in state 0 for certain, and X raises it.',
+      'C is entangled with D, and you need C raised and D lowered. At T3: CX C to D separates them and leaves D in state 0. Then H on C puts it in state 0 for certain, and X raises it.',
       'From C jump left onto D, then onto E, then onto the long ledge with the exit.',
       'At T4 copy A into L1 and C into L3, leave L2 alone, then press E at the lock.',
     ],
@@ -761,10 +761,10 @@ export const STORY_LEVELS = [
       { kind: 'ground', x: 836, y: 135, w: 124, h: 405 },
     ],
     platforms: [
-      // A and B must end up |01>: A lowered, B raised. H takes |+> to 0 and |-> to 1.
+      // A and B must end up |01⟩: A lowered, B raised. H takes |+⟩ to 0 and |-⟩ to 1.
       { q: 'A', x: 170, w: 64, y0: 425, y1: 315, need: 0 },
       { q: 'B', x: 274, w: 64, y0: 495, y1: 380, need: 1 },
-      // C starts |+>: H then X raises it.
+      // C starts |+⟩: H then X raises it.
       { q: 'C', x: 503, w: 64, y0: 400, y1: 280, need: 1 },
       // D starts 0, with only H and Z: H, Z, H is an X.
       { q: 'D', x: 732, w: 64, y0: 300, y1: 180, need: 1 },
@@ -811,7 +811,7 @@ export const STORY_LEVELS = [
     noLuck: true,
     goal: 'Cross the three areas to the stairs.',
     concept:
-      'Phase. |+> and |-> look the same, 50/50, but H turns |+> into 0 and |-> into 1. Z flips the phase (|+> to |->) without changing the odds, so H, then Z, then H adds up to an X.',
+      'Phase. |+⟩ and |-⟩ look the same, 50/50, but H turns |+⟩ into 0 and |-⟩ into 1. Z flips the phase (|+⟩ to |-⟩) without changing the odds, so H, then Z, then H adds up to an X.',
     hints: [],
     takeaway: 'Two superpositions with the same odds can differ in phase: H shows the difference. Z changes only the phase, so H, Z, H flips a platform with certainty.',
   },
@@ -837,9 +837,9 @@ export const STORY_LEVELS = [
       { kind: 'ground', x: 905, y: 125, w: 55, h: 415 }, // the stairs
     ],
     platforms: [
-      // A: eight R_y(pi/8) turns take it from 0 to 1, with certainty.
+      // A: eight R_y(π/8) turns take it from 0 to 1, with certainty.
       { q: 'A', x: 165, w: 80, y0: 500, y1: 400, need: 1 },
-      // B and C start |00> and must be |01>, and sit level, at the same two heights: lowered a
+      // B and C start |00⟩ and must be |01⟩, and sit level, at the same two heights: lowered a
       // 20 px step up from T2's platform, raised 60 above that (80 above T2's platform, still in
       // reach). Way on: B lowered, then C raised, then T3's platform (45 up). T2 has R_y on B and
       // SWAP: eight R_y on B, then SWAP. B raised is in reach from T2's platform too, but no use
@@ -886,7 +886,7 @@ export const STORY_LEVELS = [
     riderStar: true,
     goal: 'Cross the three areas to the stairs.',
     concept:
-      'R_y turns a qubit part of the way round, from 0 towards 1, without measuring it. Each R_y(pi/8) here is a sixteenth of a full turn, so eight of them take 0 to 1 with certainty. A light watching a superposition measures it, so work fast under one.',
+      'R_y turns a qubit part of the way round, from 0 towards 1, without measuring it. Each R_y(π/8) here is a sixteenth of a full turn, so eight of them take 0 to 1 with certainty. A light watching a superposition measures it, so work fast under one.',
     hints: [],
     takeaway: 'Eight small R_y turns add up to a flip. SWAP moved a state to the platform you could not reach, and the light showed why a qubit should be left unwatched until it is done.',
   },  {
@@ -926,12 +926,12 @@ export const STORY_LEVELS = [
       { q: 'A', x: 190, w: 80, y0: 500, y1: 400, need: 1 },
       // B and C, level with each other, both raised are the way to the far wall: raised B is 90 px
       // up from T2's platform, C level with it (105 px on), and the wall 80 px up and 55 px on from
-      // raised C. Lowered, either one leaves the next step out of reach. Both start |+>,
+      // raised C. Lowered, either one leaves the next step out of reach. Both start |+⟩,
       // and T2 has H on B, Z on C and SWAP: Z on C, SWAP, H on B, then the same again (six gates,
       // the fewest). No flashlight needed.
       { q: 'B', x: 480, w: 80, y0: 360, y1: 250, need: 1 },
       { q: 'C', x: 665, w: 80, y0: 360, y1: 250, need: 1 },
-      // D and E, level with each other, both starting |+>. Lowered D is a 35 px step up from the
+      // D and E, level with each other, both starting |+⟩. Lowered D is a 35 px step up from the
       // wall; raised, 135 (out of reach); from raised C, lowered D is 115 up (out of reach too).
       // Lowered E is a 15 px step up to the exit ledge, but E is too far from the wall to reach.
       // So: look at D with the flashlight (the spare battery), X if it came up 1, stand on lowered D,
@@ -978,9 +978,10 @@ export const STORY_LEVELS = [
     shortest: 13,
     fewestAnyLuck: true,
     goal: 'Climb to the exit, above the entrance.',
-    concept: '',
+    concept:
+      'Working in the dark. With no flashlight, only gates with a certain result will do: H, Z, H flips a platform for sure, and SWAP carries a phase from one platform to the other so H and Z can reach both. A lamp is a measurement too: it can settle a superposition for you, at random. With light again, look first and then correct: X sets D to 0 if it came up 1.',
     hints: [],
-    takeaway: '',
+    takeaway: 'In the dark the circuit was your only guide: gates with a certain result got you across without a single look, and a look followed by a correction made D exactly what you needed.',
   },
   {
     // Control: loosely based on The Sealed Canister. The canister qubit, CX and CZ, and the
@@ -1008,9 +1009,9 @@ export const STORY_LEVELS = [
       { kind: 'ground', x: 700, y: 200, w: 260, h: 340 }, // T3, the lock and the exit
     ],
     platforms: [
-      // A: X on Q, then CNOT Q to A, raises it (50 px up from the floor; lowered it is no use).
+      // A: X on Q, then CX Q to A, raises it (50 px up from the floor; lowered it is no use).
       { q: 'A', x: 300, w: 80, y0: 520, y1: 400, need: 1 },
-      // B starts |+>: with Q in state 1, CZ flips its phase (|->), and H raises it.
+      // B starts |+⟩: with Q in state 1, CZ flips its phase (|-⟩), and H raises it.
       { q: 'B', x: 610, w: 80, y0: 400, y1: 260, need: 1 },
     ],
     professor: { x: 120, y: 450 },
@@ -1041,9 +1042,9 @@ export const STORY_LEVELS = [
         ],
         gives: { at: 2, item: 'canister' }, // handed over with the third line
       },
-      { id: 'I1', x: 205, y: 450, zone: [190, 260], lines: ['The platform will only flip if your qubit is in the state |1>. Try flipping your qubit and using it to control the platform.'] },
+      { id: 'I1', x: 205, y: 450, zone: [190, 260], lines: ['The platform will only flip if your qubit is in the state |1⟩. Try flipping your qubit and using it to control the platform.'] },
       { id: 'I2', x: 455, y: 330, zone: [430, 570], lines: ['You can control more than just flips. Try using your qubit to control a phase shift on the platform, then use a Hadamard to go on your way.'] },
-      { id: 'I3', x: 725, y: 200, zone: [700, 960], lines: ['You can also use your qubit to control a lock. Make sure it’s in the |1> state to flip these bits!'] },
+      { id: 'I3', x: 725, y: 200, zone: [700, 960], lines: ['You can also use your qubit to control a lock. Make sure it’s in the |1⟩ state to flip these bits!'] },
     ],
     door: { x: 925, y: 200, key: '011', lock: ['L1', 'L2', 'L3'] },
     decor: [
@@ -1053,7 +1054,7 @@ export const STORY_LEVELS = [
     // At the exit, before the end screen (the clock already stopped).
     outro: { lines: ['Good luck, young scientist.', 'May the dice roll in your favour.'] },
     deterministic: true,
-    // X on Q, CNOT Q to A; CZ, H on B; CNOT Q to L2 and L3.
+    // X on Q, CX Q to A; CZ, H on B; CX Q to L2 and L3.
     shortest: 6,
     goal: 'Cross the three areas to the exit.',
     concept:
@@ -1061,7 +1062,7 @@ export const STORY_LEVELS = [
     hints: [],
     takeaway: 'Your qubit decided what happened to each platform and to the lock: a controlled gate only acts when its control is 1.',
   },  {
-    // Entanglement: two pairs of platforms, each pair both raised to cross. A CNOT from a certain
+    // Entanglement: two pairs of platforms, each pair both raised to cross. A CX from a certain
     // control just copies it; from a superposed one it entangles the pair, and one look settles both.
     id: 'story-entanglement',
     name: 'Entanglement',
@@ -1084,11 +1085,11 @@ export const STORY_LEVELS = [
       { kind: 'ground', x: 825, y: 130, w: 135, h: 410 }, // the exit
     ],
     platforms: [
-      // A and B start |00> and must be |11>: X on A, then CNOT A to B.
+      // A and B start |00⟩ and must be |11⟩: X on A, then CX A to B.
       { q: 'A', x: 165, w: 80, y0: 520, y1: 430, need: 1 },
       { q: 'B', x: 285, w: 80, y0: 460, y1: 370, need: 1 },
-      // C and D start |00> and must be |11>, with only H on C and CNOT C to D: H, then CNOT, makes
-      // (|00> + |11>)/sqrt 2. One look settles both: |11> lets you across, |00> means H and CNOT again.
+      // C and D start |00⟩ and must be |11⟩, with only H on C and CX C to D: H, then CX, makes
+      // (|00⟩ + |11⟩)/sqrt 2. One look settles both: |11⟩ lets you across, |00⟩ means H and CX again.
       { q: 'C', x: 585, w: 80, y0: 380, y1: 250, need: 1 },
       { q: 'D', x: 705, w: 80, y0: 320, y1: 190, need: 1 },
     ],
@@ -1114,15 +1115,15 @@ export const STORY_LEVELS = [
     fewestPerTry: { base: 2, each: 2 },
     goal: 'Cross the two pairs of platforms to the exit.',
     concept:
-      'Entanglement. A CNOT from a certain control just copies it to the target. From a control in superposition, it entangles the two: neither has a state of its own, but they always agree. One look at either settles both.',
+      'Entanglement. A CX from a certain control just copies it to the target. From a control in superposition, it entangles the two: neither has a state of its own, but they always agree. One look at either settles both.',
     hints: [],
-    takeaway: 'A CNOT from a superposed control made two platforms that always agree: an entangled pair. Measuring one told you the other.',
+    takeaway: 'A CX from a superposed control made two platforms that always agree: an entangled pair. Measuring one told you the other.',
   },  {
     // Communication: the canister qubit, carried between two terminals across a blinking light.
-    // A must be raised to climb to the exit. T1 (far left) has Z on the canister and CNOT canister
+    // A must be raised to climb to the exit. T1 (far left) has Z on the canister and CX canister
     // to A; T2 (far right) has H on the canister. H, Z, H on the canister makes it a certain 1 (and
-    // CNOT then raises A), so the canister goes over to T2 for H, back to T1 for Z, over again for H
-    // and back for CNOT: in superposition on the middle two crossings, and the light over
+    // CX then raises A), so the canister goes over to T2 for H, back to T1 for Z, over again for H
+    // and back for CX: in superposition on the middle two crossings, and the light over
     // everything between the terminals measures it, so make those while it is off. Or carry it
     // back after the first H through the light and hope it collapses to 1, which is luck.
     id: 'story-communication',
@@ -1149,7 +1150,7 @@ export const STORY_LEVELS = [
       { q: 'A', x: 230, w: 80, y0: 450, y1: 390, need: 1 },
     ],
     canister: { q: 'Q', x: 70, y: 480 },
-    // Over everything between the terminals: on for 2.4 s, off for 4.6 s (just long enough to cross),
+    // Over everything between the terminals: on for 2.4 s, off for 5.5 s (long enough to cross, with a moment to react),
     // flickering for the last 0.7 s before it comes back on. On, it measures a canister in superposition
     // carried under it, quickly (and A with it, if they are entangled).
     lights: [
@@ -1161,7 +1162,7 @@ export const STORY_LEVELS = [
         range: 520,
         kind: 'normal',
         dwell: 0.3,
-        blink: { on: 2.4, off: 4.6, warn: 0.7 },
+        blink: { on: 2.4, off: 5.5, warn: 0.7 },
         measuresCanister: true,
       },
     ],
@@ -1174,10 +1175,9 @@ export const STORY_LEVELS = [
     ],
     door: { x: 70, y: 300, key: null, lock: [] },
     decor: [{ type: 'entrance', x: 24, y: 480 }],
-    deterministic: true, // H at T2, Z at T1, H at T2, CNOT at T1, crossing while the light is off
+    deterministic: true, // H at T2, Z at T1, H at T2, CX at T1, crossing while the light is off
     shortest: 0,
     noLuck: true,
-    noLuckText: 'Deterministic (no lucky collapses)',
     goal: 'Raise A to climb to the exit, above the way in.',
     concept:
       'The canister carries your qubit between the terminals. H, Z, H turns 0 into a certain 1, but in between it is in superposition, and a light on it is a measurement.',
@@ -1310,7 +1310,7 @@ export const STORY_LEVELS = [
 // story levels' title card and design. Built for trying out new mechanics.
 //   playerQubit  the qubit that is the player (role 'player'): 0 the lower path, 1 the upper
 //   platforms[].entangle  stepping onto this platform while it is superposed entangles the player
-//              with it (CNOT platform to player) instead of measuring it: one of you lands on the
+//              with it (CX platform to player) instead of measuring it: one of you lands on the
 //              raised outline and the other drops to the lowered one, and both move together
 //   haze       a haze over the screen, clear only around the player
 //   resetOnFall  a fall starts the level over (qubits and all), keeping lives and falls
@@ -1344,7 +1344,7 @@ export const LATER_BONUS_LEVELS = [
       { kind: 'stand', x: 850, y: 330, w: 70, h: 14 }, // a step up from the lower path, past the light
     ],
     platforms: [
-      // A starts |+>: raised it is level with the way in, lowered it is the start of the lower path.
+      // A starts |+⟩: raised it is level with the way in, lowered it is the start of the lower path.
       { q: 'A', x: 150, w: 100, y0: 410, y1: 250, need: 1, entangle: 'P' },
     ],
     // A yellow light over the upper path, near the end: it measures you (and so A) if one of you is
@@ -1410,16 +1410,16 @@ export const BONUS_LEVELS = [
     door: { x: 900, y: 240, key: null, lock: [] },
     shortest: 0,
     goal: 'Your flashlight is dead and both terminals here are broken, stuck in loops. Ride P up to the middle ledge, fit the spare battery there, then get A and B raised together to reach the exit.',
-    goalAfterBattery: 'Spare battery fitted, but it is weak: from this ledge the beam reaches A and not B. T2 keeps looping H, CNOT, CNOT, H. Get A and B raised together.',
+    goalAfterBattery: 'Spare battery fitted, but it is weak: from this ledge the beam reaches A and not B. T2 keeps looping H, CX, CX, H. Get A and B raised together.',
     concept:
-      'A broken terminal keeps applying its gates on a timer. RY(π/2) is a quarter turn, so P goes 0, superposed, 1, superposed and round again. T2\'s loop of H, CNOT, CNOT, H undoes itself every four steps, so on its own B never rises. A measurement breaks the loop: a CNOT that finds A a certain 1 copies that 1 onto B.',
+      'A broken terminal keeps applying its gates on a timer. RY(π/2) is a quarter turn, so P goes 0, superposed, 1, superposed and round again. T2\'s loop of H, CX, CX, H undoes itself every four steps, so on its own B never rises. A measurement breaks the loop: a CX that finds A a certain 1 copies that 1 onto B.',
     hints: [
       'T1 turns P a quarter turn every 1.5 seconds: lowered, superposed, raised, superposed. Jump on as it rises and get off onto the ledge before the next tick.',
       'Pick up the battery on the ledge. It is weak: the beam reaches A but not B. Hold it on A while A is superposed until it collapses. If it reads 0, wait for the loop to make it superposed again, and look again.',
-      'With A a certain 1, the loop leaves it raised except for one tick (between the two H gates), and raises B for one tick (1.5 seconds), right after the CNOT. Stand on raised A, watch T2\'s screen, and jump to B as it rises. If A is only raised between the two Hs and B never rises, A was caught in the wrong part of the loop: look at it again while it is superposed.',
+      'With A a certain 1, the loop leaves it raised except for one tick (between the two H gates), and raises B for one tick (1.5 seconds), right after the CX. Stand on raised A, watch T2\'s screen, and jump to B as it rises. If A is only raised between the two Hs and B never rises, A was caught in the wrong part of the loop: look at it again while it is superposed.',
     ],
     takeaway:
-      'Left alone, H, CNOT, CNOT, H took A and B round in a loop that never left B certain. Your look made A an ordinary 1, and from then on each CNOT copied it onto B: a measurement changed what the same gates did.',
+      'Left alone, H, CX, CX, H took A and B round in a loop that never left B certain. Your look made A an ordinary 1, and from then on each CX copied it onto B: a measurement changed what the same gates did.',
   },
   {
     id: 'shuffle',
@@ -1646,7 +1646,7 @@ export const BONUS_LEVELS = [
       'Rabi oscillation: the waves from a cavity turn a qubit round and round, 0, then +, then 1, then -, then 0 again. Watching stops it, the quantum watchdog (or Zeno) effect: a qubit that is lit, or stood on, is being measured all the time, so it cannot turn. Look away and it carries on from where it was.',
     hints: [
       'P never stops turning while nothing watches it. Shine the flashlight (F) on P as it comes down to lowered: it freezes where it is, and stays put while it is lit or while you stand on it.',
-      'A and B turn together, so they would freeze as 0 0 or 1 1. Before you cross, Ry(pi/2) twice at T1 puts B half a turn ahead of A: whenever A is 0, B is 1.',
+      'A and B turn together, so they would freeze as 0 0 or 1 1. Before you cross, R_y(π/2) twice at T1 puts B half a turn ahead of A: whenever A is 0, B is 1.',
       'At T2, X slides the shield into the waves and freezes A and B together. Do it as A comes down to lowered, then light them up and cross.',
     ],
     takeaway:

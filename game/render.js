@@ -799,6 +799,24 @@ export function createRenderer(canvas) {
     paintCanister(ctx, x, baseY);
   }
 
+  // Canisters to carry (`cargo`) on the floor, and the dock with its two slots.
+  function drawCargo(G) {
+    for (const c of G.cargo || []) if (!c.carried && c.slot === null) drawCanister(c.x, c.y);
+    const d = G.dock;
+    if (!d) return;
+    ctx.fillStyle = '#2c3a55';
+    rr(ctx, d.x - 30, d.y - 8, 60, 8, 2);
+    ctx.fill();
+    for (const k of [0, 1]) {
+      const x = d.x + (k ? 14 : -14);
+      ctx.fillStyle = '#1b2740';
+      ctx.fillRect(x - 10, d.y - 12, 20, 4);
+      ctx.fillRect(x - 10, d.y - 30, 3, 18);
+      ctx.fillRect(x + 7, d.y - 30, 3, 18);
+      if (d.slots[k]) drawCanister(x, d.y - 8);
+    }
+  }
+
   function drawPickups(G) {
     const c = G.canister;
     if (c && c.roomId === G.room.id) {
@@ -971,7 +989,7 @@ export function createRenderer(canvas) {
     const look = lookOf(G.dev && G.dev.character);
     ctx.save();
     ctx.lineCap = 'round';
-    if (G.canister && G.canister.carried) drawCanister(cx - f * 8, p.y + 27); // on the back
+    if ((G.canister && G.canister.carried) || (G.cargo || []).some((c) => c.carried)) drawCanister(cx - f * 8, p.y + 27); // on the back
     paintPerson(ctx, cx, p.y, f, run, look);
     if (G.scene && G.scene.phase === 'crank') {
       const grip = crankGrip(G);
@@ -1047,6 +1065,9 @@ export function createRenderer(canvas) {
     if (room.flashlight && !room.flashlight.taken) hole(room.flashlight.x, room.flashlight.y - 8, 40, 0.6);
     for (const ic of room.intercoms || []) hole(ic.x, ic.y - 50, 26, 0.35);
     if (G.canister && !G.canister.carried && G.canister.roomId === room.id) hole(G.canister.x, G.canister.y - 12, 34, 0.5);
+    for (const pp of G.level.people || []) hole(pp.x, pp.y - 20, 50, 0.6);
+    for (const c of G.cargo || []) if (!c.carried && c.slot === null) hole(c.x, c.y - 12, 30, 0.45);
+    if (G.dock) hole(G.dock.x, G.dock.y - 20, 56, 0.55);
     for (const d of room.decor) {
       if (d.type === 'candle') hole(d.x, d.y - 30 + (d.drop || 0), (d.reach || 118) + (Math.sin(G.t * 11) * 4), 0.86);
       if (d.type === 'teleporter') hole(d.x, d.y - 46, 70, 0.55);
@@ -1532,7 +1553,8 @@ export function createRenderer(canvas) {
     ctx.fillRect(l.x + 4, l.y + 28, l.w - 8, 1);
     door.lock.forEach((id, i) => {
       const pos = lampPos(door, i);
-      const want = Number(door.key[i]);
+      const secret = door.key[i] === '?'; // a key not known yet (Alice and Bob's code)
+      const want = secret ? 0 : Number(door.key[i]);
       ctx.lineWidth = 1.6;
       ctx.strokeStyle = C.torch;
       ctx.fillStyle = want ? C.torch : 'rgba(0,0,0,0)';
@@ -1540,7 +1562,7 @@ export function createRenderer(canvas) {
       ctx.arc(pos.x, pos.keyY, 7, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      label(String(want), pos.x, pos.keyY + 0.5, want ? '#1c1403' : C.torch, 9);
+      label(secret ? '?' : String(want), pos.x, pos.keyY + 0.5, want ? '#1c1403' : C.torch, 9);
       const state = G.q ? G.q.definite[door.lockQi[i]] : 0;
       ctx.save();
       if (state === null) {
@@ -1833,6 +1855,14 @@ export function createRenderer(canvas) {
       }
     }
     if (G.canister && G.canister.qi === qi) return canisterAnchor(G);
+    const k = (G.cargo || []).find((c) => c.qi === qi);
+    if (k) {
+      if (k.carried) return { x: G.player.x + PLAYER.w / 2 - G.player.facing * 8, y: G.player.y + 17 };
+      if (k.slot !== null && G.dock) return { x: G.dock.x + (k.slot ? 14 : -14), y: G.dock.y - 16 };
+      return { x: k.x, y: k.y - 12 };
+    }
+    const pp = (G.level.people || []).find((p) => p.q && G.qIndex[p.q] === qi);
+    if (pp) return { x: pp.x + (pp.side || 1) * 16, y: pp.y - 12 };
     if (G.level.qubits[qi] && G.level.qubits[qi].role === 'player') {
       // The player. In superposition, none: each of the platform's outlines is linked to its own
       // one of them instead (drawTwinGlow).
@@ -3098,6 +3128,12 @@ export function createRenderer(canvas) {
     drawNpcs(G);
     // A story level's Professor, in the room in person (`professor`): his words come from him.
     if (G.level.professor) drawPerson(G.level.professor.x, G.level.professor.y, PEOPLE.professor, {});
+    // A level's `people`, each holding their own canister qubit (`q`) at their side.
+    for (const pp of G.level.people || []) {
+      drawPerson(pp.x, pp.y, PEOPLE[pp.kind], {});
+      if (pp.q) drawCanister(pp.x + (pp.side || 1) * 16, pp.y);
+    }
+    drawCargo(G);
     if (G.player.visible && !G.twin) drawPlayer(G); // in superposition, only their outlines (drawTwinGlow)
 
     // A lit room (story mode) has no darkness, until its blackout (which flickers first).
@@ -3116,6 +3152,7 @@ export function createRenderer(canvas) {
     drawDoorGlow(G);
     drawDecorGlow(G);
     drawCavities(G);
+    for (const pp of G.level.people || []) tag(pp.name, pp.x, pp.y - 46, C.ink); // Alice, Bob: their names
     if (G.level.haze) drawHaze(G); // under the lights: a lamp shows through it
     drawLights(G);
     drawSwapArrows(G);
@@ -3351,9 +3388,13 @@ export function createRenderer(canvas) {
     const lineH = 18;
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width), 170) + 34 + pic;
     const h = Math.max(lines.length * lineH + 40, pic ? 92 : 0);
-    // With the Professor in the room (`professor`), every bubble is his own speech: a plain bubble
-    // with a pointed tail to his head, whichever intercom was used to call him.
-    const prof = G.level.professor;
+    // Someone in the room speaking (a level's `people`, by the line's `who` or the intercom's
+    // `person`; or the Professor in the room, `professor`): a plain bubble with a pointed tail to
+    // their head, whichever intercom was used. Otherwise the Professor on the radio.
+    const sid = (ic.who && ic.who[ic.index]) || (typeof box.person === 'string' ? box.person : null);
+    const person = sid && (G.level.people || []).find((p) => p.id === sid);
+    const prof = person || G.level.professor;
+    const speakerName = person ? person.name.toUpperCase() : 'PROFESSOR';
     const who = prof ? { x: prof.x, y: prof.y } : box;
     const bx = Math.max(10, Math.min(WORLD.w - w - 10, who.x - w / 2));
     // A speaker high up, or an intercom set `low` (the roof, clear of the fight): the bubble goes low.
@@ -3427,7 +3468,7 @@ export function createRenderer(canvas) {
     ctx.textBaseline = 'top';
     ctx.font = `700 10px ${MONO_FONT}`;
     ctx.fillStyle = '#35607a';
-    ctx.fillText('PROFESSOR', bx + 16, by + 9);
+    ctx.fillText(speakerName, bx + 16, by + 9);
     ctx.font = `600 14px ${BODY_FONT}`;
     ctx.fillStyle = '#101826';
     // "R_y" is written R with a subscript y.

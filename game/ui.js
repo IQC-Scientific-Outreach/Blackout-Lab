@@ -151,7 +151,13 @@ export function createUI(dom, handlers) {
     return Math.abs(n - Math.round(n)) < 1e-6 ? (Math.round(n) === 1 ? 'π' : `π/${Math.round(n)}`) : `${(angle / Math.PI).toFixed(2)}π`;
   }
 
+  // '@carried', '@dock1', '@dock2': whichever canister is in hand or in the dock.
+  const QNAME = { '@carried': 'your canister', '@dock1': 'dock 1', '@dock2': 'dock 2' };
   function opLabel(op) {
+    if (op.q.some((id) => QNAME[id])) {
+      const names = op.q.map((id) => QNAME[id] || id);
+      return op.gate === 'entangle' ? `${names[0]} + ${names[1]}` : names.join(' + ');
+    }
     if (op.gate === 'cx') return `${op.q[0]} → ${op.q[1]}`;
     if (op.gate === 'cz') return `${op.q[0]} · ${op.q[1]}`;
     if (op.gate === 'swap') return `${op.q[0]} ↔ ${op.q[1]}`;
@@ -175,7 +181,7 @@ export function createUI(dom, handlers) {
       .map((op, i) => {
         const info = GATE_INFO[op.gate];
         const locked = op.needsCanister && !carrying;
-        const what = locked ? 'needs the canister' : op.gate === 'cx' ? 'control → target' : op.gate === 'cz' ? 'phase if both are 1' : op.gate === 'swap' ? 'trade places' : op.gate === 'ry' ? `${piText(op.angle)} rotation` : info.name;
+        const what = locked ? 'needs a canister' : op.gate === 'entangle' ? 'H, then CNOT' : op.gate === 'disentangle' ? 'CNOT, then H' : op.gate === 'cx' ? 'control → target' : op.gate === 'cz' ? 'phase if both are 1' : op.gate === 'swap' ? 'trade places' : op.gate === 'ry' ? `${piText(op.angle)} rotation` : info.name;
         const on = op.gate === 'cx' ? `from ${op.q[0]} to ${op.q[1]}` : `on ${op.q.join(' and ')}`;
         return (
           `<button type="button" class="op-btn" data-op="${i}" data-locked="${locked ? 1 : 0}" title="${esc(info.text)}" aria-label="${esc(`${info.name} ${on}. ${locked ? 'Needs the canister. ' : ''}${info.text}`)}"${locked ? ' disabled' : ''}>` +

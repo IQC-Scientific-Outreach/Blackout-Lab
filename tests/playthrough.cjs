@@ -290,7 +290,7 @@ async function main() {
   // Each level shows its stars (none earned yet) and the title shows the total.
   // A locked story level shows a lock instead (it opens once the level before it is cleared).
   const locked = await page.$$eval('#title-floors button.locked', (els) => els.map((el) => [el.dataset.floor, el.disabled, !!el.querySelector('.floor-lock')]));
-  if (JSON.stringify(locked) !== JSON.stringify([['16', true, true], ['17', true, true], ['18', true, true], ['19', true, true], ['20', true, true], ['21', true, true], ['22', true, true], ['14', true, true]])) throw new Error(`story levels 1 to 7 and the finale should start locked, showing a lock: ${JSON.stringify(locked)}`);
+  if (JSON.stringify(locked) !== JSON.stringify([['16', true, true], ['17', true, true], ['18', true, true], ['19', true, true], ['20', true, true], ['21', true, true], ['22', true, true], ['23', true, true], ['14', true, true]])) throw new Error(`story levels 1 to 8 and the finale should start locked, showing a lock: ${JSON.stringify(locked)}`);
   const shown = await page.$$eval('#title-floors button:not(.locked)', (els) => els.map((el) => { const all = el.querySelector('.floor-stars'); const off = all.querySelector('.off'); return all.textContent.length > 0 && !!off && off.textContent.length === all.textContent.length; }));
   if (!shown.length || !shown.every(Boolean)) throw new Error('every level should show its stars, all blank to start');
   if (!/^★ 0 of \d+ stars$/.test((await page.textContent('#star-total')).trim())) throw new Error(`the title should show the star total: ${await page.textContent('#star-total')}`);
@@ -2118,8 +2118,109 @@ async function main() {
   const sevenStars = await page.getAttribute('#complete-stars', 'aria-label');
   if (sevenStars !== '3 of 3 stars') throw new Error(`Level 7 with no falls and no luck earns all three stars: ${sevenStars}`);
   report.push(`story level 7: ${sevenStars}`);
-  // The finale: the beast on the roof, straight on from Level 7, with a story title card.
-  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 7 should lead on to the finale');
+  // Story mode, Level 8: Alice and Bob. Entanglement swapping: ENTANGLE Bob's qubit with your canister,
+  // dock it in the middle (across a flickering light), ENTANGLE Alice's with her spare, dock it,
+  // DISENTANGLE, look at the dock, and Bob gives the four-bit exit code.
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 7 should lead on to Level 8');
+  await page.click('#btn-next');
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 23);
+  await step('story level 8', async () => {
+    const g = bot.G();
+    const out = [];
+    const said = () => (g.intercom ? g.intercom.lines[g.intercom.index] : '');
+    const [L1, L2] = g.room.lights;
+    await new Promise((r) => setTimeout(r, 300));
+    bot.key('ArrowRight', true);
+    await bot.until(() => !g.titleCard, 1000, 'the title card to go');
+    bot.key('ArrowRight', false);
+    await bot.until(() => /Are you trying to reach the roof/.test(said()), 3000, 'Bob to speak when you meet him');
+    for (const re of [/We’re trying to get entangled/, /use the station in the middle/]) {
+      await bot.tap('KeyH');
+      await bot.until(() => re.test(said()), 2000, `Bob: ${re}`);
+    }
+    await bot.tap('KeyH');
+    await bot.until(() => !g.intercom, 2000, 'Bob to finish');
+    out.push('Bob spoke when you met him (three bubbles)');
+    async function dash(x) {
+      const dir = x > g.player.x + 9 ? 1 : -1;
+      const key = dir > 0 ? 'ArrowRight' : 'ArrowLeft';
+      bot.key(key, true);
+      await bot.until(() => {
+        const pl = g.player;
+        const cx = pl.x + 9;
+        if (pl.onGround) {
+          const feet = pl.y + 32;
+          const under = g.room.solids.find((so) => Math.abs(so.y - feet) < 3 && pl.x + 18 > so.x && pl.x < so.x + so.w);
+          const edge = under && (dir > 0 ? under.x + under.w : under.x);
+          if (under && (dir > 0 ? pl.x + 18 >= edge - 3 : pl.x <= edge + 3) && Math.abs(edge - x) > 20) {
+            bot.key('Space', true);
+            setTimeout(() => bot.key('Space', false), 20);
+          }
+        }
+        return dir > 0 ? cx >= x : cx <= x;
+      }, 8000, `run to ${x}`);
+      bot.key(key, false);
+      await bot.until(() => Math.abs(g.player.vx) < 1 && g.player.onGround, 2000, 'stop');
+    }
+    const waitDark = async (light) => {
+      await bot.until(() => !light.off, 8000, 'the light to come on');
+      await bot.until(() => light.off, 8000, 'the light to go off');
+    };
+    const q = (id) => g.qIndex[id];
+    const bell = (a, b) => (g.q.groups || []).some((grp) => grp.length === 2 && grp.includes(q(a)) && grp.includes(q(b)));
+    await bot.terminal('T1', [1]);
+    if (!bell('B', 'C1')) throw new Error('ENTANGLE at T1 should pair Bob’s qubit with your canister');
+    await waitDark(L1);
+    await dash(g.dock.x);
+    if (!bell('B', 'C1')) throw new Error('crossing while the light is off should keep the pair');
+    await bot.tap('Enter');
+    await bot.until(() => g.dock.slots[0] && g.dock.slots[0].q === 'C1', 2000, 'your canister in the dock');
+    out.push('ENTANGLE paired Bob’s qubit with your canister; across in the dark, and into the dock');
+    await waitDark(L2);
+    await dash(g.cargo[2].x);
+    await bot.until(() => g.cargo[2].carried, 2000, 'Alice’s spare canister');
+    await bot.until(() => /You made it! Quick, entangle us/.test(said()), 3000, 'Alice to speak');
+    await bot.tap('KeyH');
+    await bot.terminal('T3', [1]);
+    if (!bell('A', 'C3')) throw new Error('ENTANGLE at T3 should pair Alice’s qubit with her spare');
+    await waitDark(L2);
+    await dash(g.dock.x);
+    if (!bell('A', 'C3')) throw new Error('crossing back while the light is off should keep the pair');
+    await bot.tap('Enter');
+    await bot.until(() => g.dock.slots[1] && g.dock.slots[1].q === 'C3', 2000, 'the spare in the dock');
+    out.push('Alice’s spare, ENTANGLE with Alice, back in the dark, and into the dock');
+    await bot.terminal('T2', [1]);
+    await bot.until(() => /That’s perfect! Use your flashlight/.test(said()), 3000, 'Alice: that’s perfect');
+    await bot.tap('KeyH');
+    bot.aim(g.dock.x, g.dock.y - 16);
+    await bot.until(() => g.swapState === 'done', 4000, 'the look at the dock');
+    bot.dark();
+    const bits = g.dock.slots.map((c) => g.q.definite[c.qi]).join('');
+    await bot.until(() => /I’ll just make this adjustment/.test(said()), 4000, 'Bob’s adjustment');
+    const AB = (g.q.pairs || []).find((p) => p.qubits.includes(q('A')) && p.qubits.includes(q('B')));
+    if (!AB || Math.abs(AB.zz - 1) > 1e-9 || Math.abs(AB.xx - 1) > 1e-9) throw new Error(`Alice and Bob should be perfectly entangled: ${JSON.stringify(AB)}`);
+    await bot.tap('KeyH');
+    await bot.until(() => /we’re perfectly entangled/.test(said()), 2000, 'Alice');
+    await bot.tap('KeyH');
+    await bot.until(() => /the exit code is [01]{4}/.test(said()), 2000, 'the code');
+    const code = g.exitCode;
+    if (!said().includes(code) || g.door.key !== code || code === '0000') throw new Error(`Bob should give the code, and the lock take it: ${code} ${g.door.key}`);
+    await bot.tap('KeyH');
+    out.push(`DISENTANGLE (Alice: perfect), a look at the dock (${bits}), Bob’s adjustment left Alice and Bob a perfect pair, and the code ${code}`);
+    await dash(g.room.terminals[0].x); // back over the pit (the light no longer matters)
+    await bot.terminal('T4', [...code].map((b, k) => (b === '1' ? k + 1 : 0)).filter(Boolean));
+    await bot.hop(g.room.solids[1]);
+    await bot.hop(g.room.solids[2]);
+    if (!(await bot.unlockByHand())) throw new Error('the code should open the lock');
+    await bot.exit();
+    if (g.stats.lightHits) throw new Error(`the lights should never have caught a canister: ${g.stats.lightHits}`);
+    return `story level 8: ${out.join('; ')}`;
+  });
+  const eightStars = await page.getAttribute('#complete-stars', 'aria-label');
+  if (eightStars !== '3 of 3 stars') throw new Error(`Level 8 with no falls, out of the light, earns all three stars: ${eightStars}`);
+  report.push(`story level 8: ${eightStars}`);
+  // The finale: the beast on the roof, straight on from Level 8, with a story title card.
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 8 should lead on to the finale');
   await page.click('#btn-next');
   await page.waitForFunction(() => window.blackoutLab.state.level && window.blackoutLab.state.level.id === 'beast' && window.blackoutLab.state.beast && window.blackoutLab.state.beast.step === 'walk');
   if (JSON.stringify(await page.evaluate(() => window.blackoutLab.state.titleCard)) !== '["FINAL LEVEL","THE BEAST ON THE ROOF"]') throw new Error('the finale should open on its title card');

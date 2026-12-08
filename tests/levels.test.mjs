@@ -9,7 +9,7 @@ import { LEVELS, BONUS_LEVELS, LATER_BONUS_LEVELS, BEAST, STORY_LEVELS, GATE_INF
 import { LIGHT_KINDS } from '../game/geometry.js';
 import { Lab } from '../game/quantum.js';
 
-const ROLES = ['platform', 'canister', 'sealed', 'box', 'door', 'beast', 'player'];
+const ROLES = ['platform', 'canister', 'sealed', 'box', 'door', 'beast', 'player', 'cargo', 'friend'];
 
 const ALL = [...LEVELS.map((level, i) => [`floor ${i + 1}`, level]), ...BONUS_LEVELS.map((level, i) => [`bonus level ${i + 1}`, level]), ['story finale (the beast)', BEAST], ...STORY_LEVELS.map((level, i) => [`story level ${i}`, level]), ...LATER_BONUS_LEVELS.map((level, i) => [`bonus level ${BONUS_LEVELS.length + i + 1}`, level])];
 
@@ -20,9 +20,10 @@ for (const [where0, level] of ALL) {
     const gateOps = (ops, where) => {
       for (const op of ops || []) {
         assert.ok(op.gate in GATE_INFO, `${where}: unknown gate ${op.gate}`);
-        if (['cx', 'cz', 'swap'].includes(op.gate)) assert.equal(op.q.length, 2, `${where}: ${op.gate} needs two qubits`);
+        if (['cx', 'cz', 'swap', 'entangle', 'disentangle'].includes(op.gate)) assert.equal(op.q.length, 2, `${where}: ${op.gate} needs two qubits`);
         else if (op.gate !== 'measure') assert.equal(op.q.length, 1, `${where}: ${op.gate} acts on one qubit`);
-        op.q.forEach((id) => known(id, where));
+        // '@carried', '@dock1', '@dock2': whichever canister is in hand or in the dock, when applied.
+        op.q.filter((id) => !['@carried', '@dock1', '@dock2'].includes(id)).forEach((id) => known(id, where));
       }
     };
 

@@ -102,6 +102,16 @@ export const GATE_INFO = {
     name: 'Y rotation',
     text: 'Turns the state part of the way round, 0 towards + towards 1. A quarter turn (pi/2) is the same step a cavity takes in a quarter of its cycle.',
   },
+  entangle: {
+    symbol: 'ENTANGLE',
+    name: 'Entangle',
+    text: 'H on the first qubit, then CNOT from it to the second: the two end up entangled, always agreeing.',
+  },
+  disentangle: {
+    symbol: 'DISENTANGLE',
+    name: 'Disentangle',
+    text: 'CNOT from the first qubit to the second, then H on the first: undoes an ENTANGLE. On two canisters each entangled with someone else, it links those two instead.',
+  },
   cz: {
     symbol: 'CZ',
     name: 'Controlled Z',
@@ -1173,6 +1183,112 @@ export const STORY_LEVELS = [
       'The canister carries your qubit between the terminals. H, Z, H turns 0 into a certain 1, but in between it is in superposition, and a light on it is a measurement.',
     hints: [],
     takeaway: 'You carried a superposition across the room and back without anything looking at it, and the phase it picked up at the far terminal decided the answer.',
+  },  {
+    // Alice and Bob: entanglement swapping, as a side quest. Pure platforming and dodging lights.
+    // Bob (B) and Alice (A) each hold a qubit. ENTANGLE at Bob's terminal pairs his qubit with the
+    // canister you carry; dock it in the middle; fetch Alice's spare, ENTANGLE it with hers, dock it.
+    // DISENTANGLE on the docked pair and a look at both leave Alice and Bob entangled with each other
+    // (Bob adjusts for the result), and Bob gives you the exit code, four random bits.
+    id: 'story-alice-bob',
+    name: 'Alice and Bob',
+    tag: 'Level 8',
+    title: ['LEVEL EIGHT', 'ALICE AND BOB'],
+    story: true,
+    gates: ['entangle', 'disentangle', 'x'],
+    qubits: [
+      { id: 'C1', init: '0', role: 'cargo' }, // your canister
+      { id: 'C2', init: '0', role: 'cargo' }, // the spare by Bob
+      { id: 'C3', init: '0', role: 'cargo' }, // the spare by Alice
+      { id: 'B', init: '0', role: 'friend' }, // Bob's qubit
+      { id: 'A', init: '0', role: 'friend' }, // Alice's qubit
+      { id: 'L1', init: '0', role: 'door' },
+      { id: 'L2', init: '0', role: 'door' },
+      { id: 'L3', init: '0', role: 'door' },
+      { id: 'L4', init: '0', role: 'door' },
+    ],
+    spawn: { x: 120, y: 470 },
+    solids: [
+      { kind: 'ground', x: 0, y: 470, w: 230, h: 70 }, // Bob's floor
+      { kind: 'stand', x: 240, y: 380, w: 60, h: 14 }, // a step up to the door
+      { kind: 'stand', x: 0, y: 290, w: 210, h: 14 }, // the door's ledge, right above Bob
+      // Each crossing is two running jumps, onto a hop and off it, under a flickering light. A jump at
+      // full speed carries you about 100 to 120 px past the edge: each hop is 60 px out and 80 wide.
+      { kind: 'stand', x: 290, y: 455, w: 80, h: 14 }, // the hop to the middle
+      { kind: 'ground', x: 440, y: 470, w: 140, h: 70 }, // the middle: the dock and its terminal
+      { kind: 'stand', x: 640, y: 455, w: 80, h: 14 }, // the hop to Alice
+      { kind: 'ground', x: 780, y: 470, w: 180, h: 70 }, // Alice's floor
+    ],
+    platforms: [],
+    people: [
+      { id: 'bob', kind: 'bob', name: 'Bob', x: 100, y: 470, q: 'B', side: -1 }, // well clear of T4 (Enter at him talks)
+      { id: 'alice', kind: 'alice', name: 'Alice', x: 915, y: 470, q: 'A', side: -1 },
+    ],
+    // Canisters to carry, one at a time: yours (in hand to start), and a spare by each of them.
+    cargo: [
+      { q: 'C1', x: 120, y: 470, carried: true },
+      { q: 'C2', x: 150, y: 470 },
+      { q: 'C3', x: 860, y: 470 },
+    ],
+    dock: { x: 480, y: 470 },
+    // Flickering lights over both crossings, out of step: on, they measure a carried canister at once.
+    lights: [
+      { x: 335, y: 30, angle: Math.PI / 2, spread: 0.2, range: 470, kind: 'normal', dwell: 0.05, blink: { on: 1.6, off: 2.0, warn: 0.5 }, measuresCanister: true },
+      { x: 680, y: 30, angle: Math.PI / 2, spread: 0.2, range: 470, kind: 'normal', dwell: 0.05, blink: { on: 1.6, off: 2.0, warn: 0.5, phase: 1.8 }, measuresCanister: true },
+    ],
+    terminals: [
+      { id: 'T4', x: 30, y: 470, ops: [{ gate: 'x', q: ['L1'] }, { gate: 'x', q: ['L2'] }, { gate: 'x', q: ['L3'] }, { gate: 'x', q: ['L4'] }] },
+      { id: 'T1', x: 185, y: 470, ops: [{ gate: 'entangle', q: ['B', '@carried'] }] },
+      { id: 'T2', x: 545, y: 470, ops: [{ gate: 'disentangle', q: ['@dock1', '@dock2'] }] },
+      { id: 'T3', x: 820, y: 470, ops: [{ gate: 'entangle', q: ['A', '@carried'] }] },
+    ],
+    intercoms: [
+      {
+        id: 'P_bob',
+        x: 100,
+        y: 470,
+        person: 'bob',
+        always: true, // he speaks when you meet him, Automatic Hints or not
+        zone: [60, 170],
+        lines: [
+          'Are you trying to reach the roof? I can give you the code for the door, but I need your help first.',
+          'You see Alice on the other side there? We’re trying to get entangled, but we can’t reach each other.',
+          'Maybe you can get entangled with each of us and use the station in the middle to connect us?',
+        ],
+      },
+      {
+        id: 'P_alice',
+        x: 915,
+        y: 470,
+        person: 'alice',
+        always: true,
+        zone: [780, 960],
+        lines: ['You made it! Quick, entangle us and get back to the centre terminal safely.'],
+      },
+    ],
+    // DISENTANGLE on the dock: right (both canisters each entangled with one of them) or not; then a
+    // look at the dock, Bob's adjustment, and the code (`{code}`, four random bits, not 0000).
+    swapStory: {
+      friends: ['B', 'A'],
+      goodFrom: 'P_alice',
+      good: ['That’s perfect! Use your flashlight to measure your qubits.'],
+      badFrom: 'P_bob',
+      bad: ['Something isn’t quite right, your qubits should be entangled with both of ours.'],
+      finaleFrom: 'P_bob',
+      finale: [
+        { who: 'bob', text: 'Excellent, I’ll just make this adjustment and....' },
+        { who: 'alice', text: '...we’re perfectly entangled!' },
+        { who: 'bob', text: 'Thanks for your help, the exit code is {code}.' },
+      ],
+    },
+    door: { x: 150, y: 290, key: '????', lock: ['L1', 'L2', 'L3', 'L4'] }, // the key: Bob's code, once he gives it
+    decor: [],
+    darkStar: 'Out of the light (no collapses)',
+    shortest: 0,
+    goal: 'Help Alice and Bob get entangled, and Bob will give you the code for the door above him.',
+    concept:
+      'Entanglement swapping. Bob is entangled with one canister and Alice with another. Bring the two canisters together, DISENTANGLE them and look: Alice and Bob, who never met, are now entangled with each other.',
+    hints: [],
+    takeaway: 'Two pairs, one entangled with Bob and one with Alice, became one pair across the room: entanglement swapping, the trick behind quantum repeaters.',
   },
 ];
 
@@ -1537,6 +1653,8 @@ export const ROLE_NAME = {
   door: 'lock lamp',
   beast: 'mutated cat',
   player: 'you',
+  cargo: 'canister',
+  friend: 'qubit',
 };
 
 // What 0 and 1 mean for each role, in words.

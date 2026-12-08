@@ -443,3 +443,31 @@ test('pairs: an H after a Bell pair moves its correlation from X with X to X wit
   const [pair] = lab.snapshot().pairs;
   assert.deepEqual([pair.xx, pair.xz, pair.zx, pair.zz], [0, 1, 1, 0]);
 });
+
+test('story level 8: entanglement swapping leaves Alice and Bob a perfect pair, after Bob adjusts', () => {
+  // C1 and C3 are the canisters; B and A are Bob's and Alice's qubits. ENTANGLE B with C1 and A
+  // with C3 (H, then CNOT), DISENTANGLE the canisters (CNOT, then H), measure both: B and A are a
+  // Bell pair with no partner. Bob's adjustment (X if they disagree in Z, Z if they disagree in X)
+  // makes it (|00> + |11>)/sqrt 2, whatever was measured.
+  const seen = new Set();
+  for (let seed = 1; seen.size < 4 && seed < 200; seed += 1) {
+    const Q = createQuantum({ random: seeded(seed) });
+    Q.loadLevel({ qubits: ['C1', 'C3', 'B', 'A'].map((id) => ({ id, init: '0' })) });
+    const [C1, C3, B, A] = [0, 1, 2, 3];
+    Q.apply('h', [B]);
+    Q.apply('cx', [B, C1]);
+    Q.apply('h', [A]);
+    Q.apply('cx', [A, C3]);
+    Q.apply('cx', [C1, C3]);
+    Q.apply('h', [C1]);
+    let out = Q.measure([C1, C3]);
+    seen.add(`${out.state.definite[C1]}${out.state.definite[C3]}`);
+    const pair = (s) => s.pairs.find((p) => p.qubits.includes(A) && p.qubits.includes(B));
+    let pr = pair(out.state);
+    assert.deepEqual(out.state.groups.find((g) => g.includes(A)), [B, A].sort((a, b) => a - b), 'A and B entangled with each other only');
+    if (pr.zz < 0) pr = pair((out = Q.apply('x', [B])).state);
+    if (pr.xx < 0) pr = pair((out = Q.apply('z', [B])).state);
+    assert.ok(Math.abs(pr.zz - 1) < 1e-9 && Math.abs(pr.xx - 1) < 1e-9, `after the adjustment, (|00> + |11>)/sqrt 2: zz ${pr.zz}, xx ${pr.xx}`);
+  }
+  assert.equal(seen.size, 4, `all four results should come up: ${[...seen]}`);
+});

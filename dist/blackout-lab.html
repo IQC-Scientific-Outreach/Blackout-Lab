@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-tkgejXFmO5Z2oH1+9VEQvm2e8SfV2rMsBtermBXsksw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-BI8EBrvW4v1OSO1AFUy1/iswKFUB1fBw+pEQhWMIpOQ='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -875,6 +875,16 @@ const GATE_INFO = {
     symbol: 'RY',
     name: 'Y rotation',
     text: 'Turns the state part of the way round, 0 towards + towards 1. A quarter turn (pi/2) is the same step a cavity takes in a quarter of its cycle.',
+  },
+  entangle: {
+    symbol: 'ENTANGLE',
+    name: 'Entangle',
+    text: 'H on the first qubit, then CNOT from it to the second: the two end up entangled, always agreeing.',
+  },
+  disentangle: {
+    symbol: 'DISENTANGLE',
+    name: 'Disentangle',
+    text: 'CNOT from the first qubit to the second, then H on the first: undoes an ENTANGLE. On two canisters each entangled with someone else, it links those two instead.',
   },
   cz: {
     symbol: 'CZ',
@@ -1947,6 +1957,112 @@ const STORY_LEVELS = [
       'The canister carries your qubit between the terminals. H, Z, H turns 0 into a certain 1, but in between it is in superposition, and a light on it is a measurement.',
     hints: [],
     takeaway: 'You carried a superposition across the room and back without anything looking at it, and the phase it picked up at the far terminal decided the answer.',
+  },  {
+    // Alice and Bob: entanglement swapping, as a side quest. Pure platforming and dodging lights.
+    // Bob (B) and Alice (A) each hold a qubit. ENTANGLE at Bob's terminal pairs his qubit with the
+    // canister you carry; dock it in the middle; fetch Alice's spare, ENTANGLE it with hers, dock it.
+    // DISENTANGLE on the docked pair and a look at both leave Alice and Bob entangled with each other
+    // (Bob adjusts for the result), and Bob gives you the exit code, four random bits.
+    id: 'story-alice-bob',
+    name: 'Alice and Bob',
+    tag: 'Level 8',
+    title: ['LEVEL EIGHT', 'ALICE AND BOB'],
+    story: true,
+    gates: ['entangle', 'disentangle', 'x'],
+    qubits: [
+      { id: 'C1', init: '0', role: 'cargo' }, // your canister
+      { id: 'C2', init: '0', role: 'cargo' }, // the spare by Bob
+      { id: 'C3', init: '0', role: 'cargo' }, // the spare by Alice
+      { id: 'B', init: '0', role: 'friend' }, // Bob's qubit
+      { id: 'A', init: '0', role: 'friend' }, // Alice's qubit
+      { id: 'L1', init: '0', role: 'door' },
+      { id: 'L2', init: '0', role: 'door' },
+      { id: 'L3', init: '0', role: 'door' },
+      { id: 'L4', init: '0', role: 'door' },
+    ],
+    spawn: { x: 120, y: 470 },
+    solids: [
+      { kind: 'ground', x: 0, y: 470, w: 230, h: 70 }, // Bob's floor
+      { kind: 'stand', x: 240, y: 380, w: 60, h: 14 }, // a step up to the door
+      { kind: 'stand', x: 0, y: 290, w: 210, h: 14 }, // the door's ledge, right above Bob
+      // Each crossing is two running jumps, onto a hop and off it, under a flickering light. A jump at
+      // full speed carries you about 100 to 120 px past the edge: each hop is 60 px out and 80 wide.
+      { kind: 'stand', x: 290, y: 455, w: 80, h: 14 }, // the hop to the middle
+      { kind: 'ground', x: 440, y: 470, w: 140, h: 70 }, // the middle: the dock and its terminal
+      { kind: 'stand', x: 640, y: 455, w: 80, h: 14 }, // the hop to Alice
+      { kind: 'ground', x: 780, y: 470, w: 180, h: 70 }, // Alice's floor
+    ],
+    platforms: [],
+    people: [
+      { id: 'bob', kind: 'bob', name: 'Bob', x: 100, y: 470, q: 'B', side: -1 }, // well clear of T4 (Enter at him talks)
+      { id: 'alice', kind: 'alice', name: 'Alice', x: 915, y: 470, q: 'A', side: -1 },
+    ],
+    // Canisters to carry, one at a time: yours (in hand to start), and a spare by each of them.
+    cargo: [
+      { q: 'C1', x: 120, y: 470, carried: true },
+      { q: 'C2', x: 150, y: 470 },
+      { q: 'C3', x: 860, y: 470 },
+    ],
+    dock: { x: 480, y: 470 },
+    // Flickering lights over both crossings, out of step: on, they measure a carried canister at once.
+    lights: [
+      { x: 335, y: 30, angle: Math.PI / 2, spread: 0.2, range: 470, kind: 'normal', dwell: 0.05, blink: { on: 1.6, off: 2.0, warn: 0.5 }, measuresCanister: true },
+      { x: 680, y: 30, angle: Math.PI / 2, spread: 0.2, range: 470, kind: 'normal', dwell: 0.05, blink: { on: 1.6, off: 2.0, warn: 0.5, phase: 1.8 }, measuresCanister: true },
+    ],
+    terminals: [
+      { id: 'T4', x: 30, y: 470, ops: [{ gate: 'x', q: ['L1'] }, { gate: 'x', q: ['L2'] }, { gate: 'x', q: ['L3'] }, { gate: 'x', q: ['L4'] }] },
+      { id: 'T1', x: 185, y: 470, ops: [{ gate: 'entangle', q: ['B', '@carried'] }] },
+      { id: 'T2', x: 545, y: 470, ops: [{ gate: 'disentangle', q: ['@dock1', '@dock2'] }] },
+      { id: 'T3', x: 820, y: 470, ops: [{ gate: 'entangle', q: ['A', '@carried'] }] },
+    ],
+    intercoms: [
+      {
+        id: 'P_bob',
+        x: 100,
+        y: 470,
+        person: 'bob',
+        always: true, // he speaks when you meet him, Automatic Hints or not
+        zone: [60, 170],
+        lines: [
+          'Are you trying to reach the roof? I can give you the code for the door, but I need your help first.',
+          'You see Alice on the other side there? We’re trying to get entangled, but we can’t reach each other.',
+          'Maybe you can get entangled with each of us and use the station in the middle to connect us?',
+        ],
+      },
+      {
+        id: 'P_alice',
+        x: 915,
+        y: 470,
+        person: 'alice',
+        always: true,
+        zone: [780, 960],
+        lines: ['You made it! Quick, entangle us and get back to the centre terminal safely.'],
+      },
+    ],
+    // DISENTANGLE on the dock: right (both canisters each entangled with one of them) or not; then a
+    // look at the dock, Bob's adjustment, and the code (`{code}`, four random bits, not 0000).
+    swapStory: {
+      friends: ['B', 'A'],
+      goodFrom: 'P_alice',
+      good: ['That’s perfect! Use your flashlight to measure your qubits.'],
+      badFrom: 'P_bob',
+      bad: ['Something isn’t quite right, your qubits should be entangled with both of ours.'],
+      finaleFrom: 'P_bob',
+      finale: [
+        { who: 'bob', text: 'Excellent, I’ll just make this adjustment and....' },
+        { who: 'alice', text: '...we’re perfectly entangled!' },
+        { who: 'bob', text: 'Thanks for your help, the exit code is {code}.' },
+      ],
+    },
+    door: { x: 150, y: 290, key: '????', lock: ['L1', 'L2', 'L3', 'L4'] }, // the key: Bob's code, once he gives it
+    decor: [],
+    darkStar: 'Out of the light (no collapses)',
+    shortest: 0,
+    goal: 'Help Alice and Bob get entangled, and Bob will give you the code for the door above him.',
+    concept:
+      'Entanglement swapping. Bob is entangled with one canister and Alice with another. Bring the two canisters together, DISENTANGLE them and look: Alice and Bob, who never met, are now entangled with each other.',
+    hints: [],
+    takeaway: 'Two pairs, one entangled with Bob and one with Alice, became one pair across the room: entanglement swapping, the trick behind quantum repeaters.',
   },
 ];
 
@@ -2311,6 +2427,8 @@ const ROLE_NAME = {
   door: 'lock lamp',
   beast: 'mutated cat',
   player: 'you',
+  cargo: 'canister',
+  friend: 'qubit',
 };
 
 // What 0 and 1 mean for each role, in words.
@@ -4445,6 +4563,24 @@ function createRenderer(canvas) {
     paintCanister(ctx, x, baseY);
   }
 
+  // Canisters to carry (`cargo`) on the floor, and the dock with its two slots.
+  function drawCargo(G) {
+    for (const c of G.cargo || []) if (!c.carried && c.slot === null) drawCanister(c.x, c.y);
+    const d = G.dock;
+    if (!d) return;
+    ctx.fillStyle = '#2c3a55';
+    rr(ctx, d.x - 30, d.y - 8, 60, 8, 2);
+    ctx.fill();
+    for (const k of [0, 1]) {
+      const x = d.x + (k ? 14 : -14);
+      ctx.fillStyle = '#1b2740';
+      ctx.fillRect(x - 10, d.y - 12, 20, 4);
+      ctx.fillRect(x - 10, d.y - 30, 3, 18);
+      ctx.fillRect(x + 7, d.y - 30, 3, 18);
+      if (d.slots[k]) drawCanister(x, d.y - 8);
+    }
+  }
+
   function drawPickups(G) {
     const c = G.canister;
     if (c && c.roomId === G.room.id) {
@@ -4617,7 +4753,7 @@ function createRenderer(canvas) {
     const look = lookOf(G.dev && G.dev.character);
     ctx.save();
     ctx.lineCap = 'round';
-    if (G.canister && G.canister.carried) drawCanister(cx - f * 8, p.y + 27); // on the back
+    if ((G.canister && G.canister.carried) || (G.cargo || []).some((c) => c.carried)) drawCanister(cx - f * 8, p.y + 27); // on the back
     paintPerson(ctx, cx, p.y, f, run, look);
     if (G.scene && G.scene.phase === 'crank') {
       const grip = crankGrip(G);
@@ -4693,6 +4829,9 @@ function createRenderer(canvas) {
     if (room.flashlight && !room.flashlight.taken) hole(room.flashlight.x, room.flashlight.y - 8, 40, 0.6);
     for (const ic of room.intercoms || []) hole(ic.x, ic.y - 50, 26, 0.35);
     if (G.canister && !G.canister.carried && G.canister.roomId === room.id) hole(G.canister.x, G.canister.y - 12, 34, 0.5);
+    for (const pp of G.level.people || []) hole(pp.x, pp.y - 20, 50, 0.6);
+    for (const c of G.cargo || []) if (!c.carried && c.slot === null) hole(c.x, c.y - 12, 30, 0.45);
+    if (G.dock) hole(G.dock.x, G.dock.y - 20, 56, 0.55);
     for (const d of room.decor) {
       if (d.type === 'candle') hole(d.x, d.y - 30 + (d.drop || 0), (d.reach || 118) + (Math.sin(G.t * 11) * 4), 0.86);
       if (d.type === 'teleporter') hole(d.x, d.y - 46, 70, 0.55);
@@ -5178,7 +5317,8 @@ function createRenderer(canvas) {
     ctx.fillRect(l.x + 4, l.y + 28, l.w - 8, 1);
     door.lock.forEach((id, i) => {
       const pos = lampPos(door, i);
-      const want = Number(door.key[i]);
+      const secret = door.key[i] === '?'; // a key not known yet (Alice and Bob's code)
+      const want = secret ? 0 : Number(door.key[i]);
       ctx.lineWidth = 1.6;
       ctx.strokeStyle = C.torch;
       ctx.fillStyle = want ? C.torch : 'rgba(0,0,0,0)';
@@ -5186,7 +5326,7 @@ function createRenderer(canvas) {
       ctx.arc(pos.x, pos.keyY, 7, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      label(String(want), pos.x, pos.keyY + 0.5, want ? '#1c1403' : C.torch, 9);
+      label(secret ? '?' : String(want), pos.x, pos.keyY + 0.5, want ? '#1c1403' : C.torch, 9);
       const state = G.q ? G.q.definite[door.lockQi[i]] : 0;
       ctx.save();
       if (state === null) {
@@ -5479,6 +5619,14 @@ function createRenderer(canvas) {
       }
     }
     if (G.canister && G.canister.qi === qi) return canisterAnchor(G);
+    const k = (G.cargo || []).find((c) => c.qi === qi);
+    if (k) {
+      if (k.carried) return { x: G.player.x + PLAYER.w / 2 - G.player.facing * 8, y: G.player.y + 17 };
+      if (k.slot !== null && G.dock) return { x: G.dock.x + (k.slot ? 14 : -14), y: G.dock.y - 16 };
+      return { x: k.x, y: k.y - 12 };
+    }
+    const pp = (G.level.people || []).find((p) => p.q && G.qIndex[p.q] === qi);
+    if (pp) return { x: pp.x + (pp.side || 1) * 16, y: pp.y - 12 };
     if (G.level.qubits[qi] && G.level.qubits[qi].role === 'player') {
       // The player. In superposition, none: each of the platform's outlines is linked to its own
       // one of them instead (drawTwinGlow).
@@ -6744,6 +6892,12 @@ function createRenderer(canvas) {
     drawNpcs(G);
     // A story level's Professor, in the room in person (`professor`): his words come from him.
     if (G.level.professor) drawPerson(G.level.professor.x, G.level.professor.y, PEOPLE.professor, {});
+    // A level's `people`, each holding their own canister qubit (`q`) at their side.
+    for (const pp of G.level.people || []) {
+      drawPerson(pp.x, pp.y, PEOPLE[pp.kind], {});
+      if (pp.q) drawCanister(pp.x + (pp.side || 1) * 16, pp.y);
+    }
+    drawCargo(G);
     if (G.player.visible && !G.twin) drawPlayer(G); // in superposition, only their outlines (drawTwinGlow)
 
     // A lit room (story mode) has no darkness, until its blackout (which flickers first).
@@ -6762,6 +6916,7 @@ function createRenderer(canvas) {
     drawDoorGlow(G);
     drawDecorGlow(G);
     drawCavities(G);
+    for (const pp of G.level.people || []) tag(pp.name, pp.x, pp.y - 46, C.ink); // Alice, Bob: their names
     if (G.level.haze) drawHaze(G); // under the lights: a lamp shows through it
     drawLights(G);
     drawSwapArrows(G);
@@ -6997,9 +7152,13 @@ function createRenderer(canvas) {
     const lineH = 18;
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width), 170) + 34 + pic;
     const h = Math.max(lines.length * lineH + 40, pic ? 92 : 0);
-    // With the Professor in the room (`professor`), every bubble is his own speech: a plain bubble
-    // with a pointed tail to his head, whichever intercom was used to call him.
-    const prof = G.level.professor;
+    // Someone in the room speaking (a level's `people`, by the line's `who` or the intercom's
+    // `person`; or the Professor in the room, `professor`): a plain bubble with a pointed tail to
+    // their head, whichever intercom was used. Otherwise the Professor on the radio.
+    const sid = (ic.who && ic.who[ic.index]) || (typeof box.person === 'string' ? box.person : null);
+    const person = sid && (G.level.people || []).find((p) => p.id === sid);
+    const prof = person || G.level.professor;
+    const speakerName = person ? person.name.toUpperCase() : 'PROFESSOR';
     const who = prof ? { x: prof.x, y: prof.y } : box;
     const bx = Math.max(10, Math.min(WORLD.w - w - 10, who.x - w / 2));
     // A speaker high up, or an intercom set `low` (the roof, clear of the fight): the bubble goes low.
@@ -7073,7 +7232,7 @@ function createRenderer(canvas) {
     ctx.textBaseline = 'top';
     ctx.font = `700 10px ${MONO_FONT}`;
     ctx.fillStyle = '#35607a';
-    ctx.fillText('PROFESSOR', bx + 16, by + 9);
+    ctx.fillText(speakerName, bx + 16, by + 9);
     ctx.font = `600 14px ${BODY_FONT}`;
     ctx.fillStyle = '#101826';
     // "R_y" is written R with a subscript y.
@@ -7884,7 +8043,13 @@ function createUI(dom, handlers) {
     return Math.abs(n - Math.round(n)) < 1e-6 ? (Math.round(n) === 1 ? 'π' : `π/${Math.round(n)}`) : `${(angle / Math.PI).toFixed(2)}π`;
   }
 
+  // '@carried', '@dock1', '@dock2': whichever canister is in hand or in the dock.
+  const QNAME = { '@carried': 'your canister', '@dock1': 'dock 1', '@dock2': 'dock 2' };
   function opLabel(op) {
+    if (op.q.some((id) => QNAME[id])) {
+      const names = op.q.map((id) => QNAME[id] || id);
+      return op.gate === 'entangle' ? `${names[0]} + ${names[1]}` : names.join(' + ');
+    }
     if (op.gate === 'cx') return `${op.q[0]} → ${op.q[1]}`;
     if (op.gate === 'cz') return `${op.q[0]} · ${op.q[1]}`;
     if (op.gate === 'swap') return `${op.q[0]} ↔ ${op.q[1]}`;
@@ -7908,7 +8073,7 @@ function createUI(dom, handlers) {
       .map((op, i) => {
         const info = GATE_INFO[op.gate];
         const locked = op.needsCanister && !carrying;
-        const what = locked ? 'needs the canister' : op.gate === 'cx' ? 'control → target' : op.gate === 'cz' ? 'phase if both are 1' : op.gate === 'swap' ? 'trade places' : op.gate === 'ry' ? `${piText(op.angle)} rotation` : info.name;
+        const what = locked ? 'needs a canister' : op.gate === 'entangle' ? 'H, then CNOT' : op.gate === 'disentangle' ? 'CNOT, then H' : op.gate === 'cx' ? 'control → target' : op.gate === 'cz' ? 'phase if both are 1' : op.gate === 'swap' ? 'trade places' : op.gate === 'ry' ? `${piText(op.angle)} rotation` : info.name;
         const on = op.gate === 'cx' ? `from ${op.q[0]} to ${op.q[1]}` : `on ${op.q.join(' and ')}`;
         return (
           `<button type="button" class="op-btn" data-op="${i}" data-locked="${locked ? 1 : 0}" title="${esc(info.text)}" aria-label="${esc(`${info.name} ${on}. ${locked ? 'Needs the canister. ' : ''}${info.text}`)}"${locked ? ' disabled' : ''}>` +
@@ -8434,6 +8599,8 @@ function starsOf(level) {
   ];
   // `fewestAnyLuck`: a level that needs luck can still give the fewest-gates star: `shortest` or
   // fewer gates, however the measurements came out (lucky ones included).
+  // `darkStar`: a star for never being caught by a light (`lightHits`).
+  if (level.darkStar) stars.push({ key: 'dark', text: level.darkStar });
   // `fewestPerTry`: { base, each }: no wasted gates, where luck decides how many tries are needed:
   // `base` gates, and `each` more for each outcome left to chance (at least one).
   if (level.fewestPerTry) {
@@ -8651,7 +8818,8 @@ function startGame() {
   }
 
   const roleOf = (qi) => G.level.qubits[qi].role;
-  const carrying = () => !!(G.canister && G.canister.carried);
+  const carriedCargo = () => (G.cargo || []).find((c) => c.carried) || null;
+  const carrying = () => !!(G.canister && G.canister.carried) || !!carriedCargo();
   const story = () => STORY[G.level.id] || {};
 
   function valueWords(qi, value) {
@@ -8849,7 +9017,11 @@ function startGame() {
           const fitsRight = surface ? t.x + 40 <= surface.x + surface.w : true;
           return {
             ...t,
-            ops: t.ops.map((op) => ({ ...op, qi: op.q.map((id) => G.qIndex[id]), needsCanister: !!canQubit && op.q.includes(canQubit.id) })),
+            ops: t.ops.map((op) => ({
+              ...op,
+              qi: op.q.map((id) => G.qIndex[id]),
+              needsCanister: (!!canQubit && op.q.includes(canQubit.id)) || op.q.includes('@carried'),
+            })),
             broken: t.broken ? { ...t.broken, ops: t.broken.ops.map((op) => ({ ...op, qi: op.q.map((id) => G.qIndex[id]) })) } : null,
             clock: 0, // a broken terminal: time since its last gate
             step: 0, // and which of its gates comes next
@@ -8889,6 +9061,12 @@ function startGame() {
       return built;
     });
     G.platforms = G.rooms.flatMap((r) => r.platforms);
+    // `cargo`: canisters to carry, one at a time ({ q, x, y, carried? }), and `dock`: a station
+    // with two slots for them ({ x, y }). Terminal gates on '@carried', '@dock1' and '@dock2' act on
+    // whichever canister is there when they are applied.
+    G.cargo = (level.cargo || []).map((c) => ({ ...c, qi: G.qIndex[c.q], carried: !!c.carried, slot: null }));
+    G.dock = level.dock ? { ...level.dock, slots: [null, null], exposure: 0, near: false } : null;
+    G.swapState = null; // Alice and Bob's story: null, 'swapped' (DISENTANGLE on a good pair), 'done'
     G.roomIndex = 0;
     G.room = G.rooms[0];
     placePlayer(G.room.spawn.x, G.room.spawn.y);
@@ -9326,6 +9504,142 @@ function startGame() {
     ui.setTerminalBusy(false, carrying());
   }
 
+  // Gates made of two (ENTANGLE: H, then CNOT; DISENTANGLE: CNOT, then H), and gates on
+  // whichever canister is in hand ('@carried') or in the dock ('@dock1', '@dock2').
+  const COMPOSITE = {
+    entangle: [['h', [0]], ['cx', [0, 1]]],
+    disentangle: [['cx', [0, 1]], ['h', [0]]],
+  };
+  function resolveQubit(id) {
+    if (id === '@carried') return carriedCargo() ? carriedCargo().q : null;
+    if (id === '@dock1' || id === '@dock2') {
+      const c = G.dock && G.dock.slots[id === '@dock1' ? 0 : 1];
+      return c ? c.q : null;
+    }
+    return id;
+  }
+
+  async function applyComposite(term, op) {
+    const ids = op.q.map(resolveQubit);
+    if (ids.some((id) => !id)) {
+      const why = op.q.some((id) => id.startsWith('@dock')) ? 'Put a canister in each slot of the dock first.' : 'Bring a canister here first.';
+      ui.setTerminalStatus(why, 'bad');
+      say(why, 'bad');
+      return;
+    }
+    const qis = ids.map((id) => G.qIndex[id]);
+    if (op.gate === 'disentangle') checkSwap(qis); // Alice and Bob's story: is the docked pair right?
+    const steps = COMPOSITE[op.gate] || [[op.gate, qis.map((_, k) => k)]];
+    const epoch = G.epoch;
+    G.busy = true;
+    ui.setTerminalBusy(true, carrying());
+    let res = null;
+    for (const [gate, which] of steps) {
+      const on = which.map((k) => qis[k]);
+      res = await Q.apply(gate, on);
+      if (!res.ok) break;
+      applySnapshot(res.state);
+      if (G.dev.showGates) await throwGate(term, gate, on, 'gate', epoch);
+      if (epoch !== G.epoch) return;
+    }
+    G.busy = false;
+    ui.setTerminalBusy(false, carrying());
+    if (!res || !res.ok) {
+      ui.setTerminalStatus(`That gate did not go through. ${res ? res.error : ''}`, 'bad');
+      return;
+    }
+    G.stats.gates += 1;
+    const info = GATE_INFO[op.gate];
+    const text = `${info.name} on ${ids.join(' and ')}: ${op.gate === 'entangle' ? `H on ${ids[0]}, then CNOT ${ids[0]} to ${ids[1]}` : op.gate === 'disentangle' ? `CNOT ${ids[0]} to ${ids[1]}, then H on ${ids[0]}` : info.name}.`;
+    say(text, 'quantum');
+    ui.setTerminalStatus(text, 'quantum');
+    if (op.gate === 'disentangle') afterSwap();
+  }
+
+  // -- Alice and Bob: entanglement swapping ---------------------------------------
+  //
+  // Bob's qubit is entangled with one canister and Alice's with another; both canisters are docked.
+  // DISENTANGLE on them, and a look at both, entangles Alice's and Bob's qubits with each other.
+  function pairOf(snap, a, b) {
+    return (snap.pairs || []).find((pr) => (pr.qubits[0] === a && pr.qubits[1] === b) || (pr.qubits[0] === b && pr.qubits[1] === a));
+  }
+  // Two qubits in a Bell state, on their own: perfect correlations in Z and in X.
+  function bellPair(snap, a, b) {
+    const grp = (snap.groups || []).find((g) => g.includes(a));
+    const pr = pairOf(snap, a, b);
+    return !!(grp && grp.length === 2 && grp.includes(b) && pr && Math.abs(Math.abs(pr.zz) - 1) < 1e-6 && Math.abs(Math.abs(pr.xx) - 1) < 1e-6);
+  }
+  function checkSwap(qis) {
+    const story = G.level.swapStory;
+    if (!story) return;
+    const [a, b] = story.friends.map((id) => G.qIndex[id]);
+    const [d1, d2] = qis;
+    const ok = (bellPair(G.q, d1, a) && bellPair(G.q, d2, b)) || (bellPair(G.q, d1, b) && bellPair(G.q, d2, a));
+    G.swapState = ok ? 'swapped' : null;
+    const box = (G.room.intercoms || []).find((i) => i.id === (ok ? story.goodFrom : story.badFrom));
+    G.pendingLine = box ? { box, lines: ok ? story.good : story.bad } : null;
+  }
+  function afterSwap() {
+    const said = G.pendingLine;
+    G.pendingLine = null;
+    if (said) {
+      G.intercom = null;
+      speak(said.box, said.lines);
+    }
+  }
+
+  // The flashlight on the dock (both slots full) measures both canisters in it.
+  function updateDockLook(dt, hand, angle, lit) {
+    const d = G.dock;
+    if (!d || !d.slots[0] || !d.slots[1] || !G.q) return;
+    const qis = d.slots.map((c) => c.qi);
+    const open = qis.some((qi) => G.q.definite[qi] === null);
+    const r = { x: d.x - 26, y: d.y - 34, w: 52, h: 34 };
+    const on = open && lit && rectLit(hand, angle, r, G.torch.range);
+    d.exposure = on ? d.exposure + dt : 0;
+    if (d.exposure < TORCH.dwell) return;
+    d.exposure = 0;
+    const before = G.q;
+    const res = Q.measure(qis, false, 'torch');
+    if (!res.ok) return;
+    applySnapshot(res.state);
+    reportCollapse(before, res.state, res.measured);
+    const bits = qis.map((qi) => res.state.definite[qi]).join('');
+    bubble({ x: d.x, y: d.y - 46 }, bits);
+    if (G.swapState === 'swapped') finishSwap(bits);
+  }
+
+  // Bob adjusts his qubit by the result (X and Z as needed), and Alice and Bob are a perfect
+  // pair: then Bob gives the exit code, a random four bits.
+  function finishSwap(bits) {
+    const story = G.level.swapStory;
+    G.swapState = 'done';
+    const [a, b] = story.friends.map((id) => G.qIndex[id]);
+    let pr = pairOf(G.q, a, b);
+    if (pr && pr.zz < 0) {
+      const res = Q.apply('x', [b]);
+      if (res.ok) applySnapshot(res.state);
+      pr = pairOf(G.q, a, b);
+    }
+    if (pr && pr.xx < 0) {
+      const res = Q.apply('z', [b]);
+      if (res.ok) applySnapshot(res.state);
+    }
+    let code = '0000';
+    while (code === '0000') code = Array.from({ length: 4 }, () => (Math.random() < 0.5 ? '1' : '0')).join('');
+    G.exitCode = code;
+    const lines = story.finale.map((l) => l.text.replace('{code}', code));
+    const who = story.finale.map((l) => l.who);
+    const box = (G.room.intercoms || []).find((i) => i.id === story.finaleFrom);
+    G.intercom = null;
+    setTimeout(() => {
+      if (G.swapState !== 'done') return;
+      speak(box, lines, () => {}, who);
+      if (G.door) G.door.key = code; // the lock now takes it
+    }, 1200);
+    panel.log(`Measured ${bits}. Bob adjusts his qubit, and Alice and Bob are perfectly entangled.`, 'quantum');
+  }
+
   async function applyOp(i) {
     const term = G.terminal || G.passive;
     if (term && term.ops[i]) clearIntercom(); // using a terminal clears the Professor's bubble
@@ -9345,6 +9659,10 @@ function startGame() {
     const op = term.ops[i];
     if (op.needsCanister && !carrying()) {
       ui.setTerminalStatus('That gate acts on the canister qubit. Bring the canister here first.', 'bad');
+      return;
+    }
+    if (COMPOSITE[op.gate] || op.q.some((id) => id[0] === '@')) {
+      await applyComposite(term, op);
       return;
     }
     if (op.gate === 'measure') {
@@ -9534,6 +9852,7 @@ function startGame() {
       if (p.exposure >= TORCH.dwell) ready.push(p);
     }
     if (ready.length) observe(ready, 'torch');
+    updateDockLook(dt, hand, t.angle, t.active);
   }
 
   // -- the exit -----------------------------------------------------------------
@@ -9705,6 +10024,10 @@ function startGame() {
     };
     for (const t of room.terminals) if (!t.broken && !(t.wreck > 0) && !t.used) offer(t.box && G.flags.opened ? 'cat' : 'terminal', t, t.x, t.y, 26); // nobody can use a broken one
     for (const n of room.npcs) offer('npc', n, n.x, n.y, 34);
+    if (G.dock) {
+      G.dock.near = false;
+      offer('dock', G.dock, G.dock.x, G.dock.y, 34);
+    }
     for (const p of room.portals) offer('portal', p, p.x, p.y, 22);
     const d = room.door;
     if (d && d.key && !d.unlocked) {
@@ -9716,7 +10039,49 @@ function startGame() {
     return best;
   }
 
+  function pickUpCargo() {
+    if (!G.cargo || !G.cargo.length || carriedCargo()) return;
+    const pl = G.player;
+    const cx = pl.x + PLAYER.w / 2;
+    const feet = pl.y + PLAYER.h;
+    const c = G.cargo.find((k) => !k.carried && k.slot === null && Math.abs(cx - k.x) < 16 && Math.abs(feet - k.y) < 8);
+    if (!c) return;
+    c.carried = true;
+    audio.play('gate');
+    say(`You picked up a canister: ${c.q}. You can carry one at a time.`, 'info');
+    updateHud();
+  }
+
+  // The dock: Enter puts the canister you carry in a free slot, or takes the last one back out.
+  function useDock() {
+    const d = G.dock;
+    const c = carriedCargo();
+    if (c) {
+      const free = d.slots.indexOf(null);
+      if (free < 0) {
+        say('Both slots of the dock are full. Take one out first (Enter, with empty hands).', 'bad');
+        return;
+      }
+      c.carried = false;
+      c.slot = free;
+      d.slots[free] = c;
+      audio.play('unlock');
+      say(`Canister ${c.q} docked in slot ${free + 1}.`, 'good');
+    } else {
+      const at = d.slots[1] ? 1 : d.slots[0] ? 0 : -1;
+      if (at < 0) return;
+      const k = d.slots[at];
+      d.slots[at] = null;
+      k.slot = null;
+      k.carried = true;
+      audio.play('gate');
+      say(`You took canister ${k.q} back out of the dock.`, 'info');
+    }
+    updateHud();
+  }
+
   function pickUps() {
+    pickUpCargo();
     const pl = G.player;
     const cx = pl.x + PLAYER.w / 2;
     const feet = pl.y + PLAYER.h;
@@ -9833,7 +10198,7 @@ function startGame() {
     for (const light of G.room.lights || []) {
       const b = light.blink;
       if (!b) continue;
-      light.clock = ((light.clock || 0) + dt) % (b.on + b.off);
+      light.clock = ((light.clock === undefined ? b.phase || 0 : light.clock) + dt) % (b.on + b.off);
       const t = light.clock;
       light.off = t >= b.on;
       light.warn = light.off && t >= b.on + b.off - b.warn; // about to come back on
@@ -9848,6 +10213,24 @@ function startGame() {
     const certain = certainRects(room);
     // A carried canister in superposition, under a light that is on, is measured too (with
     // anything entangled with it): `measuresCanister` on the light.
+    const k = carriedCargo();
+    if (k && G.q.definite[k.qi] === null) {
+      const pl = G.player;
+      const r = { x: pl.x, y: pl.y, w: PLAYER.w, h: PLAYER.h };
+      const light = room.lights.find((l) => l.measuresCanister && l.poly && rectInLight(r, l.poly));
+      k.lightExposure = light ? (k.lightExposure || 0) + dt : 0;
+      if (light && k.lightExposure >= (light.dwell || LIGHT_KINDS[light.kind].dwell)) {
+        k.lightExposure = 0;
+        G.stats.lightHits = (G.stats.lightHits || 0) + 1;
+        const before = G.q;
+        const res = Q.measure([k.qi], false, 'light');
+        if (res.ok) {
+          applySnapshot(res.state);
+          reportCollapse(before, res.state, res.measured);
+          say(`The light measured canister ${k.q}: it collapsed, and its entanglement is gone.`, 'bad', true);
+        }
+      }
+    }
     const c = G.canister;
     if (c && c.carried && G.q.definite[c.qi] === null && !c.pending) {
       const pl = G.player;
@@ -10211,19 +10594,29 @@ function startGame() {
     return G.room.intercoms.find((i) => Math.abs(cx - i.x) < (i.person ? 46 : 16) && Math.abs(feet - i.y) < 6) || null;
   }
 
+  // Who is speaking a line: a person in the room (a level's `people`, by id: the line's own `who`,
+  // or the intercom's `person`), or the Professor (on the intercom, or in the room).
+  function speakerName(ic) {
+    const id = (ic.who && ic.who[ic.index]) || (typeof ic.box.person === 'string' ? ic.box.person : null);
+    const person = id && (G.level.people || []).find((p) => p.id === id);
+    return person ? person.name : 'Professor';
+  }
+
   function sayIntercom() {
     const ic = G.intercom;
     const line = ic.lines[ic.index];
-    panel.log(`Professor: ${line}`, 'info');
-    ui.announce(`The Professor${G.level.professor ? '' : ', on the intercom'}: ${line.replace(/R_y/g, 'R y')}`);
+    const name = speakerName(ic);
+    panel.log(`${name}: ${line}`, 'info');
+    const how = name !== 'Professor' || G.level.professor ? '' : ', on the intercom';
+    ui.announce(`${name === 'Professor' ? 'The Professor' : name}${how}: ${line.replace(/R_y/g, 'R y')}`);
     // `gives: { at, item: 'canister' }`: he hands something over as he says line `at`.
     const g = ic.box.gives;
     if (g && ic.index === g.at && g.item === 'canister') giveCanister();
   }
 
-  function speak(box, lines, done) {
+  function speak(box, lines, done, who) {
     if (!box || !lines || !lines.length) return;
-    G.intercom = { box, lines, index: 0, t: 0, done };
+    G.intercom = { box, lines, index: 0, t: 0, done, who };
     box.heard = true;
     audio.play('radio');
     sayIntercom();
@@ -10312,7 +10705,8 @@ function startGame() {
     const cx = pl.x + PLAYER.w / 2;
     const feet = pl.y + PLAYER.h;
     for (const i of room.intercoms) {
-      if (i.heard || !G.dev.autoHints || i.manual) continue; // only with Automatic Hints on; otherwise H asks (`manual`: only ever asked)
+      // Only with Automatic Hints on (otherwise H asks), or always (`always`); `manual`: only ever asked.
+      if (i.heard || (!G.dev.autoHints && !i.always) || i.manual) continue;
       const [x0, x1] = i.zone || [i.x - 60, i.x + 60];
       if (cx >= x0 && cx <= x1 && Math.abs(feet - i.y) < 6) {
         // Another intercom's bubble still up (an old "That was lucky!", say) gives way to this
@@ -11116,6 +11510,7 @@ function startGame() {
       sure: !!(G.beast && G.beast.deterministic),
       sequence: G.bonusDone,
       noLuck: s.chance === 0,
+      dark: !s.lightHits,
       rider: !!s.rode,
     };
     const earned = starsOf(level).map((star) => ({ key: star.key, got: got[star.key], text: star.text }));
@@ -11468,6 +11863,11 @@ function startGame() {
     if (hit.type === 'portal') return `Press <b>E</b> to go through the door marked ${esc(hit.obj.label)}.`;
     if (hit.type === 'lock') return 'Press <b>Enter</b> to try the lock.';
     if (hit.type === 'cat') return 'Press <b>E</b> to pet the cat.';
+    if (hit.type === 'dock') {
+      const d = hit.obj;
+      if (carriedCargo()) return d.slots.includes(null) ? 'Press <b>Enter</b> to put your canister in the dock.' : 'The dock is full.';
+      return d.slots.some(Boolean) ? 'Press <b>Enter</b> to take a canister back out of the dock.' : 'The dock is empty: bring a canister here.';
+    }
     const term = hit.obj;
     if (term.port && !carrying()) {
       return term.box ? 'The box has a canister port. You need the canister.' : `${esc(term.id)}: a dead terminal with a working canister port. You need the canister.`;
@@ -11508,7 +11908,8 @@ function startGame() {
         return;
       }
       if (near && near.person && !G.passive) {
-        ui.setPrompt('Press <b>H</b> or <b>Enter</b> to talk to the Professor.');
+        const person = typeof near.person === 'string' && (G.level.people || []).find((p) => p.id === near.person);
+        ui.setPrompt(`Press <b>H</b> or <b>Enter</b> to talk to ${person ? esc(person.name) : 'the Professor'}.`);
         return;
       }
       if (near && !G.passive) {
@@ -11541,6 +11942,7 @@ function startGame() {
     else if (ghost && G.level.torchOff) ui.setPrompt(`<b>${ghost.q}</b> is in superposition. Your flashlight is off, so you are not looking at it.${orAct}`);
     else if (ghost) ui.setPrompt(`<b>${ghost.q}</b> is in superposition. ${shineWords()} on a dotted outline to observe it (<b>I</b> / <b>K</b> tilt it${G.dev.mouseAim ? ', or aim with the mouse' : ''}).${orAct}`);
     else if (d && d.item && !d.open && G.player.x > d.x - 220) ui.setPrompt('The exit is locked, and this lock takes an ordinary key.');
+    else if (d && d.key && d.key.includes('?') && !d.unlocked && G.player.x > d.x - 220) ui.setPrompt('The exit is locked, and you do not know its code yet.');
     else if (d && d.key && !d.unlocked && G.player.x > d.x - 220) {
       const byHand = d.byHand || G.torch.battery === 'dead';
       ui.setPrompt(
@@ -11700,6 +12102,7 @@ function startGame() {
         enterRoom(hit.obj);
         return;
       } else if (hit.type === 'cat') petCat();
+      else if (hit.type === 'dock') useDock();
       if (G.mode !== 'play') return;
     }
     if (story().tick) story().tick(storyCtx(null), dt);
@@ -11744,7 +12147,7 @@ function startGame() {
   function tileItems() {
     if (!G.dev.canisterView || !G.q || !G.level || G.level.outdoor) return [];
     const items = [];
-    if (carrying()) items.push({ qi: G.canister.qi, kind: 'canister' });
+    if (carrying()) items.push({ qi: (G.canister && G.canister.carried ? G.canister : carriedCargo()).qi, kind: 'canister' });
     const term = terminalAtHand();
     const cat = G.level.qubits.findIndex((q) => q.role === 'box');
     if (term && term.box && cat >= 0) items.push({ qi: cat, kind: 'cat' });

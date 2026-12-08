@@ -500,14 +500,9 @@ export function createRenderer(canvas) {
         d.lines.forEach((line, i) => ctx.fillText(line, d.x, d.y + i * 32));
         ctx.restore();
       } else if (d.type === 'entrance') {
-        // The street door the player came in by: open, daylight beyond, until they walk away.
+        // The door the player came in by: shut (there is no going back out).
         const r = doorRect(d);
-        const open = G.player.x < d.x + 40 && !G.blackout;
-        if (open) {
-          ctx.fillStyle = '#cfe2ff';
-          ctx.fillRect(r.x, r.y, r.w, r.h);
-        }
-        drawDoorLeaf(r, open, '#44597f');
+        drawDoorLeaf(r, false, '#44597f');
         ctx.fillStyle = '#2b3954';
         ctx.fillRect(r.x - 6, r.y - 8, r.w + 12, 8);
       } else if (d.type === 'candle') {

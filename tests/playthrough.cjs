@@ -2140,6 +2140,7 @@ async function main() {
     bot.key('ArrowRight', true);
     await bot.until(() => !g.titleCard, 1000, 'the title card to go');
     bot.key('ArrowRight', false);
+    await bot.walkTo(80); // in from the door to Bob
     await bot.until(() => /Are you trying to reach the roof/.test(said()), 3000, 'Bob to speak when you meet him');
     for (const re of [/We’re trying to get entangled/, /use the station in the middle/]) {
       await bot.tap('KeyH');

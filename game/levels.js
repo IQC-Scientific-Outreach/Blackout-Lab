@@ -612,7 +612,7 @@ export const STORY_LEVELS = [
       { id: 'C', init: '0', role: 'platform' },
       { id: 'D', init: '0', role: 'door' },
     ],
-    spawn: { x: 32, y: 470 },
+    spawn: { x: 16, y: 470 },
     solids: [
       { kind: 'ground', x: 0, y: 470, w: 960, h: 70 }, // the lobby floor: a missed jump lands here
       { kind: 'stand', x: 716, y: 170, w: 244, h: 14 }, // the landing by the stair door, top right
@@ -654,7 +654,7 @@ export const STORY_LEVELS = [
     },
     door: { x: 925, y: 170, key: '1', lock: ['D'] },
     decor: [
-      { type: 'entrance', x: 32, y: 470 },
+      { type: 'entrance', x: 24, y: 470 },
       { type: 'sign', x: 852, y: 60, lines: ['STAIRS'] },
     ],
     shortest: 4, // X on A; X on B and SWAP; X on the lock lamp
@@ -681,7 +681,7 @@ export const STORY_LEVELS = [
       { id: 'B', init: '0', role: 'platform' },
       { id: 'C', init: '1', role: 'platform' },
     ],
-    spawn: { x: 20, y: 440 },
+    spawn: { x: 16, y: 440 },
     solids: [
       { kind: 'ground', x: 0, y: 440, w: 170, h: 100 },
       { kind: 'ground', x: 170, y: 530, w: 160, h: 10 }, // the only floor: under A, for another try
@@ -703,7 +703,7 @@ export const STORY_LEVELS = [
     intercoms: [
       {
         id: 'I1',
-        x: 50,
+        x: 58,
         y: 440,
         zone: [0, 170],
         lines: ['Uh-oh, these platforms are in a quantum superposition. Take the flashlight to measure them and collapse to one state or the other.'],
@@ -731,7 +731,7 @@ export const STORY_LEVELS = [
       },
     ],
     door: { x: 925, y: 215, key: null, lock: [] },
-    decor: [{ type: 'sign', x: 862, y: 92, lines: ['STAIRS'] }],
+    decor: [{ type: 'entrance', x: 24, y: 440 }, { type: 'sign', x: 862, y: 92, lines: ['STAIRS'] }],
     shortest: 2,
     goal: 'Cross the three platforms to the stairs.',
     concept:
@@ -754,6 +754,7 @@ export const STORY_LEVELS = [
       { id: 'D', init: '0', role: 'platform' },
     ],
     spawn: { x: 16, y: 440 },
+    decor: [{ type: 'entrance', x: 24, y: 440 }], // the door you came in by (it stays shut)
     solids: [
       { kind: 'ground', x: 0, y: 440, w: 130, h: 100 },
       { kind: 'stand', x: 378, y: 330, w: 85, h: 14 },
@@ -777,7 +778,7 @@ export const STORY_LEVELS = [
     intercoms: [
       {
         id: 'I1',
-        x: 40,
+        x: 58,
         y: 440,
         zone: [0, 130],
         lines: ['These two qubits are both in superposition, but something seems a little different about them. Try using the terminal to see what the Hadamard does to each.'],
@@ -830,6 +831,7 @@ export const STORY_LEVELS = [
       { id: 'D', init: '0', role: 'platform' },
     ],
     spawn: { x: 16, y: 480 },
+    decor: [{ type: 'entrance', x: 24, y: 480 }], // the door you came in by (it stays shut)
     solids: [
       { kind: 'ground', x: 0, y: 480, w: 140, h: 60 },
       { kind: 'stand', x: 270, y: 340, w: 140, h: 14 }, // T2's platform
@@ -859,7 +861,7 @@ export const STORY_LEVELS = [
     intercoms: [
       {
         id: 'I1',
-        x: 40,
+        x: 58,
         y: 480,
         zone: [0, 140],
         lines: ['There’s more than just a 50/50 superposition to worry about. These platforms use the R_y operation, and you’ll need 8 of them if you want to be sure you’ve changed the platform.'],
@@ -913,7 +915,7 @@ export const STORY_LEVELS = [
       { id: 'L2', init: '0', role: 'door' },
       { id: 'L3', init: '0', role: 'door' },
     ],
-    spawn: { x: 20, y: 480 },
+    spawn: { x: 16, y: 480 },
     solids: [
       { kind: 'ground', x: 0, y: 480, w: 150, h: 60 }, // the entrance
       { kind: 'stand', x: 0, y: 120, w: 430, h: 14 }, // the exit ledge, right above the entrance
@@ -955,7 +957,7 @@ export const STORY_LEVELS = [
     intercoms: [
       {
         id: 'I1',
-        x: 62, // close enough to the spawn point for H to reach it from there
+        x: 58, // close enough to the spawn point for H to reach it from there
         y: 480,
         zone: [45, 150], // a few steps in, where the flashlight gives out
         lines: [
@@ -968,7 +970,7 @@ export const STORY_LEVELS = [
       { id: 'I4', x: 340, y: 120, zone: [240, 430], lines: ['One more lock to get through. Use the terminal to flip the bits to match the key pattern ‘101’.'] },
     ],
     door: { x: 170, y: 120, key: '101', lock: ['L1', 'L2', 'L3'] },
-    decor: [{ type: 'entrance', x: 32, y: 480 }],
+    decor: [{ type: 'entrance', x: 24, y: 480 }],
     windows: { y: 175, xs: [320, 600] }, // below the top ledges
     // D has to be looked at (the flashlight, then X if it came up 1), so the level cannot be
     // solved without luck. Stars: the exit, no falls, and the fewest gates, 13 or fewer, however
@@ -1056,7 +1058,7 @@ export const STORY_LEVELS = [
     ],
     door: { x: 925, y: 200, key: '011', lock: ['L1', 'L2', 'L3'] },
     decor: [
-      { type: 'entrance', x: 32, y: 450 },
+      { type: 'entrance', x: 24, y: 450 },
       { type: 'candle', x: 88, y: 400 }, // the Professor's light
     ],
     // At the exit, before the end screen (the clock already stopped).
@@ -1085,6 +1087,7 @@ export const STORY_LEVELS = [
       { id: 'D', init: '0', role: 'platform' },
     ],
     spawn: { x: 16, y: 490 },
+    decor: [{ type: 'entrance', x: 24, y: 490 }], // the door you came in by (it stays shut)
     // Steps of 60 px up, left to right: each platform raised is the next step. Lowered, each one
     // leaves the next step out of reach (but never traps you: you can always get back up).
     solids: [
@@ -1106,7 +1109,7 @@ export const STORY_LEVELS = [
       { id: 'T2', x: 500, y: 310, ops: [{ gate: 'h', q: ['C'] }, { gate: 'cx', q: ['C', 'D'] }] },
     ],
     intercoms: [
-      { id: 'I1', x: 65, y: 490, zone: [0, 140], lines: ['Platforms can control each other too! Use the controlled gates to lift both of these platforms up.'] },
+      { id: 'I1', x: 58, y: 490, zone: [0, 140], lines: ['Platforms can control each other too! Use the controlled gates to lift both of these platforms up.'] },
       { id: 'I2', x: 435, y: 310, zone: [405, 545], lines: ['Uh-oh, we can only get a superposition here. What happens when we use a control from a superposition state?'] },
       {
         id: 'I3',
@@ -1213,7 +1216,7 @@ export const STORY_LEVELS = [
       { id: 'L3', init: '0', role: 'door' },
       { id: 'L4', init: '0', role: 'door' },
     ],
-    spawn: { x: 120, y: 470 },
+    spawn: { x: 16, y: 470 },
     solids: [
       { kind: 'ground', x: 0, y: 470, w: 230, h: 70 }, // Bob's floor
       { kind: 'stand', x: 240, y: 380, w: 60, h: 14 }, // a step up to the door
@@ -1288,7 +1291,7 @@ export const STORY_LEVELS = [
       ],
     },
     door: { x: 150, y: 290, key: '????', lock: ['L1', 'L2', 'L3', 'L4'] }, // the key: Bob's code, once he gives it
-    decor: [],
+    decor: [{ type: 'entrance', x: 24, y: 470 }], // the door you came in by (it stays shut)
     darkStar: 'Out of the light (no collapses)',
     shortest: 0,
     goal: 'Help Alice and Bob get entangled, and Bob will give you the code for the door above him.',
@@ -1306,11 +1309,12 @@ export const STORY_LEVELS = [
     title: ['LEVEL NINE', 'LIGHTS OUT'],
     story: true,
     intercoms: [
-      { id: 'I1', x: 55, y: 495, zone: [0, 110], lines: ['Uh-oh, the flashlight went out again. Get the platforms to exactly the right places to make it to the top.'] },
+      { id: 'I1', x: 58, y: 495, zone: [0, 110], lines: ['Uh-oh, the flashlight went out again. Get the platforms to exactly the right places to make it to the top.'] },
       { id: 'I3', x: 685, y: 275, zone: [665, 775], lines: ['This entangled state is risky. Control and Hadamard gates create entanglement, can they undo it too?'] },
       { id: 'I4', x: 412, y: 110, zone: [380, 440], lines: ['Almost there! Just one more lock to crack.'] },
     ],
-    decor: [{ type: 'plate', x: 236, y: 56, text: 'TO ROOF' }],
+    spawn: { x: 16, y: 495 },
+    decor: [{ type: 'entrance', x: 24, y: 495 }, { type: 'plate', x: 236, y: 56, text: 'TO ROOF' }],
   },
 ];
 

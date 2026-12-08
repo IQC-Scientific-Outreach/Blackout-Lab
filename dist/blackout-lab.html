@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-BI8EBrvW4v1OSO1AFUy1/iswKFUB1fBw+pEQhWMIpOQ='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-ZDAhcWeAWMCYPB7K1I6wDDYR8TQXr1VWfFS87x/Dax0='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -10052,7 +10052,7 @@ function startGame() {
     updateHud();
   }
 
-  // The dock: Enter puts the canister you carry in a free slot, or takes the last one back out.
+  // The dock: Enter puts the canister you carry in a free slot, or takes back the one you stand nearer to.
   function useDock() {
     const d = G.dock;
     const c = carriedCargo();
@@ -10068,8 +10068,11 @@ function startGame() {
       audio.play('unlock');
       say(`Canister ${c.q} docked in slot ${free + 1}.`, 'good');
     } else {
-      const at = d.slots[1] ? 1 : d.slots[0] ? 0 : -1;
-      if (at < 0) return;
+      // The one nearer to you (slot 1 on the left, slot 2 on the right), if both are full.
+      const cx = G.player.x + PLAYER.w / 2;
+      const full = [0, 1].filter((k) => d.slots[k]);
+      if (!full.length) return;
+      const at = full.reduce((best, k) => (Math.abs(cx - (d.x + (k ? 14 : -14))) < Math.abs(cx - (d.x + (best ? 14 : -14))) ? k : best));
       const k = d.slots[at];
       d.slots[at] = null;
       k.slot = null;

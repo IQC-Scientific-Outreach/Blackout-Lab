@@ -1598,7 +1598,7 @@ export function startGame() {
     updateHud();
   }
 
-  // The dock: Enter puts the canister you carry in a free slot, or takes the last one back out.
+  // The dock: Enter puts the canister you carry in a free slot, or takes back the one you stand nearer to.
   function useDock() {
     const d = G.dock;
     const c = carriedCargo();
@@ -1614,8 +1614,11 @@ export function startGame() {
       audio.play('unlock');
       say(`Canister ${c.q} docked in slot ${free + 1}.`, 'good');
     } else {
-      const at = d.slots[1] ? 1 : d.slots[0] ? 0 : -1;
-      if (at < 0) return;
+      // The one nearer to you (slot 1 on the left, slot 2 on the right), if both are full.
+      const cx = G.player.x + PLAYER.w / 2;
+      const full = [0, 1].filter((k) => d.slots[k]);
+      if (!full.length) return;
+      const at = full.reduce((best, k) => (Math.abs(cx - (d.x + (k ? 14 : -14))) < Math.abs(cx - (d.x + (best ? 14 : -14))) ? k : best));
       const k = d.slots[at];
       d.slots[at] = null;
       k.slot = null;

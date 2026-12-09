@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-lHyPFp4N9u2AvLbZqkWZBJUF9Jd4O+wlmRwbDmCAESo='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-Lvw8cK6x3mf+FsdUcWmxlBxLR4SUrjOGL9XS1gLf3TA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -2197,7 +2197,7 @@ const STORY_LEVELS = [
       { id: 'A', init: '+', role: 'platform' },
       { id: 'P', init: '0', role: 'player' },
     ],
-    spawn: { x: 30, y: 250 },
+    spawn: { x: 16, y: 250 },
     // Two identical paths, the lower one 160 px under the upper one.
     solids: [
       { kind: 'stand', x: 0, y: 250, w: 150, h: 14 }, // the way in, level with raised A
@@ -2220,14 +2220,14 @@ const STORY_LEVELS = [
     intercoms: [
       {
         id: 'I1',
-        x: 80,
+        x: 58,
         y: 250,
         zone: [0, 150],
         lines: ['The air is getting strange this close to the roof. You might have a hard time keeping track of yourself here.'],
       },
     ],
     door: { x: 925, y: 250, key: null, lock: [] },
-    decor: [{ type: 'entrance', x: 30, y: 250 }],
+    decor: [{ type: 'entrance', x: 24, y: 250 }], // the door you came in by (it stays shut)
     shortest: 0,
     goal: 'Step onto the platform, then make your way to the exit on the upper path.',
     concept:

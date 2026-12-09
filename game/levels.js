@@ -1395,7 +1395,7 @@ export const STORY_LEVELS = [
       { id: 'A', init: '+', role: 'platform' },
       { id: 'P', init: '0', role: 'player' },
     ],
-    spawn: { x: 30, y: 250 },
+    spawn: { x: 16, y: 250 },
     // Two identical paths, the lower one 160 px under the upper one.
     solids: [
       { kind: 'stand', x: 0, y: 250, w: 150, h: 14 }, // the way in, level with raised A
@@ -1418,14 +1418,14 @@ export const STORY_LEVELS = [
     intercoms: [
       {
         id: 'I1',
-        x: 80,
+        x: 58,
         y: 250,
         zone: [0, 150],
         lines: ['The air is getting strange this close to the roof. You might have a hard time keeping track of yourself here.'],
       },
     ],
     door: { x: 925, y: 250, key: null, lock: [] },
-    decor: [{ type: 'entrance', x: 30, y: 250 }],
+    decor: [{ type: 'entrance', x: 24, y: 250 }], // the door you came in by (it stays shut)
     shortest: 0,
     goal: 'Step onto the platform, then make your way to the exit on the upper path.',
     concept:

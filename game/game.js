@@ -2358,6 +2358,8 @@ export function startGame() {
       if (ev.sets) box.lines = ev.sets;
       G.intercom = null;
       speak(box, ev.lines);
+      // A one-line reaction ("That was lucky!") does not hold the player with Lock In to Text.
+      if (G.intercom && ev.lines.length === 1) G.intercom.reaction = true;
     }
   }
 
@@ -2378,7 +2380,9 @@ export function startGame() {
     // which H calls as usual, nor for one that says its lines in turn, where H means the next).
     const last = G.lastLine;
     const at = intercomNear();
-    if (last && G.t - last.at < REPEAT_SECONDS && !last.box.sequence && (!at || at === last.box)) {
+    // Not with Lock In to Text: every line already waits to be read, and a repeat would lock the
+    // player again (keys mashed to close one could keep reopening it).
+    if (!G.dev.lockText && last && G.t - last.at < REPEAT_SECONDS && !last.box.sequence && (!at || at === last.box)) {
       G.lastLine = null;
       speak(last.box, [last.text], null, last.who ? [last.who] : undefined);
       return;
@@ -2814,7 +2818,7 @@ export function startGame() {
       if (b.step === 'walk') {
         // Walking to the generator, as on the terrace: Space jumps (over the box, say), and
         // nothing skips the scene.
-        if (G.dev.lockText && G.intercom) {
+        if (G.dev.lockText && G.intercom && !G.intercom.reaction) {
           lockedText(dt); // Lock In to Text: the player waits on the Professor
           G.torch.active = false;
           return;
@@ -3732,6 +3736,23 @@ export function startGame() {
     const ic = G.intercom;
     ic.t += dt;
     G.torch.active = false; // nothing is measured while the floor waits
+    // At a terminal, its number keys and Enter still apply a gate, at once: using a terminal
+    // closes the bubble, as it always has.
+    const term = G.passive;
+    if (term) {
+      for (let k = 1; k <= 9; k += 1) {
+        if (input.take(`op${k}`) && term.ops[k - 1]) {
+          input.takeAny();
+          applyOp(k - 1);
+          return;
+        }
+      }
+      if (input.take('apply')) {
+        input.takeAny();
+        applyOp(term.quick ? 0 : G.sel);
+        return;
+      }
+    }
     const any = input.takeAny();
     input.clearPresses(); // nothing else acts while locked
     if (!any || ic.t < LOCK_READ) return;
@@ -3827,7 +3848,7 @@ export function startGame() {
       restartFloor();
       return;
     }
-    if (G.dev.lockText && G.intercom) {
+    if (G.dev.lockText && G.intercom && !G.intercom.reaction) {
       if (input.take('describe')) describeSurroundings(); // T still describes
       lockedText(dt);
       if (G.level.story) updateBlackout(dt); // the blackout's falling cables carry on (it is only scenery)

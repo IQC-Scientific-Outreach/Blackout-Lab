@@ -3562,7 +3562,7 @@ export function createRenderer(canvas) {
     ctx.lineTo(close.x + 5, close.y + close.h - 5);
     ctx.stroke();
     // Lock In to Text (developer option): any key, once the line has been up 1 s.
-    const locked = G.dev && G.dev.lockText;
+    const locked = G.dev && G.dev.lockText && !ic.reaction; // a one-line reaction does not lock
     const more = ic.index < ic.lines.length - 1;
     if (locked ? ic.t >= 1 : more) {
       ctx.textAlign = 'right';

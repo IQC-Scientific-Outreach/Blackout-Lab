@@ -295,7 +295,7 @@ async function main() {
   // Each level shows its stars (none earned yet) and the title shows the total.
   // A locked story level shows a lock instead (it opens once the level before it is cleared).
   const locked = await page.$$eval('#title-floors button.locked', (els) => els.map((el) => [el.dataset.floor, el.disabled, !!el.querySelector('.floor-lock')]));
-  if (JSON.stringify(locked) !== JSON.stringify([['16', true, true], ['17', true, true], ['18', true, true], ['19', true, true], ['20', true, true], ['21', true, true], ['22', true, true], ['23', true, true], ['24', true, true], ['14', true, true]])) throw new Error(`story levels 1 to 9 and the finale should start locked, showing a lock: ${JSON.stringify(locked)}`);
+  if (JSON.stringify(locked) !== JSON.stringify([['16', true, true], ['17', true, true], ['18', true, true], ['19', true, true], ['20', true, true], ['21', true, true], ['22', true, true], ['23', true, true], ['24', true, true], ['25', true, true], ['14', true, true]])) throw new Error(`story levels 1 to 10 and the finale should start locked, showing a lock: ${JSON.stringify(locked)}`);
   const shown = await page.$$eval('#title-floors button:not(.locked)', (els) => els.map((el) => { const all = el.querySelector('.floor-stars'); const off = all.querySelector('.off'); return all.textContent.length > 0 && !!off && off.textContent.length === all.textContent.length; }));
   if (!shown.length || !shown.every(Boolean)) throw new Error('every level should show its stars, all blank to start');
   if (!/^★ 0 of \d+ stars$/.test((await page.textContent('#star-total')).trim())) throw new Error(`the title should show the star total: ${await page.textContent('#star-total')}`);
@@ -1594,7 +1594,7 @@ async function main() {
       cleared.push(how);
       await bot.until(() => pl.onGround, 2000, 'land');
     }
-    out.push(`the bubble cleared with X, ${cleared.join(', ')}`);
+    out.push(`the bubble cleared with ${cleared.join(', ')}`);
     // Right in front of the box, Enter calls him too, and Enter again clears him.
     await bot.walkTo(g.room.intercoms[0].x);
     await bot.tap('Enter');
@@ -1773,14 +1773,83 @@ async function main() {
   if (oneStars !== '2 of 2 stars') throw new Error(`a clean run of story level 1 earns both stars: ${oneStars}`);
   report.push(`story level 1: ${oneStars}`);
 
-  // Story mode, Level 2: Phase. "Next level" from Level 1. Solved with no luck at all: H on A and
-  // on B (|+> to 0, |-> to 1), H then X on C, and H, Z, H on D, with real jumps between.
+  // Story mode, Level 2: Measurement. "Next level" from Level 1. The emergency light over A
+  // measures it by itself: H at T1, and let the light look, until A comes up raised. Then B, C, D
+  // from 0 0 0 to 0 1 1 with only H on B and two SWAPs: H and a look (the flashlight) until B is
+  // 1, pass it down the line, and again.
   if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 1 should lead on to Level 2');
   await page.click('#btn-next');
   await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 17);
   await step('story level 2', async () => {
     const g = bot.G();
-    g.dev.autoHints = true; // Level 2 with Automatic Hints on: each area's intercom speaks on arrival
+    g.dev.autoHints = true;
+    const said = () => (g.intercom ? g.intercom.lines[g.intercom.index] : '');
+    const out = [];
+    await new Promise((r) => setTimeout(r, 300));
+    bot.key('ArrowRight', true);
+    await bot.until(() => !g.titleCard, 1000, 'the title card to go');
+    bot.key('ArrowRight', false);
+    await bot.until(() => /Those might collapse a superposition too/.test(said()), 3000, 'the first intercom');
+    await bot.hush();
+    let tries = 0;
+    while (bot.platform('A').state !== 1) {
+      await bot.terminal('T1', [1]);
+      tries += 1;
+      await bot.until(() => bot.platform('A').state !== null, 6000, 'the light to measure A');
+      const last = g.q.ops[g.q.ops.length - 1];
+      if (!last || last.by !== 'light') throw new Error(`the emergency light should measure A: ${JSON.stringify(last)}`);
+      if (tries > 15) throw new Error('A never came up raised');
+    }
+    out.push(`the light measured A, raised after ${tries} H`);
+    await bot.settle('A');
+    await bot.hop(bot.slab('A'));
+    await bot.hop(bot.solid(1));
+    await bot.until(() => /you don’t have any X gates/.test(said()), 3000, 'the intercom by T2');
+    await bot.hush();
+    const oneOnB = async () => {
+      let n = 0;
+      while (bot.platform('B').state !== 1) {
+        await bot.terminal('T2', [1]);
+        n += 1;
+        await bot.observe('B');
+        if (n > 15) throw new Error('B never came up raised');
+      }
+      await bot.settle('B');
+      return n;
+    };
+    const swap = async (pick, a, b) => {
+      await bot.terminal('T2', [pick]);
+      await bot.settle(a);
+      await bot.settle(b);
+    };
+    const n1 = await oneOnB();
+    await swap(2, 'B', 'C');
+    await swap(3, 'C', 'D');
+    const n2 = await oneOnB();
+    await swap(2, 'B', 'C');
+    const got = ['B', 'C', 'D'].map((q) => bot.platform(q).state).join('');
+    if (got !== '011') throw new Error(`B C D should read 0 1 1: ${got}`);
+    out.push(`B, C, D set to 0 1 1 (B raised after ${n1} and ${n2} H)`);
+    await bot.hop(bot.slab('B'));
+    await bot.hop(bot.slab('C'));
+    await bot.hop(bot.slab('D'));
+    await bot.hop(bot.solid(2));
+    await bot.exit();
+    g.dev.autoHints = false;
+    return `story level 2: ${out.join('; ')}`;
+  });
+  const measStars = await page.getAttribute('#complete-stars', 'aria-label');
+  if (measStars !== '2 of 2 stars') throw new Error(`a clean run of story level 2 earns both stars: ${measStars}`);
+  report.push(`story level 2: ${measStars}`);
+
+  // Story mode, Level 3: Phase. "Next level" from Level 1. Solved with no luck at all: H on A and
+  // on B (|+> to 0, |-> to 1), H then X on C, and H, Z, H on D, with real jumps between.
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 2 should lead on to Level 3');
+  await page.click('#btn-next');
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 18);
+  await step('story level 3', async () => {
+    const g = bot.G();
+    g.dev.autoHints = true; // Level 3 with Automatic Hints on: each area's intercom speaks on arrival
     const said = () => (g.intercom ? g.intercom.lines[g.intercom.index] : '');
     const out = [];
     await new Promise((r) => setTimeout(r, 300));
@@ -1811,18 +1880,18 @@ async function main() {
     out.push('each intercom spoke on arrival, the last with its picture of the dials');
     await bot.exit();
     if (g.stats.chance !== 0) throw new Error(`nothing should have been left to chance: ${g.stats.chance}`);
-    return `story level 2: ${out.join('; ')}`;
+    return `story level 3: ${out.join('; ')}`;
   });
   const twoStars = await page.getAttribute('#complete-stars', 'aria-label');
-  if (twoStars !== '3 of 3 stars') throw new Error(`Level 2 solved with no luck and no falls earns all three stars: ${twoStars}`);
-  report.push(`story level 2: ${twoStars}`);
+  if (twoStars !== '3 of 3 stars') throw new Error(`Level 3 solved with no luck and no falls earns all three stars: ${twoStars}`);
+  report.push(`story level 3: ${twoStars}`);
   await page.evaluate(() => { window.blackoutLab.state.dev.autoHints = false; }); // back to the default
-  // Story mode, Level 3: Rotation. "Next level" from Level 2. Eight R_y on A; eight on B, then SWAP,
+  // Story mode, Level 4: Rotation. "Next level" from Level 3. Eight R_y on A; eight on B, then SWAP,
   // riding B across (Qubit Rider); eight on D quickly, before the light measures it.
-  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 2 should lead on to Level 3');
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 3 should lead on to Level 4');
   await page.click('#btn-next');
-  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 18);
-  await step('story level 3', async () => {
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 19);
+  await step('story level 4', async () => {
     const g = bot.G();
     g.dev.autoHints = true;
     const pl = g.player;
@@ -1868,19 +1937,19 @@ async function main() {
     await bot.exit();
     if (g.stats.chance !== 0) throw new Error(`nothing should have been left to chance: ${g.stats.chance}`);
     g.dev.autoHints = false;
-    return `story level 3: ${out.join('; ')}`;
+    return `story level 4: ${out.join('; ')}`;
   });
   const threeStars = await page.getAttribute('#complete-stars', 'aria-label');
-  if (threeStars !== '4 of 4 stars') throw new Error(`Level 3 with no falls, no luck and a ride earns all four stars: ${threeStars}`);
-  report.push(`story level 3: ${threeStars}`);
-  // Story mode, Level 4: Alone in the Dark (work in progress). "Next level" from Level 3. The
+  if (threeStars !== '4 of 4 stars') throw new Error(`Level 4 with no falls, no luck and a ride earns all four stars: ${threeStars}`);
+  report.push(`story level 4: ${threeStars}`);
+  // Story mode, Level 5: Alone in the Dark (work in progress). "Next level" from Level 4. The
   // flashlight flickers and dies a few steps in; H, Z, H raises A before the lamp under the exit ledge can
   // measure it; with no light, Z on C, SWAP, H on B, twice, raise B and C from |++>; the spare battery on the
   // far wall; look at D, X if it came up 1, then ride lowered D across in the SWAP to the exit.
-  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 3 should lead on to Level 4');
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 4 should lead on to Level 5');
   await page.click('#btn-next');
-  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 19);
-  await step('story level 4', async () => {
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 20);
+  await step('story level 5', async () => {
     const g = bot.G();
     const pl = g.player;
     const out = [];
@@ -1939,18 +2008,18 @@ async function main() {
     if (JSON.stringify(heard) !== JSON.stringify(want)) throw new Error(`each of the four intercoms (before each terminal) should have spoken: ${JSON.stringify(heard)}`);
     out.push('the intercom before each of the four terminals spoke');
     g.dev.autoHints = false;
-    return `story level 4: ${out.join('; ')}`;
+    return `story level 5: ${out.join('; ')}`;
   });
   const fourStars = await page.getAttribute('#complete-stars', 'aria-label');
-  if (fourStars !== '3 of 3 stars') throw new Error(`Level 4 with no falls in 13 gates or fewer earns all three stars: ${fourStars}`);
-  report.push(`story level 4: ${fourStars}`);
-  // Story mode, Level 5: Control. "Next level" from Level 4. The Professor, in person, hands over
+  if (fourStars !== '3 of 3 stars') throw new Error(`Level 5 with no falls in 13 gates or fewer earns all three stars: ${fourStars}`);
+  report.push(`story level 5: ${fourStars}`);
+  // Story mode, Level 6: Control. "Next level" from Level 5. The Professor, in person, hands over
   // the canister (Q, state 0); X on Q and CX Q to A; CZ and H on B; CX Q to L2 and L3 (011);
   // at the exit the clock stops and he says goodbye before the end screen.
-  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 4 should lead on to Level 5');
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 5 should lead on to Level 6');
   await page.click('#btn-next');
-  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 20);
-  await step('story level 5', async () => {
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 21);
+  await step('story level 6', async () => {
     const g = bot.G();
     const out = [];
     const said = () => (g.intercom ? g.intercom.lines[g.intercom.index] : '');
@@ -2006,17 +2075,17 @@ async function main() {
     await bot.until(() => g.mode === 'complete', 6000, 'the end screen');
     if (Math.abs(g.floorTime - clock) > 0.5) throw new Error(`the clock should stop at the exit: ${clock} then ${g.floorTime}`);
     out.push('at the exit the player went up the stairs (out of sight), the clock stopped, and the Professor said his goodbye before the end screen');
-    return `story level 5: ${out.join('; ')}`;
+    return `story level 6: ${out.join('; ')}`;
   });
   const fiveStars = await page.getAttribute('#complete-stars', 'aria-label');
-  if (fiveStars !== '4 of 4 stars') throw new Error(`Level 5 with no falls in the fewest gates (6), with Dr. Whiskers saved, earns all four stars: ${fiveStars}`);
-  report.push(`story level 5: ${fiveStars}`);
-  // Story mode, Level 6: Entanglement. X on A and CX A to B raise both; H on C and CX C to D
+  if (fiveStars !== '4 of 4 stars') throw new Error(`Level 6 with no falls in the fewest gates (6), with Dr. Whiskers saved, earns all four stars: ${fiveStars}`);
+  report.push(`story level 6: ${fiveStars}`);
+  // Story mode, Level 7: Entanglement. X on A and CX A to B raise both; H on C and CX C to D
   // entangle them, and one look settles both: |11> to cross, |00> to try again.
-  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 5 should lead on to Level 6');
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 6 should lead on to Level 7');
   await page.click('#btn-next');
-  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 21);
-  await step('story level 6', async () => {
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 22);
+  await step('story level 7', async () => {
     const g = bot.G();
     const out = [];
     await new Promise((r) => setTimeout(r, 300));
@@ -2052,17 +2121,17 @@ async function main() {
     await bot.hop(g.room.solids[2]);
     await bot.exit();
     if (g.stats.gates !== 2 + 2 * tries) throw new Error(`gates: ${g.stats.gates} for ${tries} tries`);
-    return `story level 6: ${out.join('; ')}; ${g.stats.gates} gates, none wasted`;
+    return `story level 7: ${out.join('; ')}; ${g.stats.gates} gates, none wasted`;
   });
   const sixStars = await page.getAttribute('#complete-stars', 'aria-label');
-  if (sixStars !== '3 of 3 stars') throw new Error(`Level 6 with no falls and no wasted gates earns all three stars: ${sixStars}`);
-  report.push(`story level 6: ${sixStars}`);
-  // Story mode, Level 7: Communication. Pick up the canister; over to T2 for H, back to T1 for Z while
+  if (sixStars !== '3 of 3 stars') throw new Error(`Level 7 with no falls and no wasted gates earns all three stars: ${sixStars}`);
+  report.push(`story level 7: ${sixStars}`);
+  // Story mode, Level 8: Communication. Pick up the canister; over to T2 for H, back to T1 for Z while
   // the blinking light is off, over again for H while it is off, back for CX: A raised with no luck.
-  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 6 should lead on to Level 7');
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 7 should lead on to Level 8');
   await page.click('#btn-next');
-  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 22);
-  await step('story level 7', async () => {
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 23);
+  await step('story level 8', async () => {
     const g = bot.G();
     const out = [];
     const light = g.room.lights[0];
@@ -2125,18 +2194,18 @@ async function main() {
     await bot.hop(g.room.solids[1]);
     await bot.exit();
     if (g.stats.chance !== 0) throw new Error(`nothing should have been left to chance: ${g.stats.chance}`);
-    return `story level 7: ${out.join('; ')}`;
+    return `story level 8: ${out.join('; ')}`;
   });
   const sevenStars = await page.getAttribute('#complete-stars', 'aria-label');
-  if (sevenStars !== '3 of 3 stars') throw new Error(`Level 7 with no falls and no luck earns all three stars: ${sevenStars}`);
-  report.push(`story level 7: ${sevenStars}`);
-  // Story mode, Level 8: Alice and Bob. Entanglement swapping: ENTANGLE Bob's qubit with your canister,
+  if (sevenStars !== '3 of 3 stars') throw new Error(`Level 8 with no falls and no luck earns all three stars: ${sevenStars}`);
+  report.push(`story level 8: ${sevenStars}`);
+  // Story mode, Level 9: Alice and Bob. Entanglement swapping: ENTANGLE Bob's qubit with your canister,
   // dock it in the middle (across a flickering light), ENTANGLE Alice's with her spare, dock it,
   // DISENTANGLE, look at the dock, and Bob gives the four-bit exit code.
-  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 7 should lead on to Level 8');
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 8 should lead on to Level 9');
   await page.click('#btn-next');
-  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 23);
-  await step('story level 8', async () => {
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 24);
+  await step('story level 9', async () => {
     const g = bot.G();
     const out = [];
     const said = () => (g.intercom ? g.intercom.lines[g.intercom.index] : '');
@@ -2237,17 +2306,17 @@ async function main() {
     if (!(await bot.unlockByHand())) throw new Error('the code should open the lock');
     await bot.exit();
     if (g.stats.lightHits) throw new Error(`the lights should never have caught a canister: ${g.stats.lightHits}`);
-    return `story level 8: ${out.join('; ')}`;
+    return `story level 9: ${out.join('; ')}`;
   });
   const eightStars = await page.getAttribute('#complete-stars', 'aria-label');
-  if (eightStars !== '3 of 3 stars') throw new Error(`Level 8 with no falls, out of the light, earns all three stars: ${eightStars}`);
-  report.push(`story level 8: ${eightStars}`);
-  // Story mode, Level 9: Lights Out, the original floor 7 with the Professor on intercoms: no
+  if (eightStars !== '3 of 3 stars') throw new Error(`Level 9 with no falls, out of the light, earns all three stars: ${eightStars}`);
+  report.push(`story level 9: ${eightStars}`);
+  // Story mode, Level 10: Lights Out, the original floor 7 with the Professor on intercoms: no
   // flashlight, every platform put in place with gates alone.
-  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 8 should lead on to Level 9');
+  if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 9 should lead on to Level 10');
   await page.click('#btn-next');
-  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 24);
-  await step('story level 9', async () => {
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.levelIndex === 25);
+  await step('story level 10', async () => {
     const g = bot.G();
     const said = () => (g.intercom ? g.intercom.lines[g.intercom.index] : '');
     g.dev.autoHints = true;
@@ -2283,14 +2352,14 @@ async function main() {
     await bot.exit();
     g.dev.autoHints = false;
     if (g.stats.gates !== 11) throw new Error(`11 gates: ${g.stats.gates}`);
-    return 'story level 9: the Professor at the start, by T3 and by T4; H, Z, H; H, X and H on E; CX, H, X; 1 0 1: 11 gates';
+    return 'story level 10: the Professor at the start, by T3 and by T4; H, Z, H; H, X and H on E; CX, H, X; 1 0 1: 11 gates';
     function G_bubbles(gg) {
       return gg.bubbles.some((b) => b.anchor === 'player');
     }
   });
   const nineStars = await page.getAttribute('#complete-stars', 'aria-label');
-  if (nineStars !== '3 of 3 stars') throw new Error(`Level 9 with no falls in 11 gates earns all three stars: ${nineStars}`);
-  report.push(`story level 9: ${nineStars}`);
+  if (nineStars !== '3 of 3 stars') throw new Error(`Level 10 with no falls in 11 gates earns all three stars: ${nineStars}`);
+  report.push(`story level 10: ${nineStars}`);
   // The finale: the beast on the roof, straight on from Level 9, with a story title card.
   if ((await page.textContent('#btn-next')).trim() !== 'Next level') throw new Error('Level 9 should lead on to the finale');
   await page.click('#btn-next');

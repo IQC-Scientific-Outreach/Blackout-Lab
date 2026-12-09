@@ -740,11 +740,72 @@ export const STORY_LEVELS = [
     takeaway: 'H made each platform a 50/50 superposition, from lowered or from raised, and the flashlight made it pick one, at random: a measurement cannot be undone, only retried.',
   },
   {
+    // Measurement: collapse, by a light as well as the flashlight, and SWAP to move a 1 that
+    // only H and a look can make (the SWAP Shuffle bonus level, with H instead of X). Luck is
+    // part of it: the stars are the exit and no falls.
+    id: 'story-measurement',
+    name: 'Measurement',
+    tag: 'Level 2',
+    title: ['LEVEL TWO', 'MEASUREMENT'],
+    story: true,
+    gates: ['h', 'swap'],
+    qubits: [
+      { id: 'A', init: '0', role: 'platform' },
+      { id: 'B', init: '0', role: 'platform' },
+      { id: 'C', init: '0', role: 'platform' },
+      { id: 'D', init: '0', role: 'platform' },
+    ],
+    spawn: { x: 16, y: 440 },
+    decor: [{ type: 'entrance', x: 24, y: 440 }], // the door you came in by (it stays shut)
+    solids: [
+      { kind: 'ground', x: 0, y: 440, w: 150, h: 100 },
+      { kind: 'stand', x: 290, y: 330, w: 140, h: 14 }, // T2's ledge
+      { kind: 'ground', x: 840, y: 160, w: 120, h: 380 }, // the exit
+    ],
+    platforms: [
+      // A starts 0 and must be raised: H, and the emergency light overhead measures it (or the
+      // flashlight does), until it comes up 1. Raised, T2's ledge is a 55 px step up; lowered, a
+      // 60 px step back up to the floor.
+      { q: 'A', x: 175, w: 85, y0: 500, y1: 385, need: 1 },
+      // B, C and D start 0 0 0 and must read 0 1 1. Lowered B is a step down from the ledge (raised,
+      // 115 up: out of reach); raised C is 65 up from lowered B, raised D 65 up from raised C, and the
+      // exit 55 up from raised D. Lowered C or D leaves the next one out of reach, and raised C is
+      // 150 px from the ledge (too far). T2 has H on B and the two SWAPs: make a 1 on B (H and a
+      // look, until it comes up 1), pass it down the line, and again.
+      { q: 'B', x: 450, w: 80, y0: 345, y1: 215, need: 0 },
+      { q: 'C', x: 580, w: 80, y0: 420, y1: 280, need: 1 },
+      { q: 'D', x: 710, w: 80, y0: 360, y1: 215, need: 1 },
+    ],
+    // An emergency light right over A, and only A: it measures a superposition 2 s in.
+    lights: [{ x: 217, y: 110, angle: Math.PI / 2, spread: 0.18, range: 420, kind: 'normal', dwell: 2 }],
+    terminals: [
+      { id: 'T1', x: 112, y: 440, ops: [{ gate: 'h', q: ['A'] }] },
+      { id: 'T2', x: 405, y: 330, ops: [{ gate: 'h', q: ['B'] }, { gate: 'swap', q: ['B', 'C'] }, { gate: 'swap', q: ['C', 'D'] }] },
+    ],
+    intercoms: [
+      { id: 'I1', x: 58, y: 440, zone: [0, 150], lines: ['Looks like some of the emergency lights are on here. Those might collapse a superposition too.'] },
+      {
+        id: 'I2',
+        x: 310,
+        y: 330,
+        zone: [290, 430],
+        lines: ['You’ll need to raise some of these platforms, but you don’t have any X gates available. Maybe your flashlight and a shuffle can help?'],
+      },
+    ],
+    door: { x: 905, y: 160, key: null, lock: [] },
+    shortest: 0, // luck decides how many tries: the stars are the exit and no falls
+    goal: 'Raise A, then set B, C and D to 0 1 1 to reach the exit.',
+    concept:
+      'Measurement. Any light on a superposition measures it, not just your flashlight: the emergency light over A collapses it by itself. With only H, the way to make a 1 is H and a look, retried until it comes up 1; SWAP then moves that 1 along the line without copying it.',
+    hints: [],
+    takeaway: 'A light measured A as surely as your flashlight would. H and a look made each 1 (with luck), and SWAP passed it down the line: two 1s for 0 1 1.',
+  },
+  {
     // Built from floor 2 (Certainty and Interference): phase, and the Z gate.
     id: 'story-phase',
     name: 'Phase',
-    tag: 'Level 2',
-    title: ['LEVEL TWO', 'PHASE'],
+    tag: 'Level 3',
+    title: ['LEVEL THREE', 'PHASE'],
     story: true,
     gates: ['h', 'x', 'z'],
     qubits: [
@@ -820,8 +881,8 @@ export const STORY_LEVELS = [
     // Rotation: the R_y gate (written R with a subscript y), a reminder of SWAP, and a light.
     id: 'story-rotation',
     name: 'Rotation',
-    tag: 'Level 3',
-    title: ['LEVEL THREE', 'ROTATION'],
+    tag: 'Level 4',
+    title: ['LEVEL FOUR', 'ROTATION'],
     story: true,
     gates: ['ry', 'swap'],
     qubits: [
@@ -900,8 +961,8 @@ export const STORY_LEVELS = [
     // the intercoms are still to come.
     id: 'story-dark',
     name: 'Alone in the Dark',
-    tag: 'Level 4',
-    title: ['LEVEL FOUR', 'ALONE IN THE DARK'],
+    tag: 'Level 5',
+    title: ['LEVEL FIVE', 'ALONE IN THE DARK'],
     story: true,
     torch: 'low', // flickering: it gives out a few steps in (battery.diesAt)
     gates: ['h', 'z', 'x', 'swap'],
@@ -992,8 +1053,8 @@ export const STORY_LEVELS = [
     // pick it up anyway. The intercoms still call him, but his words come straight from him.
     id: 'story-control',
     name: 'Control',
-    tag: 'Level 5',
-    title: ['LEVEL FIVE', 'CONTROL'],
+    tag: 'Level 6',
+    title: ['LEVEL SIX', 'CONTROL'],
     story: true,
     gates: ['x', 'h', 'cx', 'cz'],
     qubits: [
@@ -1076,8 +1137,8 @@ export const STORY_LEVELS = [
     // control just copies it; from a superposed one it entangles the pair, and one look settles both.
     id: 'story-entanglement',
     name: 'Entanglement',
-    tag: 'Level 6',
-    title: ['LEVEL SIX', 'ENTANGLEMENT'],
+    tag: 'Level 7',
+    title: ['LEVEL SEVEN', 'ENTANGLEMENT'],
     story: true,
     gates: ['x', 'h', 'cx'],
     qubits: [
@@ -1139,8 +1200,8 @@ export const STORY_LEVELS = [
     // back after the first H through the light and hope it collapses to 1, which is luck.
     id: 'story-communication',
     name: 'Communication',
-    tag: 'Level 7',
-    title: ['LEVEL SEVEN', 'COMMUNICATION'],
+    tag: 'Level 8',
+    title: ['LEVEL EIGHT', 'COMMUNICATION'],
     story: true,
     gates: ['h', 'z', 'cx'],
     qubits: [
@@ -1202,8 +1263,8 @@ export const STORY_LEVELS = [
     // (Bob adjusts for the result), and Bob gives you the exit code, four random bits.
     id: 'story-alice-bob',
     name: 'Alice and Bob',
-    tag: 'Level 8',
-    title: ['LEVEL EIGHT', 'ALICE AND BOB'],
+    tag: 'Level 9',
+    title: ['LEVEL NINE', 'ALICE AND BOB'],
     story: true,
     gates: ['entangle', 'disentangle', 'x'],
     qubits: [
@@ -1305,8 +1366,8 @@ export const STORY_LEVELS = [
     ...JSON.parse(JSON.stringify(LEVELS.find((l) => l.id === 'lights-out'))),
     id: 'story-lights-out',
     name: 'Lights Out',
-    tag: 'Level 9',
-    title: ['LEVEL NINE', 'LIGHTS OUT'],
+    tag: 'Level 10',
+    title: ['LEVEL TEN', 'LIGHTS OUT'],
     story: true,
     intercoms: [
       { id: 'I1', x: 58, y: 495, zone: [0, 110], lines: ['Uh-oh, the flashlight went out again. Get the platforms to exactly the right places to make it to the top.'] },

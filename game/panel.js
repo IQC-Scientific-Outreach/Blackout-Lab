@@ -188,7 +188,7 @@ export function createPanel(dom) {
     const { cols, count } = layoutColumns(snap.ops, n, sequential);
     const states = snap.labels.map((_, q) => describe(snap, q));
     // A lock's lamps that no gate has touched yet share one line, "Lock", until one is used: a
-    // tall circuit (Level 8 has nine qubits) then mostly fits.
+    // tall circuit (Level 9, Alice and Bob, has nine qubits) then mostly fits.
     const touched = new Set(snap.ops.flatMap((op) => op.qubits || []));
     let fold = level.qubits.map((qq, q) => qq.role === 'door' && !touched.has(q) && states[q].kind === 'definite');
     if (fold.filter(Boolean).length < 2) fold = fold.map(() => false);

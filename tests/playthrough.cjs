@@ -1925,7 +1925,7 @@ async function main() {
     if (pl.standing !== B || Math.abs(B.x - 555) > 1 || !g.stats.rode) throw new Error(`B should have carried the player across: ${JSON.stringify({ x: B.x, rode: g.stats.rode })}`);
     out.push('eight R_y raised A and then B; riding B across in the SWAP (Qubit Rider)');
     await bot.hop(g.room.solids[2]);
-    await bot.until(() => /The emergency lights stayed on here/.test(said()), 2000, 'the third intercom');
+    await bot.until(() => /This light will collapse the platform/.test(said()), 2000, 'the third intercom');
     const D = bot.platform('D');
     const t0 = performance.now();
     await bot.terminal('T3', eight);

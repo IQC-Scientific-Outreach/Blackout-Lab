@@ -939,7 +939,7 @@ export const STORY_LEVELS = [
         x: 690,
         y: 215,
         zone: [680, 770],
-        lines: ['The emergency lights stayed on here. They’ll collapse your platform mid-operation if you aren’t careful. You’d better work fast!'],
+        lines: ['This light will collapse the platform, you’ll have to act fast to rotate it to the higher state.'],
       },
     ],
     door: { x: 935, y: 125, key: null, lock: [] },

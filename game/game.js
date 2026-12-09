@@ -59,6 +59,7 @@ const DEV_DEFAULTS = {
   panelDial: true, // developer option: the phase dial beside each bar in the panel
   character: 0, // Options: the player's look, 0 to 3 (PLAYER_LOOKS in render.js)
   timing: 'normal', // Options: 'normal', or 'relaxed' (more time for the timed challenges)
+  lockText: false, // developer option: Lock In to Text (see lockedText)
 };
 const PHASE_SIZES = ['off', 'medium', 'large'];
 
@@ -455,9 +456,11 @@ export function startGame() {
 
   function showLine() {
     const d = G.dialogue;
+    d.t = 0; // Lock In to Text: each line is up 1 s before a key moves it on
     const text = d.lines[d.index];
     const more = d.index < d.lines.length - 1;
-    ui.setPrompt(`<b>${esc(d.speaker)}:</b> ${esc(text)} <span class="fine">${more ? '↵ Next' : '↵ Close'}</span>`);
+    const key = G.dev.lockText ? 'Any key' : '↵';
+    ui.setPrompt(`<b>${esc(d.speaker)}:</b> ${esc(text)} <span class="fine">${key} ${more ? 'Next' : 'Close'}</span>`);
     panel.log(`${d.speaker}: ${text}`, 'info');
     ui.announce(`${d.speaker}: ${text}`);
   }
@@ -2811,6 +2814,12 @@ export function startGame() {
       if (b.step === 'walk') {
         // Walking to the generator, as on the terrace: Space jumps (over the box, say), and
         // nothing skips the scene.
+        if (G.dev.lockText && G.intercom) {
+          lockedText(dt); // Lock In to Text: the player waits on the Professor
+          G.torch.active = false;
+          return;
+        }
+        input.takeAny();
         let left = dt;
         while (left > 1e-6) {
           const step = Math.min(PHYS.step, left);
@@ -2822,8 +2831,8 @@ export function startGame() {
         // The intercom by the stair door, before the generator is cranked: its `before` lines.
         const box = intercomNear();
         for (const i of G.room.intercoms) i.near = i === box;
-        if (G.intercom) G.intercom.t += dt;
         const callBefore = (i) => speak(i, i.before || i.lines);
+        if (G.intercom) G.intercom.t += dt;
         if (input.take('hint')) {
           if (G.intercom) advanceIntercom();
           else if (box) callBefore(box);
@@ -3713,6 +3722,24 @@ export function startGame() {
     else ui.setPrompt('<b>&larr; &rarr;</b> Walk · <b>Space</b> Jump · <b>↵</b> Act');
   }
 
+  // Lock In to Text (developer option): while the Professor's bubble (or a character's) is up, the
+  // player cannot move and the floor waits (lights, swaps, broken terminals, the beast's paws); any
+  // key moves the bubble on, or closes it after its last line, once it has been up 1 s (keys before
+  // then do nothing). Keys held when it closes count again from their next press, so the key that
+  // closed it does not carry the player on. P still pauses, M mutes, T describes.
+  const LOCK_READ = 1;
+  function lockedText(dt) {
+    const ic = G.intercom;
+    ic.t += dt;
+    G.torch.active = false; // nothing is measured while the floor waits
+    const any = input.takeAny();
+    input.clearPresses(); // nothing else acts while locked
+    if (!any || ic.t < LOCK_READ) return;
+    advanceIntercom();
+    audio.play('click');
+    if (!G.intercom) input.releaseAll();
+  }
+
   function update(dt) {
     G.t += dt;
     // Boss music while the beast fights (not while paused, nor in its intro or ending).
@@ -3763,8 +3790,18 @@ export function startGame() {
       return;
     }
     if (G.mode === 'dialogue') {
+      const d = G.dialogue;
+      if (d) d.t = (d.t || 0) + dt;
       if (input.take('pause')) advanceDialogue(true);
-      else if (takeUse() || input.take('jump')) advanceDialogue(false);
+      else if (G.dev.lockText) {
+        // Lock In to Text: any key, once the line has been up 1 s.
+        const any = input.takeAny();
+        input.clearPresses();
+        if (any && d && d.t >= LOCK_READ) {
+          advanceDialogue(false);
+          if (G.mode !== 'dialogue') input.releaseAll();
+        }
+      } else if (takeUse() || input.take('jump')) advanceDialogue(false);
       updateTorch(dt);
       return;
     }
@@ -3790,6 +3827,13 @@ export function startGame() {
       restartFloor();
       return;
     }
+    if (G.dev.lockText && G.intercom) {
+      if (input.take('describe')) describeSurroundings(); // T still describes
+      lockedText(dt);
+      if (G.level.story) updateBlackout(dt); // the blackout's falling cables carry on (it is only scenery)
+      return;
+    }
+    input.takeAny(); // a key pressed before a bubble opens does not count for it
     if (input.take('hint')) {
       if (usesIntercom(G.level)) hintKey(); // H: the intercom
       else showHint();

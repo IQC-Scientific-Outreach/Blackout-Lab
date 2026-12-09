@@ -15,7 +15,7 @@ export function grabDom() {
     'btn-restart-2', 'btn-quit', 'complete-eyebrow', 'complete-h', 'complete-stars', 'complete-star-list', 'complete-takeaway',
     'complete-stats', 'btn-next', 'btn-replay', 'btn-complete-title', 'btn-retry', 'btn-over-quit', 'win-stars', 'win-stats', 'win-floors', 'btn-home', 'error-text',
     'btn-error-retry', 'circuit-labels', 'circuit-gates', 'circuit-readout', 'circuit-desc', 'stats', 'code', 'copy-code', 'probs', 'joint', 'floor-tag', 'goal', 'concept',
-    'gate-list', 'hints', 'hint-button', 'log', 'live', 'about', 'circuit-expand', 'dev', 'dev-circuit-right', 'dev-swap-delay', 'dev-swap-delay-text', 'pause-dev-slot', 'pause-keys', 'pause-stars',
+    'gate-list', 'hints', 'hint-button', 'log', 'live', 'about', 'circuit-expand', 'dev', 'dev-circuit-right', 'dev-lock-text', 'dev-swap-delay', 'dev-swap-delay-text', 'pause-dev-slot', 'pause-keys', 'pause-stars',
   ];
   const dom = {};
   for (const id of ids) {
@@ -325,6 +325,7 @@ export function createUI(dom, handlers) {
   // Developer options: each control is one entry of the game's `dev` settings.
   const devSwitches = {
     circuitRight: dom.devCircuitRight,
+    lockText: dom.devLockText,
   };
   const panelRadios = Array.from(document.querySelectorAll('input[name="dev-panel"]'));
   for (const [name, input] of Object.entries(devSwitches)) input.addEventListener('change', () => handlers.dev(name, input.checked));

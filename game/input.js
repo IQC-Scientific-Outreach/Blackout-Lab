@@ -30,6 +30,7 @@ export function createInput(canvas, world) {
   // inside: whether the pointer is over the game picture (where the platforms are).
   const pointer = { x: 0, y: 0, active: false, moved: false, inside: false };
   let enabled = true;
+  let anyKey = false; // any key at all pressed since last asked (Lock In to Text)
 
   function isTyping(target) {
     if (!target || !target.tagName) return false;
@@ -38,6 +39,10 @@ export function createInput(canvas, world) {
   }
 
   function onKey(down, ev) {
+    if (down && !ev.repeat && enabled && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !isTyping(ev.target)) {
+      const onButton = ev.target && ev.target.closest && ev.target.closest('button, a, summary, [role="button"]');
+      if (!(onButton && (ev.code === 'Enter' || ev.code === 'Space' || ev.code === 'Tab'))) anyKey = true;
+    }
     const action = ACTION_OF[ev.code];
     if (!action || ev.ctrlKey || ev.metaKey || ev.altKey || isTyping(ev.target)) return;
     const onControl = ev.target && ev.target.closest && ev.target.closest('button, a, summary, [role="button"]');
@@ -86,6 +91,16 @@ export function createInput(canvas, world) {
       const was = !!pressed[action];
       pressed[action] = false;
       return was;
+    },
+    // Any key pressed since last asked (whatever it is mapped to, or nothing).
+    takeAny() {
+      const was = anyKey;
+      anyKey = false;
+      return was;
+    },
+    // Forget the keys held down: they count again from their next press (or key repeat).
+    releaseAll() {
+      for (const key of Object.keys(held)) held[key] = false;
     },
     clearPresses() {
       for (const key of Object.keys(pressed)) pressed[key] = false;

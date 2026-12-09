@@ -3561,10 +3561,13 @@ export function createRenderer(canvas) {
     ctx.moveTo(close.x + close.w - 5, close.y + 5);
     ctx.lineTo(close.x + 5, close.y + close.h - 5);
     ctx.stroke();
-    if (ic.index < ic.lines.length - 1) {
+    // Lock In to Text (developer option): any key, once the line has been up 1 s.
+    const locked = G.dev && G.dev.lockText;
+    const more = ic.index < ic.lines.length - 1;
+    if (locked ? ic.t >= 1 : more) {
       ctx.textAlign = 'right';
       ctx.fillStyle = '#35607a';
-      ctx.fillText('↵ ▸', close.x - 8, by + 11);
+      ctx.fillText(locked ? (more ? 'any key ▸' : 'any key ✓') : '↵ ▸', close.x - 8, by + 11);
     }
     ic.rect = { x: bx, y: by, w, h };
     ic.closeRect = { x: close.x - 4, y: close.y - 4, w: close.w + 8, h: close.h + 8 }; // a little extra to hit

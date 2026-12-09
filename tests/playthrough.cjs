@@ -291,7 +291,7 @@ async function main() {
   await page.click('#btn-floors');
   const nameOf = (els) => els.map((el) => el.querySelector('.floor-name').textContent);
   const offered = await page.$$eval('#title-floors:not([hidden]) button:not(.bonus)', nameOf);
-  const bonusOffered = await page.$$eval('#title-floors:not([hidden]) button.bonus:not(.story)', nameOf);
+  const bonusOffered = await page.$$eval('#title-floors:not([hidden]) button.bonus:not(.story):not(.tutorial)', nameOf);
   // Each level shows its stars (none earned yet) and the title shows the total.
   // A locked story level shows a lock instead (it opens once the level before it is cleared).
   const locked = await page.$$eval('#title-floors button.locked', (els) => els.map((el) => [el.dataset.floor, el.disabled, !!el.querySelector('.floor-lock')]));
@@ -307,7 +307,9 @@ async function main() {
   if (offered.length !== 7 || offered[6] !== '7. Lights Out') throw new Error(`"Choose level" should list the seven original floors: ${JSON.stringify(offered)}`);
   // Story mode comes first, then the original levels, then the bonus levels.
   const heads = await page.$$eval('#title-floors .bonus-head', (els) => els.map((el) => el.textContent));
-  if (JSON.stringify(heads) !== '["Story mode","Original levels","Bonus levels"]') throw new Error(`the level list should run story, original, bonus: ${JSON.stringify(heads)}`);
+  if (JSON.stringify(heads) !== '["Story mode","Tutorial","Original levels","Bonus levels"]') throw new Error(`the level list should run story, tutorial, original, bonus: ${JSON.stringify(heads)}`);
+  const tutorialOffered = await page.$$eval('#title-floors button.tutorial', (els) => els.map((el) => [el.querySelector('.floor-name').textContent, el.disabled]));
+  if (JSON.stringify(tutorialOffered) !== '[["Professor’s Learning Lab",false]]') throw new Error(`the tutorial should be listed, open from the start: ${JSON.stringify(tutorialOffered)}`);
   const firstGroup = await page.$eval('#opt-floor optgroup', (el) => el.label);
   if (firstGroup !== 'Story mode') throw new Error(`the pause menu's level list should start with story mode: ${firstGroup}`);
   if (await page.isHidden('#title-floors')) await page.click('#btn-floors');
@@ -1101,6 +1103,57 @@ async function main() {
     return `bonus level 6: P swung between ${lo.toFixed(2)} and ${hi.toFixed(2)} unwatched; frozen lowered after ${freezes} flashlight try, held while stood on; A=0, B=1 after ${rounds} shield round(s)`;
   });
   await page.click('#btn-next');
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'title');
+
+  // The tutorial, Professor's Learning Lab: one stage per idea, the Professor beside you at the
+  // start of each, and straight on into the next stage off the right edge. One star, for finishing.
+  if (await page.isHidden('#title-floors')) await page.click('#btn-floors');
+  await page.click('#title-floors button.tutorial');
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.level.id === 'tutorial');
+  await step('the tutorial', async () => {
+    const g = bot.G();
+    const out = [];
+    const said = () => (g.intercom ? g.intercom.lines[g.intercom.index] : '');
+    const begin = async (stage) => {
+      await new Promise((r) => setTimeout(r, 300));
+      bot.key('ArrowRight', true);
+      await bot.until(() => !g.titleCard, 1000, 'the title card to go');
+      bot.key('ArrowRight', false);
+      await bot.until(() => said() === 'Bzzz', 3000, `the Professor at the start of ${stage}`);
+      await bot.hush();
+      if (!g.room.professor || g.room.professor.x > 120) throw new Error(`the Professor should be on the far left of ${stage}`);
+    };
+    await begin('stage 1');
+    await bot.terminal('T1', [1]);
+    await bot.settle('A');
+    await bot.hop(bot.slab('A'));
+    await bot.hop(bot.solid(2));
+    bot.key('ArrowRight', true);
+    await bot.until(() => g.room.id === 'h', 6000, 'stage 2, off the right edge');
+    bot.key('ArrowRight', false);
+    if (g.player.x > 40 || JSON.stringify(g.titleCard) !== '["STAGE TWO","HADAMARD"]') throw new Error(`stage 2 should start on the far left, with its title card: ${g.player.x} ${JSON.stringify(g.titleCard)}`);
+    out.push('stage 1: X raised A, and off the right edge straight into stage 2');
+    await begin('stage 2');
+    let n = 0;
+    while (bot.platform('B').state !== 1) {
+      await bot.terminal('T1', [1]);
+      n += 1;
+      await bot.observe('B');
+      if (n > 15) throw new Error('B never came up raised');
+    }
+    await bot.settle('B');
+    await bot.hop(bot.slab('B'));
+    await bot.hop(bot.solid(2));
+    await bot.exit();
+    if (g.stats.falls) throw new Error('the tutorial should have nowhere to fall');
+    out.push(`stage 2: H and the flashlight raised B after ${n} H`);
+    return `the tutorial: ${out.join('; ')}`;
+  });
+  const tutorialStars = await page.getAttribute('#complete-stars', 'aria-label');
+  if (tutorialStars !== '1 of 1 stars') throw new Error(`the tutorial has one star, for finishing it: ${tutorialStars}`);
+  if ((await page.textContent('#btn-next')).trim() !== 'Start story mode') throw new Error('the tutorial should lead on to story mode');
+  report.push(`the tutorial: ${tutorialStars}`);
+  await page.click('#btn-complete-title');
   await page.waitForFunction(() => window.blackoutLab.state.mode === 'title');
   // "Enter the building" starts story mode, at Level 0, the Lobby.
   await page.click('#btn-start');

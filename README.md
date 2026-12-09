@@ -157,6 +157,17 @@ Story mode is the game as it is being built. **Enter the building** starts it, a
 | 10 Lights Out | The original floor 7, as a story level: the same room, gates and stars (the exit, no falls, fewest gates: 11, no luck), with no flashlight. Instead of the player's remark at the start, intercoms: at the start ("Uh-oh, the flashlight went out again. Get the platforms to exactly the right places to make it to the top."), by T3 ("This entangled state is risky. Control and Hadamard gates create entanglement, can they undo it too?") and by T4 ("Almost there! Just one more lock to crack."). The plate by the exit reads TO ROOF. | Gates alone can make every result certain: H, Z, H; H tells \|+⟩ from \|−⟩; the right CX undoes entanglement. |
 | 11 The Two Body Problem | The last level before the roof (formerly bonus level 7): very easy, but it brings in the key idea for the boss fight, that a conscious being can be in superposition. Title card LEVEL ELEVEN. An intercom at the start: "The air is getting strange this close to the roof. You might have a hard time keeping track of yourself here." A haze hides all but what is near you, and the flashlight is broken. Platform A starts \|+⟩, raised level with the way in and lowered a drop below. Step onto it and you become entangled with it (CX from A to you): one of you lands on the raised outline and the other drops to the lowered one, shown only as blue chalk outlines (no body), each linked to its own outline of A by the entanglement line, and both move with the same keys along two identical paths. A part of you falling off measures you (and A with you): if that part was the real one, it is a fall and the level starts over (A back in superposition); if not, you carry on as the other. A yellow light over the upper path near the end measures you too. The exit is on the upper path, with a step up from the lower one. Stars: the exit, no falls. | You can be in superposition too: entangled with a platform, you are where its branch puts you until a measurement picks one. |
 
+## Tutorial
+
+Listed after story mode in "Choose level" (and the pause menu), and open from the start: one level, **Professor's Learning Lab** (`TUTORIAL_LEVELS` in `game/levels.js`). It is built from stages, each a room with a single platform and a single terminal, and each brings in exactly one gate or element. Each stage starts with the player and the Professor (in person) on the far left; he speaks as the stage begins (for now his lines are placeholders, "Bzzz"). Walking off the right edge goes straight into the next stage, with its own title card and goal; the last stage has the exit. A floor under each platform's gap means there is nowhere to fall. One star, for finishing it; the end screen's Next starts story mode.
+
+| Stage | What happens |
+| --- | --- |
+| 1 X | A starts lowered. X at T1 raises it, with certainty: a step up from the start, and a step up to the way on. |
+| 2 H | B starts lowered. H at T1 puts it in superposition; shine the flashlight on it until it comes up raised (H again if it lands lowered). The exit is at the far right. |
+
+A room's `next` names the stage the right edge leads to; `title`, `goal` and `professor` are the stage's own.
+
 ## Where the quantum computing is
 
 All quantum behaviour is computed in the browser by a small exact simulator, `game/quantum.js`. It models **ideal** quantum mechanics: no device parameters, no noise.

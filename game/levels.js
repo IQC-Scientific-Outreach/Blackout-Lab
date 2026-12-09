@@ -1447,6 +1447,84 @@ export const STORY_LEVELS = [
 export const LATER_BONUS_LEVELS = [
 ];
 
+// The tutorial: its own section in the lists, after story mode, open from the start. One level of
+// stages, each a room with one platform that brings in exactly one gate or element. The player and
+// the Professor start each stage on the far left; walking off the right edge goes straight into
+// the next (a room's `next`), and the last stage has the exit. One star, for finishing it
+// (`tutorial`). No falls: a floor under each platform's gap, a step back up to the start.
+//   rooms[]: { id, name, title, goal, next?, professor, ... } as a level's own fields
+const tutorialStage = ({ id, name, title, goal, q, op, next, lines }) => ({
+  id,
+  name,
+  title,
+  goal,
+  next,
+  spawn: { x: 16, y: 440 },
+  solids: [
+    { kind: 'ground', x: 0, y: 440, w: 300, h: 100 }, // the start: the player, the Professor, the terminal
+    { kind: 'ground', x: 300, y: 520, w: 140, h: 20 }, // under the platform: an 80 px step back up
+    { kind: 'ground', x: 440, y: 340, w: 520, h: 200 }, // the way on, out to the right
+  ],
+  // Raised, the platform is a step up from the start and a step up to the way on (50 px each);
+  // lowered, it sits 20 px over the floor of the gap.
+  platforms: [{ q, x: 320, w: 100, y0: 500, y1: 390, need: 1 }],
+  professor: { x: 70, y: 440 },
+  terminals: [{ id: 'T1', x: 250, y: 440, ops: [op] }],
+  // The Professor in person, beside you: he speaks as the stage begins (Automatic Hints or not).
+  intercoms: [{ id: 'P', x: 70, y: 440, zone: [0, 120], person: true, always: true, lines }],
+  decor: next ? [{ type: 'sign', x: 880, y: 300, lines: ['→'] }] : [],
+  door: next ? null : { x: 925, y: 340, key: null, lock: [] },
+});
+
+export const TUTORIAL_LEVELS = [
+  {
+    id: 'tutorial',
+    name: 'Professor’s Learning Lab',
+    tag: 'Tutorial',
+    title: ['TUTORIAL', 'PROFESSOR’S LEARNING LAB'],
+    story: true,
+    tutorial: true, // one star: finishing it
+    lit: true, // the lab with its lights on
+    gates: ['x', 'h'],
+    qubits: [
+      { id: 'A', init: '0', role: 'platform' },
+      { id: 'B', init: '0', role: 'platform' },
+    ],
+    rooms: [
+      // Stage 1: X. A starts lowered; X at T1 raises it, with certainty.
+      tutorialStage({
+        id: 'x',
+        name: 'Stage 1: X',
+        title: ['STAGE ONE', 'X'],
+        goal: 'Raise A with X at the terminal, then walk out to the right.',
+        q: 'A',
+        op: { gate: 'x', q: ['A'] },
+        next: 'h',
+        lines: ['Bzzz'],
+      }),
+      // Stage 2: H. B starts lowered; H at T1 puts it in superposition, and the flashlight measures
+      // it: raised, go on; lowered, H and look again.
+      tutorialStage({
+        id: 'h',
+        name: 'Stage 2: H',
+        title: ['STAGE TWO', 'HADAMARD'],
+        goal: 'Put B in superposition with H, then shine the flashlight on it until it comes up raised.',
+        q: 'B',
+        op: { gate: 'h', q: ['B'] },
+        next: null,
+        lines: ['Bzzz'],
+      }),
+    ],
+    spawn: { x: 16, y: 440 },
+    shortest: 0,
+    goal: 'Follow the Professor through each stage, out to the right.',
+    concept:
+      'One idea per stage. X flips a qubit with certainty: lowered to raised. H puts it in an equal superposition, and a look with the flashlight makes it pick one, at random.',
+    hints: [],
+    takeaway: 'X flips a platform for sure; H and a look leave it to chance, so you look again until it comes up the way you need.',
+  },
+];
+
 // Bonus levels: only in "Choose level", after the climb's floors and the terrace.
 export const BONUS_LEVELS = [
   {

@@ -515,14 +515,15 @@ export function createUI(dom, handlers) {
     },
     // floors and bonus: [{ name, index, got, of, best }] (got of `of` stars, best time in seconds
     // or null); ending: the terrace's name. Each level shows its stars and best time.
-    setFloors(floors, ending, bonus = [], story = []) {
+    setFloors(floors, ending, bonus = [], story = [], tutorial = []) {
       const time = (secs) => `${Math.floor(secs / 60)}:${String(Math.round(secs) % 60).padStart(2, '0')}`;
       const said = (f) => `${f.name}. ${f.got} of ${f.of} stars.${f.best != null ? ` Best time ${time(f.best)}.` : ' Not cleared yet.'}`;
       const plain = (f) => `${f.name}  ${'★'.repeat(f.got)}${'☆'.repeat(f.of - f.got)}${f.best != null ? `  ${time(f.best)}` : ''}`;
       const option = (f) => `<option value="${f.index}"${f.locked ? ' disabled' : ''}>${esc(f.locked ? `${f.name}  (locked)` : plain(f))}</option>`;
-      // Story mode first (the game as it is being built), then the original levels and the bonus levels.
+      // Story mode first (the game as it is being built), then the tutorial, the original levels and the bonus levels.
       dom.optFloor.innerHTML =
         (story.length ? `<optgroup label="Story mode">${story.map(option).join('')}</optgroup>` : '') +
+        (tutorial.length ? `<optgroup label="Tutorial">${tutorial.map(option).join('')}</optgroup>` : '') +
         `<optgroup label="Original levels">${floors.map(option).join('')}<option value="${floors.length}">${esc(ending)}</option></optgroup>` +
         (bonus.length ? `<optgroup label="Bonus levels">${bonus.map(option).join('')}</optgroup>` : '');
       // A locked story level shows a lock and cannot be chosen (it opens when the one before is cleared).
@@ -536,8 +537,9 @@ export function createUI(dom, handlers) {
       const tales = story.length ? `<p class="bonus-head">Story mode</p>${story.map((b) => button(b, ' bonus story')).join('')}` : '';
       const buttons = `<p class="bonus-head">Original levels</p>${floors.map((f) => button(f, '')).join('')}`;
       const extra = bonus.length ? `<p class="bonus-head">Bonus levels</p>${bonus.map((b) => button(b, ' bonus')).join('')}` : '';
-      dom.winFloors.innerHTML = tales + buttons + extra;
-      dom.titleFloors.innerHTML = tales + buttons + extra;
+      const learn = tutorial.length ? `<p class="bonus-head">Tutorial</p>${tutorial.map((b) => button(b, ' bonus tutorial')).join('')}` : '';
+      dom.winFloors.innerHTML = tales + learn + buttons + extra;
+      dom.titleFloors.innerHTML = tales + learn + buttons + extra;
     },
     setStarTotal(got, of) {
       dom.starTotal.innerHTML = `${starsHtml(Math.min(got, 1), 1)} <b>${got}</b> of ${of} stars`;

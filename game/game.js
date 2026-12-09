@@ -5,7 +5,7 @@
 // ever asks the engine to apply a gate, measure, or reset, and then moves the
 // platforms to wherever the returned snapshot says they are.
 
-import { LEVELS, BONUS_LEVELS, LATER_BONUS_LEVELS, BEAST, STORY_LEVELS, TERRACE, WORLD, PLATFORM_H, LIVES_PER_FLOOR, GATE_INFO, ROLE_WORDS, roomsOf } from './levels.js';
+import { LEVELS, BONUS_LEVELS, LATER_BONUS_LEVELS, TUTORIAL_LEVELS, BEAST, STORY_LEVELS, TERRACE, WORLD, PLATFORM_H, LIVES_PER_FLOOR, GATE_INFO, ROLE_WORDS, roomsOf } from './levels.js';
 import { TORCH, PLAYER, slotRect, slotMid, doorRect, lockRect, screenRect, center, handOf, rectLit, pointLit, lightPolygon, rectInLight, LIGHT_KINDS, cavityBlocked, cavityHolds } from './geometry.js';
 import { STORY } from './story.js';
 import { createQuantum } from './quantum.js';
@@ -106,6 +106,10 @@ const nextStory = (index) => (isStory(index) ? STORY_ORDER[storyPos(index) + 1] 
 const LATER_FROM = STORY_FROM + STORY_LEVELS.length;
 const BONUS_ORDER = [...BONUS_LEVELS.map((_, i) => BONUS_FROM + i), ...LATER_BONUS_LEVELS.map((_, i) => LATER_FROM + i)];
 const nextBonus = (index) => BONUS_ORDER[BONUS_ORDER.indexOf(index) + 1];
+// The tutorial (its own section in the lists, after story mode, always open) comes last in level
+// numbers. Its end screen leads on to story mode.
+const TUTORIAL_FROM = LATER_FROM + LATER_BONUS_LEVELS.length;
+const isTutorial = (index) => index >= TUTORIAL_FROM && index < TUTORIAL_FROM + TUTORIAL_LEVELS.length;
 const levelAt = (index) =>
   index < LEVELS.length
     ? LEVELS[index]
@@ -117,6 +121,8 @@ const levelAt = (index) =>
     ? BONUS_LEVELS[index - BONUS_FROM]
     : index >= LATER_FROM && index < LATER_FROM + LATER_BONUS_LEVELS.length
     ? LATER_BONUS_LEVELS[index - LATER_FROM]
+    : isTutorial(index)
+    ? TUTORIAL_LEVELS[index - TUTORIAL_FROM]
     : null;
 const hasNextBonus = (index) => nextBonus(index) !== undefined; // the beast is story mode's finale now
 
@@ -141,6 +147,8 @@ function allUnlocked() {
 //      sequence (`bonus.sequences`), or with `noLuck`, solved with nothing left to chance.
 // A level that needs luck to solve has just the first two.
 function starsOf(level) {
+  // The tutorial: one star, for finishing it.
+  if (level.tutorial) return [{ key: 'cleared', text: level.firstStar || 'Finished the tutorial' }];
   const stars = [
     { key: 'cleared', text: level.firstStar || 'Reached the exit' },
     { key: 'noFalls', text: 'No falls' },
@@ -301,8 +309,9 @@ export function startGame() {
       const level = levelAt(index);
       return { ...entry(level, level.final ? `Final: ${level.name}` : `${i}. ${level.name}`, index), locked: !storyUnlocked(i) };
     });
-    ui.setFloors(floors, `Ending: ${TERRACE.name}`, bonus, story);
-    const all = [...floors, ...bonus, ...story];
+    const tutorial = TUTORIAL_LEVELS.map((level, i) => entry(level, level.name, TUTORIAL_FROM + i));
+    ui.setFloors(floors, `Ending: ${TERRACE.name}`, bonus, story, tutorial);
+    const all = [...floors, ...bonus, ...story, ...tutorial];
     ui.setStarTotal(all.reduce((n, f) => n + f.got, 0), all.reduce((n, f) => n + f.of, 0));
   }
   listFloors();
@@ -583,6 +592,14 @@ export function startGame() {
           };
         }),
         npcs: (room.npcs || []).map((n) => ({ ...n, near: false })),
+        // The Professor in the room in person (`professor`: { x, y }); a room of a level with rooms
+        // has its own (the tutorial: he walks each stage with you).
+        professor: room.professor || null,
+        // `next`: the room you go straight into on walking off this one's right edge (the
+        // tutorial's stages), with its own `title` card and `goal`.
+        next: room.next || null,
+        title: room.title || null,
+        goal: room.goal || null,
         portals: (room.portals || []).map((p) => ({ ...p, near: false })),
         battery: room.battery ? { ...room.battery, taken: false } : null,
         flashlight: room.flashlight ? { ...room.flashlight, taken: false } : null,
@@ -764,6 +781,27 @@ export function startGame() {
     applySnapshot(res.state);
     reportCollapse(before, res.state, res.measured);
     G.touchUnderfoot = false;
+  }
+
+  // A stage of the tutorial: walking off its right edge takes you straight into the next one,
+  // at its left, with its own title card (and the Professor already there).
+  function nextStage() {
+    const index = G.rooms.findIndex((r) => r.id === G.room.next);
+    if (index < 0) return;
+    if (G.intercom) clearIntercom();
+    closePassive();
+    G.roomIndex = index;
+    G.room = G.rooms[index];
+    G.lastTerminal = null;
+    placePlayer(G.room.spawn.x, G.room.spawn.y);
+    G.player.facing = 1;
+    G.fx = [];
+    G.floaters = [];
+    G.bubbles = [];
+    G.titleCard = G.room.title;
+    audio.play('click');
+    ui.announce(G.room.title ? G.room.title.join(': ') : G.room.name);
+    ui.setGameLabel(`${G.level.tag}: ${G.level.name}, ${G.room.name}. ${G.room.goal || G.level.goal}`);
   }
 
   function enterRoom(portal) {
@@ -2095,7 +2133,7 @@ export function startGame() {
     if (!c) return;
     const cfg = G.level.cat;
     const perch = G.room.platforms.find((p) => p.q === cfg.on);
-    const home = { x: G.level.professor.x - 26, y: G.level.professor.y };
+    const home = { x: G.room.professor.x - 26, y: G.room.professor.y };
     if (c.state === 'stuck') {
       c.x = perch.x + perch.w / 2;
       c.y = perch.y;
@@ -2262,7 +2300,7 @@ export function startGame() {
     const line = ic.lines[ic.index];
     const name = speakerName(ic);
     panel.log(`${name}: ${line}`, 'info');
-    const how = name !== 'Professor' || G.level.professor ? '' : ', on the intercom';
+    const how = name !== 'Professor' || G.room.professor ? '' : ', on the intercom';
     ui.announce(`${name === 'Professor' ? 'The Professor' : name}${how}: ${line.replace(/R_y/g, 'R y')}`);
     // `gives: { at, item: 'canister' }`: he hands something over as he says line `at`.
     const g = ic.box.gives;
@@ -3198,7 +3236,11 @@ export function startGame() {
       name: level.name,
       index: G.levelIndex,
       total: LEVELS.length,
-      bonus: bonusLevel ? { tag: level.tag, more: isStory(G.levelIndex) ? nextStory(G.levelIndex) !== undefined : hasNextBonus(G.levelIndex), next: isStory(G.levelIndex) ? 'Next level' : 'Next bonus level' } : null,
+      bonus: bonusLevel
+        ? isTutorial(G.levelIndex)
+          ? { tag: level.tag, more: true, next: 'Start story mode' }
+          : { tag: level.tag, more: isStory(G.levelIndex) ? nextStory(G.levelIndex) !== undefined : hasNextBonus(G.levelIndex), next: isStory(G.levelIndex) ? 'Next level' : 'Next bonus level' }
+        : null,
       stars,
       of,
       earned,
@@ -3210,7 +3252,8 @@ export function startGame() {
   }
 
   function nextFloor() {
-    if (isStory(G.levelIndex)) {
+    if (isTutorial(G.levelIndex)) loadLevel(STORY_ORDER[0]); // on to story mode, at Level 0
+    else if (isStory(G.levelIndex)) {
       const next = nextStory(G.levelIndex);
       if (next !== undefined && storyUnlocked(storyPos(next))) loadLevel(next);
       else toTitle(); // after the finale
@@ -3643,7 +3686,7 @@ export function startGame() {
     const act = interactPrompt(hit);
     const orAct = act ? ` ${act}` : '';
     const station = G.room.battery;
-    panel.setGoal(station && station.taken && G.level.goalAfterBattery ? G.level.goalAfterBattery : G.level.goal);
+    panel.setGoal(station && station.taken && G.level.goalAfterBattery ? G.level.goalAfterBattery : G.room.goal || G.level.goal);
     if (lit) ui.setPrompt(`Observing <b>${lit.q}</b>. Hold the light steady.`);
     else if (G.swap && !G.swap.travel) ui.setPrompt(`<b>${G.swap.a.q}</b> and <b>${G.swap.b.q}</b> trade places in <b>${G.swap.count}</b>: jump on or off now.`);
     else if (G.swap) ui.setPrompt(`<b>${G.swap.a.q}</b> and <b>${G.swap.b.q}</b> are trading places.`);
@@ -3778,6 +3821,11 @@ export function startGame() {
     }
     countDown(dt);
     pickUps();
+    // Off the right edge of a tutorial stage: straight into the next.
+    if (G.room.next && G.player.x >= WORLD.w - PLAYER.w - 1 && input.held.right) {
+      nextStage();
+      return;
+    }
     const hit = findInteract();
     G.enterHit = hit;
     updatePassive(hit);

@@ -3148,7 +3148,7 @@ export function createRenderer(canvas) {
     drawPickups(G);
     drawNpcs(G);
     // A story level's Professor, in the room in person (`professor`): his words come from him.
-    if (G.level.professor) drawPerson(G.level.professor.x, G.level.professor.y, PEOPLE.professor, {});
+    if (G.room.professor) drawPerson(G.room.professor.x, G.room.professor.y, PEOPLE.professor, {});
     // A level's `people`, each holding their own canister qubit (`q`) in front of them.
     // Dr. Whiskers (Control): on her perch, or jumping down, or home by the Professor.
     const cp = G.catPet;
@@ -3420,7 +3420,7 @@ export function createRenderer(canvas) {
     // their head, whichever intercom was used. Otherwise the Professor on the radio.
     const sid = (ic.who && ic.who[ic.index]) || (typeof box.person === 'string' ? box.person : null);
     const person = sid && (G.level.people || []).find((p) => p.id === sid);
-    const prof = person || G.level.professor;
+    const prof = person || G.room.professor;
     const speakerName = person ? person.name.toUpperCase() : 'PROFESSOR';
     const who = prof ? { x: prof.x, y: prof.y } : box;
     const bx = Math.max(10, Math.min(WORLD.w - w - 10, who.x - w / 2));

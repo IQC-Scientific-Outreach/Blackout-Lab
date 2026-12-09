@@ -5,13 +5,13 @@
 // not match its lock, a floor the engine cannot start.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, BONUS_LEVELS, LATER_BONUS_LEVELS, BEAST, STORY_LEVELS, GATE_INFO, ROLE_NAME, ROLE_WORDS, roomsOf } from '../game/levels.js';
+import { LEVELS, BONUS_LEVELS, LATER_BONUS_LEVELS, TUTORIAL_LEVELS, BEAST, STORY_LEVELS, GATE_INFO, ROLE_NAME, ROLE_WORDS, roomsOf } from '../game/levels.js';
 import { LIGHT_KINDS } from '../game/geometry.js';
 import { Lab } from '../game/quantum.js';
 
 const ROLES = ['platform', 'canister', 'sealed', 'box', 'door', 'beast', 'player', 'cargo', 'friend'];
 
-const ALL = [...LEVELS.map((level, i) => [`floor ${i + 1}`, level]), ...BONUS_LEVELS.map((level, i) => [`bonus level ${i + 1}`, level]), ['story finale (the beast)', BEAST], ...STORY_LEVELS.map((level, i) => [`story level ${i}`, level]), ...LATER_BONUS_LEVELS.map((level, i) => [`bonus level ${BONUS_LEVELS.length + i + 1}`, level])];
+const ALL = [...LEVELS.map((level, i) => [`floor ${i + 1}`, level]), ...BONUS_LEVELS.map((level, i) => [`bonus level ${i + 1}`, level]), ['story finale (the beast)', BEAST], ...STORY_LEVELS.map((level, i) => [`story level ${i}`, level]), ...LATER_BONUS_LEVELS.map((level, i) => [`bonus level ${BONUS_LEVELS.length + i + 1}`, level]), ...TUTORIAL_LEVELS.map((level) => ['the tutorial', level])];
 
 for (const [where0, level] of ALL) {
   test(`${where0}: ${level.name}`, () => {

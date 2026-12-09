@@ -1377,22 +1377,13 @@ export const STORY_LEVELS = [
     spawn: { x: 16, y: 495 },
     decor: [{ type: 'entrance', x: 24, y: 495 }, { type: 'plate', x: 236, y: 56, text: 'TO ROOF' }],
   },
-];
-
-// Bonus levels added after story mode (numbered on from BONUS_LEVELS in the lists). They take the
-// story levels' title card and design. Built for trying out new mechanics.
-//   playerQubit  the qubit that is the player (role 'player'): 0 the lower path, 1 the upper
-//   platforms[].entangle  stepping onto this platform while it is superposed entangles the player
-//              with it (CX platform to player) instead of measuring it: one of you lands on the
-//              raised outline and the other drops to the lowered one, and both move together
-//   haze       a haze over the screen, clear only around the player
-//   resetOnFall  a fall starts the level over (qubits and all), keeping lives and falls
-export const LATER_BONUS_LEVELS = [
   {
+    // The last level before the roof: very easy, but it brings in what the boss fight rests on,
+    // that a conscious being (you) can be in superposition.
     id: 'two-body',
     name: 'The Two Body Problem',
-    tag: 'Bonus Level 7',
-    title: ['BONUS LEVEL', 'THE TWO BODY PROBLEM'],
+    tag: 'Level 11',
+    title: ['LEVEL ELEVEN', 'THE TWO BODY PROBLEM'],
     story: true,
     torch: 'dead', // the flashlight is broken
     lit: true, // the room is lit, but the haze hides all but what is near you
@@ -1430,7 +1421,7 @@ export const LATER_BONUS_LEVELS = [
         x: 80,
         y: 250,
         zone: [0, 150],
-        lines: ['This floor seems different! You might have a hard time keeping track of yourself and could even end up as part of the superposition.'],
+        lines: ['The air is getting strange this close to the roof. You might have a hard time keeping track of yourself here.'],
       },
     ],
     door: { x: 925, y: 250, key: null, lock: [] },
@@ -1442,6 +1433,18 @@ export const LATER_BONUS_LEVELS = [
     hints: [],
     takeaway: 'You were entangled with the platform: two of you moved as one until a measurement picked one, and the platform went the same way.',
   },
+];
+
+// Bonus levels added after story mode (numbered on from BONUS_LEVELS in the lists). They take the
+// story levels' title card and design. Built for trying out new mechanics (none just now: The Two
+// Body Problem, the first, is now story Level 11). Keys any level can use, from it:
+//   playerQubit  the qubit that is the player (role 'player'): 0 the lower path, 1 the upper
+//   platforms[].entangle  stepping onto this platform while it is superposed entangles the player
+//              with it (CX platform to player) instead of measuring it: one of you lands on the
+//              raised outline and the other drops to the lowered one, and both move together
+//   haze       a haze over the screen, clear only around the player
+//   resetOnFall  a fall starts the level over (qubits and all), keeping lives and falls
+export const LATER_BONUS_LEVELS = [
 ];
 
 // Bonus levels: only in "Choose level", after the climb's floors and the terrace.

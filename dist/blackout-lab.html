@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-Cgm/XR8NlwfU9fEsRskayA+GZCsJ3jHHaNzLLBsCJBg='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IZDtjWnAdFSPyMCad3gH268bGy/ZCbYjYPAnzc7PZ6k='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -588,7 +588,7 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
                   <div><dt><kbd>H</kbd></dt><dd>Use intercom for a hint</dd></div>
                   <div><dt><kbd>T</kbd></dt><dd>Describe what is around you (for screen readers)</dd></div>
                   <div><dt><kbd>P</kbd></dt><dd>Pause and options</dd></div>
-                  <div><dt>Hold <kbd>R</kbd></dt><dd>Restart the floor</dd></div>
+                  <div><dt>Hold <kbd>R</kbd></dt><dd id="key-restart">Restart the floor</dd></div>
                   <div><dt><kbd>M</kbd></dt><dd>Sound on or off</dd></div>
                 </dl>
               </div>
@@ -614,6 +614,7 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
                 <div class="title-actions">
                   <button type="button" class="primary" id="btn-resume">Resume</button>
                   <button type="button" class="key-btn" id="btn-restart-2">Restart floor</button>
+                  <button type="button" class="key-btn" id="btn-restart-tutorial" hidden>Restart tutorial</button>
                   <button type="button" class="key-btn" id="btn-quit">Back to title</button>
                 </div>
               </div>
@@ -2251,20 +2252,27 @@ const STORY_LEVELS = [
 const LATER_BONUS_LEVELS = [
 ];
 
-// The tutorial: its own section in the lists, after story mode, open from the start. One level of
-// stages, each a room that brings in one gate or element. The player and the Professor start each
-// stage on the far left; walking off the right edge goes straight into the next (a room's `next`),
-// and the last stage has the exit. One star, for finishing it (`tutorial`). A fall costs no life
-// here: back to the last terminal used, or the stage's start.
-//   rooms[]: { id, name, title, goal, next?, professor, ... } as a level's own fields
-//   intercoms[].stand  the Professor (in the room, `professor`) goes to this intercom's spot to
-//              say its lines: he goes ahead of you through the stage
-const tutorialStage = ({ id, name, title, goal, q, op, next, lines }) => ({
+// The tutorial: its own section in the lists, after story mode, open from the start. One level
+// (`tutorial`, one star for finishing it) made of stages, each brought in on its own: its own
+// qubits, lettered from A, and its own circuit, from the start. The player and the Professor start
+// each stage on the far left; he stays there, calling out what he has to say as you reach each
+// part (`reach` intercoms, below). Walking off the right edge loads the next stage; there is no
+// way back. Hold R resets the stage you are in; the pause menu can also restart the tutorial.
+// Falls cost no life: back to the last terminal used, or the stage's start.
+//   stages[]: { id, name, title, goal, gates, qubits, concept?, ... } and a room's own fields;
+//              `stageOf(level, k)` gives stage k as a level of its own
+//   intercoms[].reach  said as soon as the player is on that surface at or past `zone`'s start
+//              (not only inside it), so a jump over the spot does not skip it
+//   intercoms[].yell   the Professor calls this from where he stands: no box here, nothing to
+//              walk up to and use
+const tutorialStage = ({ id, name, title, goal, gates, op, lines, concept }) => ({
   id,
   name,
   title,
   goal,
-  next,
+  gates,
+  concept,
+  qubits: [{ id: 'A', init: '0', role: 'platform' }],
   spawn: { x: 16, y: 440 },
   solids: [
     { kind: 'ground', x: 0, y: 440, w: 300, h: 100 }, // the start: the player, the Professor, the terminal
@@ -2273,13 +2281,13 @@ const tutorialStage = ({ id, name, title, goal, q, op, next, lines }) => ({
   ],
   // Raised, the platform is a step up from the start and a step up to the way on (50 px each);
   // lowered, it sits 20 px over the floor of the gap.
-  platforms: [{ q, x: 320, w: 100, y0: 500, y1: 390, need: 1 }],
+  platforms: [{ q: 'A', x: 320, w: 100, y0: 500, y1: 390, need: 1 }],
   professor: { x: 70, y: 440 },
   terminals: [{ id: 'T1', x: 250, y: 440, ops: [op] }],
   // The Professor in person, beside you: he speaks as the stage begins (Automatic Hints or not).
   intercoms: [{ id: 'P', x: 70, y: 440, zone: [0, 120], person: true, always: true, lines }],
-  decor: next ? [{ type: 'sign', x: 880, y: 300, lines: ['→'] }] : [],
-  door: next ? null : { x: 925, y: 340, key: null, lock: [] },
+  decor: [],
+  door: { x: 925, y: 340, key: null, lock: [] },
 });
 
 const TUTORIAL_LEVELS = [
@@ -2291,25 +2299,28 @@ const TUTORIAL_LEVELS = [
     story: true,
     tutorial: true, // one star: finishing it
     lit: true, // the lab with its lights on
-    gates: ['x', 'h'],
-    qubits: [
-      { id: 'A', init: '1', role: 'platform' },
-      { id: 'B', init: '0', role: 'platform' },
-      { id: 'C', init: '1', role: 'platform' },
-      { id: 'D', init: '0', role: 'platform' },
-    ],
-    rooms: [
+    goal: 'Follow the Professor through each stage, out to the right.',
+    hints: [],
+    shortest: 0,
+    takeaway: 'X flips a platform for sure; H and a look leave it to chance, so you look again until it comes up the way you need.',
+    stages: [
       // Stage 1: platforms and X. A is raised (1): a step up to the ledge, too high to jump to from
       // the floor. B is lowered (0), with a gap too wide to jump: X at T1 raises it level with the
       // ledge. C is raised (1), out of reach over another wide gap: X at T2 lowers it to a bridge.
-      // Both gaps are 185 px, past a running jump (about 140 px with coyote time).
-      // A fall (under B or C) goes back to the last terminal used.
+      // Both gaps are 185 px, past a running jump (about 140 px with coyote time). A fall (under B
+      // or C) goes back to the last terminal used.
       {
         id: 'x',
         name: 'Stage 1: Platforms and X',
         title: ['STAGE ONE', 'PLATFORMS AND X'],
         goal: 'Climb up by A, raise B with X at T1, then lower C with X at T2 and walk out to the right.',
-        next: 'h',
+        gates: ['x'],
+        concept: 'Each platform is a qubit: 0 is low, 1 is high. X flips it with certainty: lowered to raised, or raised to lowered.',
+        qubits: [
+          { id: 'A', init: '1', role: 'platform' },
+          { id: 'B', init: '0', role: 'platform' },
+          { id: 'C', init: '1', role: 'platform' },
+        ],
         spawn: { x: 16, y: 440 },
         solids: [
           { kind: 'ground', x: 0, y: 440, w: 170, h: 100 }, // the start: the player and the Professor
@@ -2330,7 +2341,8 @@ const TUTORIAL_LEVELS = [
           { id: 'T1', x: 405, y: 300, ops: [{ gate: 'x', q: ['B'] }] },
           { id: 'T2', x: 705, y: 300, ops: [{ gate: 'x', q: ['C'] }] },
         ],
-        // The Professor in person: at the start, then (`stand`) ahead of you on the ledge and past B.
+        // The Professor in person at the start; then, from there, he calls out to you on the
+        // ledge and past B.
         intercoms: [
           {
             id: 'P',
@@ -2351,7 +2363,8 @@ const TUTORIAL_LEVELS = [
             zone: [250, 370],
             person: true,
             always: true,
-            stand: true,
+            reach: true,
+            yell: true,
             lines: [
               'The platforms each represent one bit of information. The “0” state is low, while the “1” state is high.',
               'This next platform is too low. Press ENTER by the terminal to apply an operation, called a quantum gate. To flip 0 to 1, use the X gate.',
@@ -2364,35 +2377,48 @@ const TUTORIAL_LEVELS = [
             zone: [625, 685],
             person: true,
             always: true,
-            stand: true,
+            reach: true,
+            yell: true,
             lines: ['Excellent! That’s a tough jump to get to the next area. Try lowering the platform with the X gate.'],
           },
         ],
         decor: [{ type: 'sign', x: 940, y: 260, lines: ['→'] }],
         door: null,
       },
-      // Stage 2: H. D starts lowered; H at T1 puts it in superposition, and the flashlight measures
+      // Stage 2: H. A starts lowered; H at T1 puts it in superposition, and the flashlight measures
       // it: raised, go on; lowered, H and look again.
       tutorialStage({
         id: 'h',
         name: 'Stage 2: H',
         title: ['STAGE TWO', 'HADAMARD'],
-        goal: 'Put D in superposition with H, then shine the flashlight on it until it comes up raised.',
-        q: 'D',
-        op: { gate: 'h', q: ['D'] },
-        next: null,
+        goal: 'Put A in superposition with H, then shine the flashlight on it until it comes up raised.',
+        gates: ['h'],
+        concept: 'H puts a qubit in an equal superposition, and a look with the flashlight makes it pick one, at random.',
+        op: { gate: 'h', q: ['A'] },
         lines: ['Bzzz'],
       }),
     ],
-    spawn: { x: 16, y: 440 },
-    shortest: 0,
-    goal: 'Follow the Professor through each stage, out to the right.',
-    concept:
-      'One idea per stage. X flips a qubit with certainty: lowered to raised, or raised to lowered. H puts it in an equal superposition, and a look with the flashlight makes it pick one, at random.',
-    hints: [],
-    takeaway: 'X flips a platform for sure; H and a look leave it to chance, so you look again until it comes up the way you need.',
   },
 ];
+
+// Stage k of a level made of stages (the tutorial) as a level of its own: the stage's qubits,
+// gates and room, under the level's id, name and stars. The first stage opens with the level's
+// title card; later ones, and a reset, with their own. `next`: there is a stage after this one.
+function stageOf(level, k = 0) {
+  if (!level || !level.stages) return level;
+  const stage = level.stages[k];
+  return {
+    ...level,
+    ...stage,
+    id: level.id,
+    name: level.name,
+    stageIndex: k,
+    stageName: stage.name,
+    stageTitle: stage.title,
+    title: k === 0 ? level.title : stage.title,
+    next: k + 1 < level.stages.length ? level.stages[k + 1].id : null,
+  };
+}
 
 // Bonus levels: only in "Choose level", after the climb's floors and the terrace.
 const BONUS_LEVELS = [
@@ -2702,7 +2728,7 @@ const ROLE_WORDS = {
   player: ['on the lower path', 'on the upper path'],
 };
 
-return { WORLD, PLATFORM_H, LIVES_PER_FLOOR, richHtml, gateSymbolHtml, GATE_INFO, LEVELS, TERRACE, BEAST, STORY_LEVELS, LATER_BONUS_LEVELS, TUTORIAL_LEVELS, BONUS_LEVELS, roomsOf, ROLE_NAME, ROLE_WORDS };
+return { WORLD, PLATFORM_H, LIVES_PER_FLOOR, richHtml, gateSymbolHtml, GATE_INFO, LEVELS, TERRACE, BEAST, STORY_LEVELS, LATER_BONUS_LEVELS, TUTORIAL_LEVELS, stageOf, BONUS_LEVELS, roomsOf, ROLE_NAME, ROLE_WORDS };
 })();
 
 // ============================================================================
@@ -7469,8 +7495,10 @@ function createRenderer(canvas) {
     const bx = Math.max(10, Math.min(WORLD.w - w - 10, who.x - w / 2));
     // A speaker high up, or an intercom set `low` (the roof, clear of the fight): the bubble goes low.
     const high = who.y < WORLD.h / 2 || !!box.low;
-    // In person, the bubble sits just above his head, with a short tail.
-    const by = prof ? Math.max(12, prof.y - 46 - 34 - h) : high ? WORLD.h - h - 16 : 12;
+    // In person, the bubble sits just above his head, with a short tail. In the tutorial he calls
+    // out from where he started, across the room: the bubble goes at the top of the screen, clear
+    // of the climb, with a long tail down to him.
+    const by = prof ? (G.level.tutorial ? 12 : Math.max(12, prof.y - 46 - 34 - h)) : high ? WORLD.h - h - 16 : 12;
     const pop = Math.min(1, ic.t / 0.15);
     ctx.globalAlpha = pop;
     const sx = who.x;
@@ -8243,7 +8271,7 @@ function grabDom() {
     'lab', 'viewport', 'game', 'overlay', 'toast', 'touch', 'prompt', 'dock-play', 'dock-terminal', 'term-title', 'term-ops',
     'term-status', 'term-close', 'hud-floor', 'hud-name', 'hud-lives', 'hud-torch', 'btn-restart', 'btn-pause', 'btn-sound', 'btn-menu', 'btn-reset', 'star-total', 'options', 'opt-code', 'btn-code', 'opt-code-status', 'note', 'opt-floor',
     'btn-start', 'btn-floors', 'title-floors', 'opt-lives', 'btn-resume',
-    'btn-restart-2', 'btn-quit', 'complete-eyebrow', 'complete-h', 'complete-stars', 'complete-star-list', 'complete-takeaway',
+    'btn-restart-2', 'btn-restart-tutorial', 'key-restart', 'btn-quit', 'complete-eyebrow', 'complete-h', 'complete-stars', 'complete-star-list', 'complete-takeaway',
     'complete-stats', 'btn-next', 'btn-replay', 'btn-complete-title', 'btn-retry', 'btn-over-quit', 'win-stars', 'win-stats', 'win-floors', 'btn-home', 'error-text',
     'btn-error-retry', 'circuit-labels', 'circuit-gates', 'circuit-readout', 'circuit-desc', 'stats', 'code', 'copy-code', 'probs', 'joint', 'floor-tag', 'goal', 'concept',
     'gate-list', 'hints', 'hint-button', 'log', 'live', 'about', 'circuit-expand', 'dev', 'dev-circuit-right', 'dev-lock-text', 'dev-swap-delay', 'dev-swap-delay-text', 'pause-dev-slot', 'pause-keys', 'pause-stars',
@@ -8513,6 +8541,7 @@ function createUI(dom, handlers) {
   click(dom.btnResume, handlers.resume);
   click(dom.btnRestart, handlers.restart);
   click(dom.btnRestart2, handlers.restart);
+  click(dom.btnRestartTutorial, handlers.restartTutorial);
   click(dom.btnQuit, handlers.quit);
   click(dom.btnOverQuit, handlers.quit);
   click(dom.btnNext, handlers.next);
@@ -8695,6 +8724,14 @@ function createUI(dom, handlers) {
       dom.btnPause.disabled = !playing;
       dom.btnRestart.disabled = !playing;
     },
+    // A level made of stages (the tutorial): R resets the stage you are in (Reset room), and the
+    // pause menu can also restart the whole tutorial.
+    setStaged(on) {
+      dom.btnRestart.innerHTML = `${on ? 'Reset room' : 'Restart floor'} <kbd>Hold R</kbd>`;
+      dom.btnRestart2.textContent = on ? 'Reset room' : 'Restart floor';
+      dom.btnRestartTutorial.hidden = !on;
+      dom.keyRestart.textContent = on ? 'Reset the room you are in' : 'Restart the floor';
+    },
     setMenuButton(enabled) {
       dom.btnMenu.disabled = !enabled;
     },
@@ -8800,7 +8837,7 @@ return { grabDom, createUI };
 // game/game.js
 // ============================================================================
 const module_game_game = (() => {
-const { LEVELS, BONUS_LEVELS, LATER_BONUS_LEVELS, TUTORIAL_LEVELS, BEAST, STORY_LEVELS, TERRACE, WORLD, PLATFORM_H, LIVES_PER_FLOOR, GATE_INFO, ROLE_WORDS, roomsOf } = module_game_levels;
+const { LEVELS, BONUS_LEVELS, LATER_BONUS_LEVELS, TUTORIAL_LEVELS, BEAST, STORY_LEVELS, TERRACE, WORLD, PLATFORM_H, LIVES_PER_FLOOR, GATE_INFO, ROLE_WORDS, roomsOf, stageOf } = module_game_levels;
 const { TORCH, PLAYER, slotRect, slotMid, doorRect, lockRect, screenRect, center, handOf, rectLit, pointLit, lightPolygon, rectInLight, LIGHT_KINDS, cavityBlocked, cavityHolds } = module_game_geometry;
 const { STORY } = module_game_story;
 const { createQuantum } = module_game_quantum;
@@ -9025,6 +9062,7 @@ function startGame() {
   const input = createInput(dom.game, WORLD);
 
   const G = {
+    stage: 0, // the stage of a level made of stages (the tutorial) being played
     mode: 'boot', // boot | title | loading | play | terminal | dialogue | cutscene | paused | falling | complete | over | win | error
     t: 0,
     epoch: 0,
@@ -9072,6 +9110,7 @@ function startGame() {
     pause: () => pause(),
     resume: () => resume(),
     restart: () => restartFloor(),
+    restartTutorial: () => restartTutorial(),
     quit: () => toTitle(),
     next: () => nextFloor(),
     replay: () => loadLevel(G.levelIndex), // Restart floor, on the level's end screen
@@ -9490,11 +9529,14 @@ function startGame() {
 
   async function loadLevel(index, opts) {
     if (index === LEVELS.length) return loadTerrace();
-    const level = levelAt(index);
+    // A level made of stages (the tutorial) loads one stage at a time: `opts.stage`, from 0.
+    const stage = (opts && opts.stage) || 0;
+    const level = stageOf(levelAt(index), stage);
     if (!level) return toTitle();
     const epoch = (G.epoch += 1);
     const backdrop = !!(opts && opts.backdrop);
     const carry = opts && opts.carry;
+    G.stage = stage;
     if (G.terminal || G.passive) ui.closeTerminal();
     G.levelIndex = index;
     buildFloor(level);
@@ -9509,9 +9551,13 @@ function startGame() {
     }
     // After a fall the attempt goes on (lives and falls kept); anything else, a restart included,
     // is a fresh attempt: three lives, no falls.
+    // On into the next stage (`carry` 'stage'): the attempt goes on, its clock and count too.
+    const onward = carry === 'stage' && G.stats;
+    const kept = onward ? { stats: G.stats, time: G.floorTime } : null;
     const falls = carry === 'fall' && G.stats ? G.stats.falls : 0;
-    G.stats = { gates: 0, looks: 0, unlucky: 0, denied: 0, chance: 0, falls };
-    if (carry !== 'fall') {
+    G.stats = kept ? kept.stats : { gates: 0, looks: 0, unlucky: 0, denied: 0, chance: 0, falls };
+    if (kept) G.floorTime = kept.time;
+    if (carry !== 'fall' && carry !== 'stage') {
       G.lives = LIVES_PER_FLOOR;
       G.hints = 0;
     }
@@ -9530,14 +9576,19 @@ function startGame() {
     setMode('play');
     if (carry === 'fall') {
       say(`You fell. The floor reset to its starting state. Lives left: ${G.infinite ? 'unlimited' : G.lives}.`, 'bad', true);
+    } else if (carry === 'restart' && level.stages) {
+      say(`${level.stageName} reset: platforms and circuit are back to their starting states.`, 'info', true);
     } else if (carry === 'restart') {
       say('Floor restarted: platforms and circuit are back to their starting states.', 'info', true);
+    } else if (level.stages) {
+      say(`${level.tag}: ${level.name}, ${level.stageName}. ${level.goal}`, 'info');
     } else {
       say(`${isBonus(index) ? level.tag : `Floor ${index + 1}`}: ${level.name}. ${level.goal}`, 'info');
     }
     if (level.beast) startBeast(!carry); // a restart (R) skips the intro; a fall does not reload at all (respawn)
     G.titleCard = carry === 'fall' ? null : level.title || null; // not again after a fall
-    ui.setGameLabel(`${level.tag || `Floor ${index + 1}`}: ${level.name}. ${level.goal}`);
+    ui.setGameLabel(`${level.tag || `Floor ${index + 1}`}: ${level.name}${level.stages ? `, ${level.stageName}` : ''}. ${level.goal}`);
+    ui.setStaged(!!level.stages); // the tutorial: Reset room (Hold R) and Restart tutorial
     G.banner = null;
     ui.setHintsShown(!usesIntercom(level)); // in story mode, hints come over the intercom
     // The opening line is said every time the floor starts, restarts and falls included.
@@ -9597,25 +9648,15 @@ function startGame() {
     G.touchUnderfoot = false;
   }
 
-  // A stage of the tutorial: walking off its right edge takes you straight into the next one,
-  // at its left, with its own title card (and the Professor already there).
+  // A stage of the tutorial: walking off its right edge loads the next one, fresh (its own
+  // qubits and circuit), at its left, with its own title card. There is no way back.
   function nextStage() {
-    const index = G.rooms.findIndex((r) => r.id === G.room.next);
-    if (index < 0) return;
     if (G.intercom) clearIntercom();
     closePassive();
-    G.roomIndex = index;
-    G.room = G.rooms[index];
-    G.lastTerminal = null;
-    placePlayer(G.room.spawn.x, G.room.spawn.y);
-    G.player.facing = 1;
-    G.fx = [];
-    G.floaters = [];
-    G.bubbles = [];
-    G.titleCard = G.room.title;
     audio.play('click');
-    ui.announce(G.room.title ? G.room.title.join(': ') : G.room.name);
-    ui.setGameLabel(`${G.level.tag}: ${G.level.name}, ${G.room.name}. ${G.room.goal || G.level.goal}`);
+    loadLevel(G.levelIndex, { stage: G.stage + 1, carry: 'stage' }).then((ok) => {
+      if (ok) ui.announce(G.level.stageTitle ? G.level.stageTitle.join(': ') : G.level.stageName);
+    });
   }
 
   function enterRoom(portal) {
@@ -10491,7 +10532,7 @@ function startGame() {
     }
     // An intercom right in front of you (a person: beside them): Enter calls the Professor (talks).
     // Only when nothing else is in reach: at a terminal, Enter applies its gate and H calls.
-    if (!best && G.level.story) for (const ic of room.intercoms || []) offer('intercom', ic, ic.x, ic.y, ic.person ? 46 : 16);
+    if (!best && G.level.story) for (const ic of room.intercoms || []) if (!ic.yell) offer('intercom', ic, ic.x, ic.y, ic.person ? 46 : 16);
     if (best) best.obj.near = true;
     return best;
   }
@@ -11084,7 +11125,7 @@ function startGame() {
     if (!pl.onGround || !G.room.intercoms) return null;
     const cx = pl.x + PLAYER.w / 2;
     const feet = pl.y + PLAYER.h;
-    const here = G.room.intercoms.find((i) => Math.abs(cx - i.x) < (i.person ? 46 : 34) && Math.abs(feet - i.y) < 6);
+    const here = G.room.intercoms.find((i) => !i.yell && Math.abs(cx - i.x) < (i.person ? 46 : 34) && Math.abs(feet - i.y) < 6);
     if (here) return here;
     // Anywhere the terminal beside it can be used.
     const term = G.passive || G.room.terminals.find((t) => t.near);
@@ -11098,7 +11139,7 @@ function startGame() {
     const cx = pl.x + PLAYER.w / 2;
     const feet = pl.y + PLAYER.h;
     // The Professor in person: anywhere beside him, either side.
-    return G.room.intercoms.find((i) => Math.abs(cx - i.x) < (i.person ? 46 : 16) && Math.abs(feet - i.y) < 6) || null;
+    return G.room.intercoms.find((i) => !i.yell && Math.abs(cx - i.x) < (i.person ? 46 : 16) && Math.abs(feet - i.y) < 6) || null;
   }
 
   // Who is speaking a line: a person in the room (a level's `people`, by id: the line's own `who`,
@@ -11126,8 +11167,6 @@ function startGame() {
   function speak(box, lines, done, who, asked) {
     if (!box || !lines || !lines.length) return;
     G.intercom = { box, lines, index: 0, t: 0, done, who, asked: !!asked };
-    // `stand`: the Professor in the room goes to this intercom's spot to say it.
-    if (box.stand && G.room.professor) G.room.professor = { x: box.x, y: box.y };
     box.heard = true;
     audio.play('radio');
     sayIntercom();
@@ -11214,7 +11253,8 @@ function startGame() {
     if (ic) {
       ic.t += dt;
       // The player walking (or jumping) into the bubble clears it. `rect` is set as it is drawn.
-      const r = ic.rect;
+      // Not in the tutorial, where every line is one to read.
+      const r = !G.level.tutorial && ic.rect;
       const pl = G.player;
       if (r && pl.x < r.x + r.w && pl.x + PLAYER.w > r.x && pl.y < r.y + r.h && pl.y + PLAYER.h > r.y) clearIntercom();
     }
@@ -11240,7 +11280,8 @@ function startGame() {
       // Only with Automatic Hints on (otherwise H asks), or always (`always`); `manual`: only ever asked.
       if (i.heard || (!G.dev.autoHints && !i.always) || i.manual) continue;
       const [x0, x1] = i.zone || [i.x - 60, i.x + 60];
-      if (cx >= x0 && cx <= x1 && Math.abs(feet - i.y) < 6) {
+      // `reach`: anywhere on that surface at or past the zone's start (a jump over it still counts).
+      if (cx >= x0 && (i.reach || cx <= x1) && Math.abs(feet - i.y) < 6) {
         // Another intercom's bubble still up (an old "That was lucky!", say) gives way to this
         // one once it has been read for a moment; until then this one waits its turn.
         if (G.intercom && (G.intercom.box === i || G.intercom.t < 1)) break;
@@ -12366,8 +12407,15 @@ function startGame() {
     return true;
   }
 
+  // In the tutorial, the stage you are in (Reset room); anywhere else, the floor.
   function restartFloor() {
     if (!['play', 'terminal', 'dialogue', 'cutscene', 'paused'].includes(G.mode)) return;
+    loadLevel(G.levelIndex, { carry: 'restart', stage: G.stage });
+  }
+
+  // The tutorial from its first stage (the pause menu's Restart tutorial).
+  function restartTutorial() {
+    if (!['play', 'terminal', 'dialogue', 'cutscene', 'paused'].includes(G.mode) || !G.level.stages) return;
     loadLevel(G.levelIndex, { carry: 'restart' });
   }
 

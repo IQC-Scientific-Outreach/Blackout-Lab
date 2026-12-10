@@ -3426,8 +3426,10 @@ export function createRenderer(canvas) {
     const bx = Math.max(10, Math.min(WORLD.w - w - 10, who.x - w / 2));
     // A speaker high up, or an intercom set `low` (the roof, clear of the fight): the bubble goes low.
     const high = who.y < WORLD.h / 2 || !!box.low;
-    // In person, the bubble sits just above his head, with a short tail.
-    const by = prof ? Math.max(12, prof.y - 46 - 34 - h) : high ? WORLD.h - h - 16 : 12;
+    // In person, the bubble sits just above his head, with a short tail. In the tutorial he calls
+    // out from where he started, across the room: the bubble goes at the top of the screen, clear
+    // of the climb, with a long tail down to him.
+    const by = prof ? (G.level.tutorial ? 12 : Math.max(12, prof.y - 46 - 34 - h)) : high ? WORLD.h - h - 16 : 12;
     const pop = Math.min(1, ic.t / 0.15);
     ctx.globalAlpha = pop;
     const sx = who.x;

@@ -12,7 +12,7 @@ export function grabDom() {
     'lab', 'viewport', 'game', 'overlay', 'toast', 'touch', 'prompt', 'dock-play', 'dock-terminal', 'term-title', 'term-ops',
     'term-status', 'term-close', 'hud-floor', 'hud-name', 'hud-lives', 'hud-torch', 'btn-restart', 'btn-pause', 'btn-sound', 'btn-menu', 'btn-reset', 'star-total', 'options', 'opt-code', 'btn-code', 'opt-code-status', 'note', 'opt-floor',
     'btn-start', 'btn-floors', 'title-floors', 'opt-lives', 'btn-resume',
-    'btn-restart-2', 'btn-quit', 'complete-eyebrow', 'complete-h', 'complete-stars', 'complete-star-list', 'complete-takeaway',
+    'btn-restart-2', 'btn-restart-tutorial', 'key-restart', 'btn-quit', 'complete-eyebrow', 'complete-h', 'complete-stars', 'complete-star-list', 'complete-takeaway',
     'complete-stats', 'btn-next', 'btn-replay', 'btn-complete-title', 'btn-retry', 'btn-over-quit', 'win-stars', 'win-stats', 'win-floors', 'btn-home', 'error-text',
     'btn-error-retry', 'circuit-labels', 'circuit-gates', 'circuit-readout', 'circuit-desc', 'stats', 'code', 'copy-code', 'probs', 'joint', 'floor-tag', 'goal', 'concept',
     'gate-list', 'hints', 'hint-button', 'log', 'live', 'about', 'circuit-expand', 'dev', 'dev-circuit-right', 'dev-lock-text', 'dev-swap-delay', 'dev-swap-delay-text', 'pause-dev-slot', 'pause-keys', 'pause-stars',
@@ -282,6 +282,7 @@ export function createUI(dom, handlers) {
   click(dom.btnResume, handlers.resume);
   click(dom.btnRestart, handlers.restart);
   click(dom.btnRestart2, handlers.restart);
+  click(dom.btnRestartTutorial, handlers.restartTutorial);
   click(dom.btnQuit, handlers.quit);
   click(dom.btnOverQuit, handlers.quit);
   click(dom.btnNext, handlers.next);
@@ -463,6 +464,14 @@ export function createUI(dom, handlers) {
     setPlaying(playing) {
       dom.btnPause.disabled = !playing;
       dom.btnRestart.disabled = !playing;
+    },
+    // A level made of stages (the tutorial): R resets the stage you are in (Reset room), and the
+    // pause menu can also restart the whole tutorial.
+    setStaged(on) {
+      dom.btnRestart.innerHTML = `${on ? 'Reset room' : 'Restart floor'} <kbd>Hold R</kbd>`;
+      dom.btnRestart2.textContent = on ? 'Reset room' : 'Restart floor';
+      dom.btnRestartTutorial.hidden = !on;
+      dom.keyRestart.textContent = on ? 'Reset the room you are in' : 'Restart the floor';
     },
     setMenuButton(enabled) {
       dom.btnMenu.disabled = !enabled;

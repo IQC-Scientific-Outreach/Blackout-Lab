@@ -160,14 +160,14 @@ Story mode is the game as it is being built. **Enter the building** starts it, a
 
 ## Tutorial
 
-Listed after story mode in "Choose level" (and the pause menu), and open from the start: one level, **Professor's Learning Lab** (`TUTORIAL_LEVELS` in `game/levels.js`). It is built from stages, each a room that brings in one gate or element. Each stage starts with the player and the Professor (in person) on the far left; he speaks as the stage begins, then goes ahead of you to say the rest where it applies (an intercom's `stand`). Walking off the right edge goes straight into the next stage, with its own title card and goal; the last stage has the exit. Falls cost no lives here (the hearts show ∞): back to the last terminal used, or the stage's start. One star, for finishing it; the end screen's Next starts story mode.
+Listed after story mode in "Choose level" (and the pause menu), and open from the start: one level, **Professor's Learning Lab** (`TUTORIAL_LEVELS` in `game/levels.js`). It is built from stages (`stages`), each bringing in one gate or element, most with several platforms to show its different behaviours. Each stage loads on its own: its own platforms, lettered from A, and its own circuit, from the start. Each starts with the player and the Professor (in person) on the far left; he stays there, and calls out the rest of what he has to say as you reach each part (his bubble at the top of the screen, with a tail down to him). A line is said as soon as you are at or past its spot (`reach`), so a jump over it does not skip it, and walking into a bubble does not close it here. Walking off the right edge loads the next stage, with its own title card and goal; there is no way back. The last stage has the exit. Hold R (or **Reset room**) resets the stage you are in; the pause menu's **Restart tutorial** goes back to the first. Falls cost no lives (the hearts show ∞): back to the last terminal used, or the stage's start. One star, for finishing it; the end screen's Next starts story mode.
 
 | Stage | What happens |
 | --- | --- |
 | 1 Platforms and X | The Professor welcomes you and points out A, raised (1): jump onto it and up to the ledge. On the ledge he explains 0 (low) and 1 (high) and the X gate: B is lowered past a gap too wide to jump, so X at T1 raises it level with the ledge. Past B: "That's a tough jump", as C is raised out of reach over another wide gap; X at T2 lowers it to a bridge, then out to the right. |
-| 2 H | D starts lowered (placeholder lines, "Bzzz"). H at T1 puts it in superposition; shine the flashlight on it until it comes up raised (H again if it lands lowered). The exit is at the far right. |
+| 2 H | A starts lowered (placeholder lines, "Bzzz"). H at T1 puts it in superposition; shine the flashlight on it until it comes up raised (H again if it lands lowered). The exit is at the far right. |
 
-A room's `next` names the stage the right edge leads to; `title`, `goal` and `professor` are the stage's own.
+`stageOf(level, k)` in `game/levels.js` gives stage k as a level of its own (its qubits, gates, concept, title and goal, under the tutorial's id, name and star).
 
 ## Where the quantum computing is
 

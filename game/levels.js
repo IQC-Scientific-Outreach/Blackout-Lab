@@ -1447,20 +1447,27 @@ export const STORY_LEVELS = [
 export const LATER_BONUS_LEVELS = [
 ];
 
-// The tutorial: its own section in the lists, after story mode, open from the start. One level of
-// stages, each a room that brings in one gate or element. The player and the Professor start each
-// stage on the far left; walking off the right edge goes straight into the next (a room's `next`),
-// and the last stage has the exit. One star, for finishing it (`tutorial`). A fall costs no life
-// here: back to the last terminal used, or the stage's start.
-//   rooms[]: { id, name, title, goal, next?, professor, ... } as a level's own fields
-//   intercoms[].stand  the Professor (in the room, `professor`) goes to this intercom's spot to
-//              say its lines: he goes ahead of you through the stage
-const tutorialStage = ({ id, name, title, goal, q, op, next, lines }) => ({
+// The tutorial: its own section in the lists, after story mode, open from the start. One level
+// (`tutorial`, one star for finishing it) made of stages, each brought in on its own: its own
+// qubits, lettered from A, and its own circuit, from the start. The player and the Professor start
+// each stage on the far left; he stays there, calling out what he has to say as you reach each
+// part (`reach` intercoms, below). Walking off the right edge loads the next stage; there is no
+// way back. Hold R resets the stage you are in; the pause menu can also restart the tutorial.
+// Falls cost no life: back to the last terminal used, or the stage's start.
+//   stages[]: { id, name, title, goal, gates, qubits, concept?, ... } and a room's own fields;
+//              `stageOf(level, k)` gives stage k as a level of its own
+//   intercoms[].reach  said as soon as the player is on that surface at or past `zone`'s start
+//              (not only inside it), so a jump over the spot does not skip it
+//   intercoms[].yell   the Professor calls this from where he stands: no box here, nothing to
+//              walk up to and use
+const tutorialStage = ({ id, name, title, goal, gates, op, lines, concept }) => ({
   id,
   name,
   title,
   goal,
-  next,
+  gates,
+  concept,
+  qubits: [{ id: 'A', init: '0', role: 'platform' }],
   spawn: { x: 16, y: 440 },
   solids: [
     { kind: 'ground', x: 0, y: 440, w: 300, h: 100 }, // the start: the player, the Professor, the terminal
@@ -1469,13 +1476,13 @@ const tutorialStage = ({ id, name, title, goal, q, op, next, lines }) => ({
   ],
   // Raised, the platform is a step up from the start and a step up to the way on (50 px each);
   // lowered, it sits 20 px over the floor of the gap.
-  platforms: [{ q, x: 320, w: 100, y0: 500, y1: 390, need: 1 }],
+  platforms: [{ q: 'A', x: 320, w: 100, y0: 500, y1: 390, need: 1 }],
   professor: { x: 70, y: 440 },
   terminals: [{ id: 'T1', x: 250, y: 440, ops: [op] }],
   // The Professor in person, beside you: he speaks as the stage begins (Automatic Hints or not).
   intercoms: [{ id: 'P', x: 70, y: 440, zone: [0, 120], person: true, always: true, lines }],
-  decor: next ? [{ type: 'sign', x: 880, y: 300, lines: ['→'] }] : [],
-  door: next ? null : { x: 925, y: 340, key: null, lock: [] },
+  decor: [],
+  door: { x: 925, y: 340, key: null, lock: [] },
 });
 
 export const TUTORIAL_LEVELS = [
@@ -1487,25 +1494,28 @@ export const TUTORIAL_LEVELS = [
     story: true,
     tutorial: true, // one star: finishing it
     lit: true, // the lab with its lights on
-    gates: ['x', 'h'],
-    qubits: [
-      { id: 'A', init: '1', role: 'platform' },
-      { id: 'B', init: '0', role: 'platform' },
-      { id: 'C', init: '1', role: 'platform' },
-      { id: 'D', init: '0', role: 'platform' },
-    ],
-    rooms: [
+    goal: 'Follow the Professor through each stage, out to the right.',
+    hints: [],
+    shortest: 0,
+    takeaway: 'X flips a platform for sure; H and a look leave it to chance, so you look again until it comes up the way you need.',
+    stages: [
       // Stage 1: platforms and X. A is raised (1): a step up to the ledge, too high to jump to from
       // the floor. B is lowered (0), with a gap too wide to jump: X at T1 raises it level with the
       // ledge. C is raised (1), out of reach over another wide gap: X at T2 lowers it to a bridge.
-      // Both gaps are 185 px, past a running jump (about 140 px with coyote time).
-      // A fall (under B or C) goes back to the last terminal used.
+      // Both gaps are 185 px, past a running jump (about 140 px with coyote time). A fall (under B
+      // or C) goes back to the last terminal used.
       {
         id: 'x',
         name: 'Stage 1: Platforms and X',
         title: ['STAGE ONE', 'PLATFORMS AND X'],
         goal: 'Climb up by A, raise B with X at T1, then lower C with X at T2 and walk out to the right.',
-        next: 'h',
+        gates: ['x'],
+        concept: 'Each platform is a qubit: 0 is low, 1 is high. X flips it with certainty: lowered to raised, or raised to lowered.',
+        qubits: [
+          { id: 'A', init: '1', role: 'platform' },
+          { id: 'B', init: '0', role: 'platform' },
+          { id: 'C', init: '1', role: 'platform' },
+        ],
         spawn: { x: 16, y: 440 },
         solids: [
           { kind: 'ground', x: 0, y: 440, w: 170, h: 100 }, // the start: the player and the Professor
@@ -1526,7 +1536,8 @@ export const TUTORIAL_LEVELS = [
           { id: 'T1', x: 405, y: 300, ops: [{ gate: 'x', q: ['B'] }] },
           { id: 'T2', x: 705, y: 300, ops: [{ gate: 'x', q: ['C'] }] },
         ],
-        // The Professor in person: at the start, then (`stand`) ahead of you on the ledge and past B.
+        // The Professor in person at the start; then, from there, he calls out to you on the
+        // ledge and past B.
         intercoms: [
           {
             id: 'P',
@@ -1547,7 +1558,8 @@ export const TUTORIAL_LEVELS = [
             zone: [250, 370],
             person: true,
             always: true,
-            stand: true,
+            reach: true,
+            yell: true,
             lines: [
               'The platforms each represent one bit of information. The “0” state is low, while the “1” state is high.',
               'This next platform is too low. Press ENTER by the terminal to apply an operation, called a quantum gate. To flip 0 to 1, use the X gate.',
@@ -1560,35 +1572,48 @@ export const TUTORIAL_LEVELS = [
             zone: [625, 685],
             person: true,
             always: true,
-            stand: true,
+            reach: true,
+            yell: true,
             lines: ['Excellent! That’s a tough jump to get to the next area. Try lowering the platform with the X gate.'],
           },
         ],
         decor: [{ type: 'sign', x: 940, y: 260, lines: ['→'] }],
         door: null,
       },
-      // Stage 2: H. D starts lowered; H at T1 puts it in superposition, and the flashlight measures
+      // Stage 2: H. A starts lowered; H at T1 puts it in superposition, and the flashlight measures
       // it: raised, go on; lowered, H and look again.
       tutorialStage({
         id: 'h',
         name: 'Stage 2: H',
         title: ['STAGE TWO', 'HADAMARD'],
-        goal: 'Put D in superposition with H, then shine the flashlight on it until it comes up raised.',
-        q: 'D',
-        op: { gate: 'h', q: ['D'] },
-        next: null,
+        goal: 'Put A in superposition with H, then shine the flashlight on it until it comes up raised.',
+        gates: ['h'],
+        concept: 'H puts a qubit in an equal superposition, and a look with the flashlight makes it pick one, at random.',
+        op: { gate: 'h', q: ['A'] },
         lines: ['Bzzz'],
       }),
     ],
-    spawn: { x: 16, y: 440 },
-    shortest: 0,
-    goal: 'Follow the Professor through each stage, out to the right.',
-    concept:
-      'One idea per stage. X flips a qubit with certainty: lowered to raised, or raised to lowered. H puts it in an equal superposition, and a look with the flashlight makes it pick one, at random.',
-    hints: [],
-    takeaway: 'X flips a platform for sure; H and a look leave it to chance, so you look again until it comes up the way you need.',
   },
 ];
+
+// Stage k of a level made of stages (the tutorial) as a level of its own: the stage's qubits,
+// gates and room, under the level's id, name and stars. The first stage opens with the level's
+// title card; later ones, and a reset, with their own. `next`: there is a stage after this one.
+export function stageOf(level, k = 0) {
+  if (!level || !level.stages) return level;
+  const stage = level.stages[k];
+  return {
+    ...level,
+    ...stage,
+    id: level.id,
+    name: level.name,
+    stageIndex: k,
+    stageName: stage.name,
+    stageTitle: stage.title,
+    title: k === 0 ? level.title : stage.title,
+    next: k + 1 < level.stages.length ? level.stages[k + 1].id : null,
+  };
+}
 
 // Bonus levels: only in "Choose level", after the climb's floors and the terrace.
 export const BONUS_LEVELS = [

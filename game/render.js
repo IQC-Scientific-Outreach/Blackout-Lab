@@ -3561,10 +3561,10 @@ export function createRenderer(canvas) {
     ctx.moveTo(close.x + close.w - 5, close.y + 5);
     ctx.lineTo(close.x + 5, close.y + close.h - 5);
     ctx.stroke();
-    // Lock In to Text (developer option): any key, once the line has been up 1 s.
+    // Lock In to Text (developer option): any key, once the line has been up 0.5 s.
     const locked = G.dev && G.dev.lockText && !ic.reaction; // a one-line reaction does not lock
     const more = ic.index < ic.lines.length - 1;
-    if (locked ? ic.asked || ic.t >= 1 : more) {
+    if (locked ? ic.asked || ic.t >= 0.5 : more) {
       ctx.textAlign = 'right';
       ctx.fillStyle = '#35607a';
       ctx.fillText(locked ? (more ? 'any key ▸' : 'any key ✓') : '↵ ▸', close.x - 8, by + 11);

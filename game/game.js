@@ -456,7 +456,7 @@ export function startGame() {
 
   function showLine() {
     const d = G.dialogue;
-    d.t = 0; // Lock In to Text: each line is up 1 s before a key moves it on
+    d.t = 0; // Lock In to Text: each line is up 0.5 s before a key moves it on
     const text = d.lines[d.index];
     const more = d.index < d.lines.length - 1;
     const key = G.dev.lockText ? 'Any key' : '↵';
@@ -2311,7 +2311,7 @@ export function startGame() {
   }
 
   // `asked`: the player called it up (H or ↵ at the box), so with Lock In to Text its lines
-  // move on at the next key, without the 1 s wait.
+  // move on at the next key, without the 0.5 s wait.
   function speak(box, lines, done, who, asked) {
     if (!box || !lines || !lines.length) return;
     G.intercom = { box, lines, index: 0, t: 0, done, who, asked: !!asked };
@@ -3730,10 +3730,10 @@ export function startGame() {
 
   // Lock In to Text (developer option): while the Professor's bubble (or a character's) is up, the
   // player cannot move and the floor waits (lights, swaps, broken terminals, the beast's paws); any
-  // key moves the bubble on, or closes it after its last line, once it has been up 1 s (keys before
+  // key moves the bubble on, or closes it after its last line, once it has been up 0.5 s (keys before
   // then do nothing). Keys held when it closes count again from their next press, so the key that
   // closed it does not carry the player on. P still pauses, M mutes, T describes.
-  const LOCK_READ = 1;
+  const LOCK_READ = 0.5;
   function lockedText(dt) {
     const ic = G.intercom;
     ic.t += dt;
@@ -3817,7 +3817,7 @@ export function startGame() {
       if (d) d.t = (d.t || 0) + dt;
       if (input.take('pause')) advanceDialogue(true);
       else if (G.dev.lockText) {
-        // Lock In to Text: any key, once the line has been up 1 s.
+        // Lock In to Text: any key, once the line has been up 0.5 s.
         const any = input.takeAny();
         input.clearPresses();
         if (any && d && (d.asked || d.t >= LOCK_READ)) {
@@ -3934,7 +3934,7 @@ export function startGame() {
         const talk = (story().talk || {})[hit.obj.id];
         if (talk) {
           talk(storyCtx(hit.obj));
-          // The player started this conversation: no 1 s wait on its lines (Lock In to Text).
+          // The player started this conversation: no 0.5 s wait on its lines (Lock In to Text).
           if (G.dialogue) G.dialogue.asked = true;
         }
       } else if (hit.type === 'portal') {

@@ -1475,10 +1475,11 @@ export const TUTORIAL_LEVELS = [
     takeaway: 'X flips a platform for sure; H and a look leave it to chance, so you look again until it comes up the way you need.',
     stages: [
       // Stage 1: platforms and X. A is raised (1): a step up to the ledge, too high to jump to from
-      // the floor. B is lowered (0), with a gap too wide to jump: X at T1 raises it level with the
-      // ledge. C is raised (1), out of reach over another wide gap: X at T2 lowers it to a bridge.
-      // Both gaps are 185 px, past a running jump (about 140 px with coyote time). A fall (under B
-      // or C) goes back to the last terminal used.
+      // the floor. B is lowered (0), in a gap too wide to jump: X at T1 raises it, a hop up to the
+      // far side (lowered, it is a hop back up to T1, never a trap). C is raised (1), out of reach
+      // over another wide gap: X at T2 lowers it to a bridge. Every platform fills its gap wall to
+      // wall, so there is no edge to slip off. Both gaps are 185 px, past a running jump (about
+      // 140 px with coyote time).
       {
         id: 'x',
         name: 'Stage 1: Platforms and X',
@@ -1496,20 +1497,20 @@ export const TUTORIAL_LEVELS = [
           { kind: 'ground', x: 0, y: 440, w: 170, h: 100 }, // the start: the player and the Professor
           { kind: 'ground', x: 170, y: 520, w: 80, h: 20 }, // under A: a step back up to the start
           { kind: 'ground', x: 250, y: 300, w: 190, h: 240 }, // the ledge, 140 up: T1
-          { kind: 'ground', x: 625, y: 300, w: 110, h: 240 }, // past B: T2
-          { kind: 'ground', x: 920, y: 300, w: 40, h: 240 }, // past C, out to the right
+          { kind: 'ground', x: 625, y: 260, w: 110, h: 280 }, // past B, 40 above the ledge: T2
+          { kind: 'ground', x: 920, y: 260, w: 40, h: 280 }, // past C, out to the right
         ],
         platforms: [
-          { q: 'A', x: 175, w: 70, y0: 500, y1: 370, need: 1 }, // 70 up from the floor, 70 under the ledge
-          // Raised, level with the ledge, a short hop each side; lowered, a 30 px drop past each end
-          // to fall through (no getting stuck down there).
-          { q: 'B', x: 470, w: 125, y0: 470, y1: 300, need: 1 },
-          { q: 'C', x: 740, w: 175, y0: 300, y1: 180, need: 0 }, // lowered, a bridge; raised, 120 up
+          { q: 'A', x: 170, w: 80, y0: 500, y1: 370, need: 1 }, // 70 up from the floor, 70 under the ledge
+          // Raised, 40 above the ledge, level with the far side; lowered, 80 under the ledge (a jump
+          // back up) and 120 under the far side (out of reach).
+          { q: 'B', x: 440, w: 185, y0: 380, y1: 260, need: 1 },
+          { q: 'C', x: 735, w: 185, y0: 260, y1: 120, need: 0 }, // lowered, a bridge; raised, 140 up
         ],
         professor: { x: 60, y: 440 },
         terminals: [
           { id: 'T1', x: 405, y: 300, ops: [{ gate: 'x', q: ['B'] }] },
-          { id: 'T2', x: 705, y: 300, ops: [{ gate: 'x', q: ['C'] }] },
+          { id: 'T2', x: 705, y: 260, ops: [{ gate: 'x', q: ['C'] }] },
         ],
         // The Professor in person at the start; then, from there, he calls out to you on the
         // ledge and past B.
@@ -1543,7 +1544,7 @@ export const TUTORIAL_LEVELS = [
           {
             id: 'P3',
             x: 650,
-            y: 300,
+            y: 260,
             zone: [625, 685],
             person: true,
             always: true,
@@ -1552,7 +1553,7 @@ export const TUTORIAL_LEVELS = [
             lines: ['Excellent! That’s a tough jump to get to the next area. Try lowering the platform with the X gate.'],
           },
         ],
-        decor: [{ type: 'sign', x: 940, y: 260, lines: ['→'] }],
+        decor: [{ type: 'sign', x: 940, y: 220, lines: ['→'] }],
         door: null,
       },
       // Stage 2: Hadamard and measurement. A starts in superposition: jumping on it collapses it,
@@ -1584,10 +1585,11 @@ export const TUTORIAL_LEVELS = [
           { kind: 'ground', x: 860, y: 400, w: 100, h: 140 }, // past C: the exit
         ],
         platforms: [
-          // The three gaps, either side of A, B and C, are 170 px: past a running jump.
-          { q: 'A', x: 135, w: 160, y0: 480, y1: 410, need: 1 }, // either way a step on to T1
-          { q: 'B', x: 465, w: 120, y0: 490, y1: 380, need: 1 }, // lowered, 50 under T1's floor
-          { q: 'C', x: 695, w: 160, y0: 400, y1: 250, need: 0 }, // lowered, the bridge; raised, 130 up
+          // The three gaps, under A, B and C, are 170 px: past a running jump. Each platform fills
+          // its gap wall to wall, so there is no edge to slip off.
+          { q: 'A', x: 130, w: 170, y0: 480, y1: 410, need: 1 }, // either way a step on to T1
+          { q: 'B', x: 440, w: 170, y0: 490, y1: 380, need: 1 }, // lowered, 50 under T1's floor: a jump back
+          { q: 'C', x: 690, w: 170, y0: 400, y1: 250, need: 0 }, // lowered, the bridge; raised, 130 up
         ],
         flashlight: { x: 628, y: 380 },
         professor: { x: 60, y: 440 },

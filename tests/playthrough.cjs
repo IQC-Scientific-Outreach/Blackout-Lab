@@ -1144,24 +1144,57 @@ async function main() {
     bot.key('ArrowRight', true);
     await bot.until(() => g.level.stageIndex === 1 && g.mode === 'play', 6000, 'stage 2, off the right edge');
     bot.key('ArrowRight', false);
-    if (g.player.x > 40 || JSON.stringify(g.titleCard) !== '["STAGE TWO","HADAMARD"]') throw new Error(`stage 2 should start on the far left, with its title card: ${g.player.x} ${JSON.stringify(g.titleCard)}`);
+    if (g.player.x > 40 || JSON.stringify(g.titleCard) !== '["STAGE TWO","HADAMARD AND MEASUREMENT"]') throw new Error(`stage 2 should start on the far left, with its title card: ${g.player.x} ${JSON.stringify(g.titleCard)}`);
     // Its own qubits, lettered from A, and its own circuit, from the start.
-    if (JSON.stringify(g.q.labels) !== '["A"]' || g.q.ops.length) throw new Error(`stage 2 should start with its own qubit A and an empty circuit: ${JSON.stringify(g.q.labels)} ${g.q.ops.length}`);
-    out.push('stage 1: up by A, X raised B and lowered C, and off the right edge straight into stage 2, with its own qubit A and an empty circuit');
-    await begin('stage 2', /^Bzzz$/);
-    let n = 0;
-    while (bot.platform('A').state !== 1) {
+    if (g.q.ops.length || g.q.definite[0] !== null) throw new Error(`stage 2 should start with its own qubits, A superposed, and an empty circuit: ${g.q.ops.length} ${g.q.definite[0]}`);
+    out.push('stage 1: up by A, X raised B and lowered C, and off the right edge straight into stage 2, with its own qubits (A superposed) and an empty circuit');
+    await begin('stage 2', /^This platform starts in a superposition/);
+    // A: jump on it. It collapses, at random, under the player, and either way it is a step on.
+    const onto = (q) => bot.hop({ ...bot.slab(q), y: bot.platform(q).y1 }).catch(() => {}); // aim for its raised outline
+    const landed = (q) => bot.until(() => bot.platform(q).state !== null && bot.platform(q).y === bot.platform(q).targetY && g.player.onGround, 4000, `${q} to collapse under the player`);
+    await onto('A');
+    await landed('A');
+    const a = bot.platform('A').state;
+    await bot.until(() => /^Interesting!/.test(said()), 3000, 'the Professor on A collapsing');
+    await bot.hush();
+    await bot.hop(bot.solid(1));
+    // B: H at T1 and a jump on it, until it holds raised; lowered, the Professor says so, and it is
+    // back up to T1 for another try.
+    let tries = 0;
+    for (;;) {
       await bot.terminal('T1', [1]);
-      n += 1;
-      await bot.observe('A');
-      if (n > 15) throw new Error('A never came up raised');
+      tries += 1;
+      await onto('B');
+      await landed('B');
+      if (bot.platform('B').state === 1) break;
+      await bot.until(() => /^That was unlucky!/.test(said()), 3000, 'the Professor on B landing lowered');
+      await bot.hush();
+      await bot.hop(bot.solid(1));
+      if (tries > 15) throw new Error('B never held raised');
     }
-    await bot.settle('A');
-    await bot.hop(bot.slab('A'));
+    // Past B: the Professor, the flashlight, then H at T2 and a look until C comes up raised.
     await bot.hop(bot.solid(2));
+    await bot.until(() => /^Good job! Here’s a flashlight/.test(said()), 3000, 'the Professor past B');
+    await bot.hush();
+    await bot.walkTo(g.room.flashlight.x);
+    await bot.until(() => g.room.flashlight.taken, 2000, 'the flashlight picked up');
+    // H anywhere in the tutorial: the Professor says again what he last said.
+    await bot.tap('KeyH');
+    await bot.until(() => /^Good job! Here’s a flashlight/.test(said()), 2000, 'H to repeat his last line');
+    await bot.hush();
+    let n = 0;
+    while (bot.platform('C').state !== 1) {
+      await bot.terminal('T2', [1]);
+      n += 1;
+      await bot.observe('C');
+      if (n > 15) throw new Error('C never came up raised');
+    }
+    await bot.settle('C');
+    await bot.hop(bot.slab('C'));
+    await bot.hop(bot.solid(3));
     await bot.exit();
     if (g.stats.falls) throw new Error(`the bot should not fall in the tutorial: ${g.stats.falls}`);
-    out.push(`stage 2: H and the flashlight raised A after ${n} H`);
+    out.push(`stage 2: A collapsed to ${a} under the player; B held raised on try ${tries}; flashlight taken, H repeated the Professor's last line; C raised after ${n} H`);
     return `the tutorial: ${out.join('; ')}`;
   });
   const tutorialStars = await page.getAttribute('#complete-stars', 'aria-label');

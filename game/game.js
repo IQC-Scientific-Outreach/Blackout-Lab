@@ -673,6 +673,7 @@ export function startGame() {
     G.blackout = null; // a story level's blackout, once its exit unlocks
     G.outro = null; // a story level's parting words at the exit (`outro`)
     G.lastLine = null; // the line last closed, which H brings back for a few seconds
+    G.lastSaid = null; // the tutorial: what the Professor last said, all of it, for H anywhere
     G.twin = null; // the player in superposition (`playerQubit`): two bodies, upper and lower
     G.catPet = level.cat ? { state: 'stuck', t: 0, x: 0, y: 0 } : null; // Dr. Whiskers (Control)
     G.sel = 0;
@@ -2319,6 +2320,7 @@ export function startGame() {
   function speak(box, lines, done, who, asked) {
     if (!box || !lines || !lines.length) return;
     G.intercom = { box, lines, index: 0, t: 0, done, who, asked: !!asked };
+    G.lastSaid = { box, lines, who };
     box.heard = true;
     audio.play('radio');
     sayIntercom();
@@ -2380,6 +2382,12 @@ export function startGame() {
   function hintKey() {
     if (G.intercom) {
       advanceIntercom();
+      return;
+    }
+    // The tutorial: H anywhere has the Professor say again whatever he last said, all of it.
+    if (G.level.tutorial && G.lastSaid) {
+      const last = G.lastSaid;
+      speak(last.box, last.lines, undefined, last.who, true);
       return;
     }
     // H within a few seconds of a bubble closing brings its line back (not at another intercom,

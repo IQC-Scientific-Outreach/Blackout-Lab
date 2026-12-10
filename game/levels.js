@@ -1460,31 +1460,6 @@ export const LATER_BONUS_LEVELS = [
 //              (not only inside it), so a jump over the spot does not skip it
 //   intercoms[].yell   the Professor calls this from where he stands: no box here, nothing to
 //              walk up to and use
-const tutorialStage = ({ id, name, title, goal, gates, op, lines, concept }) => ({
-  id,
-  name,
-  title,
-  goal,
-  gates,
-  concept,
-  qubits: [{ id: 'A', init: '0', role: 'platform' }],
-  spawn: { x: 16, y: 440 },
-  solids: [
-    { kind: 'ground', x: 0, y: 440, w: 300, h: 100 }, // the start: the player, the Professor, the terminal
-    { kind: 'ground', x: 300, y: 520, w: 140, h: 20 }, // under the platform: an 80 px step back up
-    { kind: 'ground', x: 440, y: 340, w: 520, h: 200 }, // the way on, out to the right
-  ],
-  // Raised, the platform is a step up from the start and a step up to the way on (50 px each);
-  // lowered, it sits 20 px over the floor of the gap.
-  platforms: [{ q: 'A', x: 320, w: 100, y0: 500, y1: 390, need: 1 }],
-  professor: { x: 70, y: 440 },
-  terminals: [{ id: 'T1', x: 250, y: 440, ops: [op] }],
-  // The Professor in person, beside you: he speaks as the stage begins (Automatic Hints or not).
-  intercoms: [{ id: 'P', x: 70, y: 440, zone: [0, 120], person: true, always: true, lines }],
-  decor: [],
-  door: { x: 925, y: 340, key: null, lock: [] },
-});
-
 export const TUTORIAL_LEVELS = [
   {
     id: 'tutorial',
@@ -1580,18 +1555,82 @@ export const TUTORIAL_LEVELS = [
         decor: [{ type: 'sign', x: 940, y: 260, lines: ['→'] }],
         door: null,
       },
-      // Stage 2: H. A starts lowered; H at T1 puts it in superposition, and the flashlight measures
-      // it: raised, go on; lowered, H and look again.
-      tutorialStage({
+      // Stage 2: Hadamard and measurement. A starts in superposition: jumping on it collapses it,
+      // at random, and either way it is a step on (raised, 30 up; lowered, 40 down). B is lowered
+      // past a gap too wide to jump: H at T1 and a jump onto it, raised (on), or lowered (back up
+      // to T1 for another try). Past B, the flashlight, then H at T2 on C: a look, and raised it is
+      // the step up to the exit; lowered, back up and H again.
+      {
         id: 'h',
-        name: 'Stage 2: H',
-        title: ['STAGE TWO', 'HADAMARD'],
-        goal: 'Put A in superposition with H, then shine the flashlight on it until it comes up raised.',
+        name: 'Stage 2: Hadamard and Measurement',
+        title: ['STAGE TWO', 'HADAMARD AND MEASUREMENT'],
+        goal: 'Jump on A, put B in superposition with H and jump on it until it holds, then take the flashlight and raise C with H and a look.',
         gates: ['h'],
-        concept: 'H puts a qubit in an equal superposition, and a look with the flashlight makes it pick one, at random.',
-        op: { gate: 'h', q: ['A'] },
-        lines: ['Bzzz'],
-      }),
+        concept:
+          'A superposition is neither 0 nor 1 exactly, but has components of each. Touching it, or a look with the flashlight, makes it collapse to one or the other, at random. H puts a definite state into an equal superposition.',
+        torch: 'none', // until the player picks it up, past B
+        qubits: [
+          { id: 'A', init: '+', role: 'platform' },
+          { id: 'B', init: '0', role: 'platform' },
+          { id: 'C', init: '0', role: 'platform' },
+        ],
+        spawn: { x: 16, y: 440 },
+        solids: [
+          { kind: 'ground', x: 0, y: 440, w: 150, h: 100 }, // the start: the player and the Professor
+          { kind: 'ground', x: 340, y: 440, w: 180, h: 100 }, // past A: T1
+          { kind: 'ground', x: 710, y: 380, w: 80, h: 160 }, // past B: the flashlight, T2
+          { kind: 'ground', x: 880, y: 260, w: 80, h: 280 }, // the exit, 120 up: only from C, raised
+        ],
+        platforms: [
+          // Both gaps either side of A and B are 190 px, past a running jump.
+          { q: 'A', x: 155, w: 180, y0: 480, y1: 410, need: 1 }, // either way a step on to T1
+          { q: 'B', x: 545, w: 140, y0: 490, y1: 380, need: 1 }, // lowered, 50 under T1's floor
+          { q: 'C', x: 795, w: 80, y0: 440, y1: 320, need: 1 }, // raised, 60 under the exit
+        ],
+        flashlight: { x: 728, y: 380 },
+        professor: { x: 60, y: 440 },
+        terminals: [
+          { id: 'T1', x: 480, y: 440, ops: [{ gate: 'h', q: ['B'] }] },
+          { id: 'T2', x: 772, y: 380, ops: [{ gate: 'h', q: ['C'] }] },
+        ],
+        intercoms: [
+          {
+            id: 'P',
+            x: 60,
+            y: 440,
+            zone: [0, 120],
+            person: true,
+            always: true,
+            lines: ['This platform starts in a superposition. It’s neither 0 nor 1 exactly, but has components of each. Try jumping on it to see what happens!'],
+          },
+          {
+            id: 'P2',
+            x: 720,
+            y: 380,
+            zone: [710, 790],
+            person: true,
+            always: true,
+            reach: true,
+            yell: true,
+            lines: ['Good job! Here’s a flashlight. You can use it to the measure the platform without risking a fall. Press F to turn it on.'],
+          },
+        ],
+        // He answers A's collapse (either way), and B landing lowered.
+        events: [0, 1].map((value) => ({
+          on: 'collapse',
+          q: 'A',
+          value,
+          from: 'P',
+          lines: [
+            'Interesting! When you interact with a platform in a superposition state, it randomly collapses to one or the other.',
+            'We can use a quantum gate called the Hadamard, or H, to create superposition states. Try creating a superposition to give this platform a chance of being raised so you can make it past.',
+          ],
+        })).concat([
+          { on: 'collapse', q: 'B', value: 0, from: 'P', lines: ['That was unlucky! Try putting it back in the superposition and trying again.'] },
+        ]),
+        decor: [],
+        door: { x: 925, y: 260, key: null, lock: [] },
+      },
     ],
   },
 ];

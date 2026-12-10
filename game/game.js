@@ -403,7 +403,7 @@ export function startGame() {
       name: G.level ? G.level.name : '',
       lives: G.lives,
       maxLives: LIVES_PER_FLOOR,
-      infinite: G.infinite,
+      infinite: G.infinite || !!(G.level && G.level.tutorial), // the tutorial: falls cost no life
       torch: G.level && G.level.outdoor ? 'ok' : G.torch.battery,
     });
   }
@@ -2203,7 +2203,7 @@ export function startGame() {
   function loseLife() {
     audio.play('fall');
     G.stats.falls += 1;
-    if (!G.infinite) G.lives -= 1;
+    if (!G.infinite && !G.level.tutorial) G.lives -= 1; // the tutorial: no lives to lose
     G.player.visible = false;
     G.fallT = 0.7;
     updateHud();
@@ -2315,6 +2315,8 @@ export function startGame() {
   function speak(box, lines, done, who, asked) {
     if (!box || !lines || !lines.length) return;
     G.intercom = { box, lines, index: 0, t: 0, done, who, asked: !!asked };
+    // `stand`: the Professor in the room goes to this intercom's spot to say it.
+    if (box.stand && G.room.professor) G.room.professor = { x: box.x, y: box.y };
     box.heard = true;
     audio.play('radio');
     sayIntercom();

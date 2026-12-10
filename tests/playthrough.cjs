@@ -1114,39 +1114,52 @@ async function main() {
     const g = bot.G();
     const out = [];
     const said = () => (g.intercom ? g.intercom.lines[g.intercom.index] : '');
-    const begin = async (stage) => {
+    const begin = async (stage, first) => {
       await new Promise((r) => setTimeout(r, 300));
       bot.key('ArrowRight', true);
       await bot.until(() => !g.titleCard, 1000, 'the title card to go');
       bot.key('ArrowRight', false);
-      await bot.until(() => said() === 'Bzzz', 3000, `the Professor at the start of ${stage}`);
+      await bot.until(() => first.test(said()), 3000, `the Professor at the start of ${stage}`);
       await bot.hush();
       if (!g.room.professor || g.room.professor.x > 120) throw new Error(`the Professor should be on the far left of ${stage}`);
     };
-    await begin('stage 1');
-    await bot.terminal('T1', [1]);
-    await bot.settle('A');
+    // Stage 1: up by A (raised from the start), X at T1 raises B, X at T2 lowers C. The Professor
+    // goes ahead of you, to the ledge and past B, for his next lines.
+    await begin('stage 1', /^Welcome to the learning lab!/);
     await bot.hop(bot.slab('A'));
     await bot.hop(bot.solid(2));
+    await bot.until(() => /^The platforms each represent one bit/.test(said()), 3000, 'the Professor on the ledge');
+    if (g.room.professor.x !== 300) throw new Error(`the Professor should be on the ledge: ${JSON.stringify(g.room.professor)}`);
+    await bot.hush();
+    await bot.terminal('T1', [1]);
+    await bot.settle('B');
+    await bot.hop(bot.slab('B'));
+    await bot.hop(bot.solid(3));
+    await bot.until(() => /^Excellent! That’s a tough jump/.test(said()), 3000, 'the Professor past B');
+    await bot.hush();
+    await bot.terminal('T2', [1]);
+    await bot.settle('C');
+    await bot.hop(bot.slab('C'));
+    await bot.hop(bot.solid(4));
     bot.key('ArrowRight', true);
     await bot.until(() => g.room.id === 'h', 6000, 'stage 2, off the right edge');
     bot.key('ArrowRight', false);
     if (g.player.x > 40 || JSON.stringify(g.titleCard) !== '["STAGE TWO","HADAMARD"]') throw new Error(`stage 2 should start on the far left, with its title card: ${g.player.x} ${JSON.stringify(g.titleCard)}`);
-    out.push('stage 1: X raised A, and off the right edge straight into stage 2');
-    await begin('stage 2');
+    out.push('stage 1: up by A, X raised B and lowered C, and off the right edge straight into stage 2');
+    await begin('stage 2', /^Bzzz$/);
     let n = 0;
-    while (bot.platform('B').state !== 1) {
+    while (bot.platform('D').state !== 1) {
       await bot.terminal('T1', [1]);
       n += 1;
-      await bot.observe('B');
-      if (n > 15) throw new Error('B never came up raised');
+      await bot.observe('D');
+      if (n > 15) throw new Error('D never came up raised');
     }
-    await bot.settle('B');
-    await bot.hop(bot.slab('B'));
+    await bot.settle('D');
+    await bot.hop(bot.slab('D'));
     await bot.hop(bot.solid(2));
     await bot.exit();
-    if (g.stats.falls) throw new Error('the tutorial should have nowhere to fall');
-    out.push(`stage 2: H and the flashlight raised B after ${n} H`);
+    if (g.stats.falls) throw new Error(`the bot should not fall in the tutorial: ${g.stats.falls}`);
+    out.push(`stage 2: H and the flashlight raised D after ${n} H`);
     return `the tutorial: ${out.join('; ')}`;
   });
   const tutorialStars = await page.getAttribute('#complete-stars', 'aria-label');

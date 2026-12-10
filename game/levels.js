@@ -1448,11 +1448,13 @@ export const LATER_BONUS_LEVELS = [
 ];
 
 // The tutorial: its own section in the lists, after story mode, open from the start. One level of
-// stages, each a room with one platform that brings in exactly one gate or element. The player and
-// the Professor start each stage on the far left; walking off the right edge goes straight into
-// the next (a room's `next`), and the last stage has the exit. One star, for finishing it
-// (`tutorial`). No falls: a floor under each platform's gap, a step back up to the start.
+// stages, each a room that brings in one gate or element. The player and the Professor start each
+// stage on the far left; walking off the right edge goes straight into the next (a room's `next`),
+// and the last stage has the exit. One star, for finishing it (`tutorial`). A fall costs no life
+// here: back to the last terminal used, or the stage's start.
 //   rooms[]: { id, name, title, goal, next?, professor, ... } as a level's own fields
+//   intercoms[].stand  the Professor (in the room, `professor`) goes to this intercom's spot to
+//              say its lines: he goes ahead of you through the stage
 const tutorialStage = ({ id, name, title, goal, q, op, next, lines }) => ({
   id,
   name,
@@ -1487,30 +1489,93 @@ export const TUTORIAL_LEVELS = [
     lit: true, // the lab with its lights on
     gates: ['x', 'h'],
     qubits: [
-      { id: 'A', init: '0', role: 'platform' },
+      { id: 'A', init: '1', role: 'platform' },
       { id: 'B', init: '0', role: 'platform' },
+      { id: 'C', init: '1', role: 'platform' },
+      { id: 'D', init: '0', role: 'platform' },
     ],
     rooms: [
-      // Stage 1: X. A starts lowered; X at T1 raises it, with certainty.
-      tutorialStage({
+      // Stage 1: platforms and X. A is raised (1): a step up to the ledge, too high to jump to from
+      // the floor. B is lowered (0), with a gap too wide to jump: X at T1 raises it level with the
+      // ledge. C is raised (1), out of reach over another wide gap: X at T2 lowers it to a bridge.
+      // Both gaps are 185 px, past a running jump (about 140 px with coyote time).
+      // A fall (under B or C) goes back to the last terminal used.
+      {
         id: 'x',
-        name: 'Stage 1: X',
-        title: ['STAGE ONE', 'X'],
-        goal: 'Raise A with X at the terminal, then walk out to the right.',
-        q: 'A',
-        op: { gate: 'x', q: ['A'] },
+        name: 'Stage 1: Platforms and X',
+        title: ['STAGE ONE', 'PLATFORMS AND X'],
+        goal: 'Climb up by A, raise B with X at T1, then lower C with X at T2 and walk out to the right.',
         next: 'h',
-        lines: ['Bzzz'],
-      }),
-      // Stage 2: H. B starts lowered; H at T1 puts it in superposition, and the flashlight measures
+        spawn: { x: 16, y: 440 },
+        solids: [
+          { kind: 'ground', x: 0, y: 440, w: 170, h: 100 }, // the start: the player and the Professor
+          { kind: 'ground', x: 170, y: 520, w: 80, h: 20 }, // under A: a step back up to the start
+          { kind: 'ground', x: 250, y: 300, w: 190, h: 240 }, // the ledge, 140 up: T1
+          { kind: 'ground', x: 625, y: 300, w: 110, h: 240 }, // past B: T2
+          { kind: 'ground', x: 920, y: 300, w: 40, h: 240 }, // past C, out to the right
+        ],
+        platforms: [
+          { q: 'A', x: 175, w: 70, y0: 500, y1: 370, need: 1 }, // 70 up from the floor, 70 under the ledge
+          // Raised, level with the ledge, a short hop each side; lowered, a 30 px drop past each end
+          // to fall through (no getting stuck down there).
+          { q: 'B', x: 470, w: 125, y0: 470, y1: 300, need: 1 },
+          { q: 'C', x: 740, w: 175, y0: 300, y1: 180, need: 0 }, // lowered, a bridge; raised, 120 up
+        ],
+        professor: { x: 60, y: 440 },
+        terminals: [
+          { id: 'T1', x: 405, y: 300, ops: [{ gate: 'x', q: ['B'] }] },
+          { id: 'T2', x: 705, y: 300, ops: [{ gate: 'x', q: ['C'] }] },
+        ],
+        // The Professor in person: at the start, then (`stand`) ahead of you on the ledge and past B.
+        intercoms: [
+          {
+            id: 'P',
+            x: 60,
+            y: 440,
+            zone: [0, 140],
+            person: true,
+            always: true,
+            lines: [
+              'Welcome to the learning lab! Let’s see how we can work with these platforms that we control as quantum bits, or qubits.',
+              'See this platform here? Use SPACE, W, or the UP ARROW to jump up to the higher level.',
+            ],
+          },
+          {
+            id: 'P2',
+            x: 300,
+            y: 300,
+            zone: [250, 370],
+            person: true,
+            always: true,
+            stand: true,
+            lines: [
+              'The platforms each represent one bit of information. The “0” state is low, while the “1” state is high.',
+              'This next platform is too low. Press ENTER by the terminal to apply an operation, called a quantum gate. To flip 0 to 1, use the X gate.',
+            ],
+          },
+          {
+            id: 'P3',
+            x: 650,
+            y: 300,
+            zone: [625, 685],
+            person: true,
+            always: true,
+            stand: true,
+            lines: ['Excellent! That’s a tough jump to get to the next area. Try lowering the platform with the X gate.'],
+          },
+        ],
+        decor: [{ type: 'sign', x: 940, y: 260, lines: ['→'] }],
+        door: null,
+      },
+      // Stage 2: H. D starts lowered; H at T1 puts it in superposition, and the flashlight measures
       // it: raised, go on; lowered, H and look again.
       tutorialStage({
         id: 'h',
         name: 'Stage 2: H',
         title: ['STAGE TWO', 'HADAMARD'],
-        goal: 'Put B in superposition with H, then shine the flashlight on it until it comes up raised.',
-        q: 'B',
-        op: { gate: 'h', q: ['B'] },
+        goal: 'Put D in superposition with H, then shine the flashlight on it until it comes up raised.',
+        q: 'D',
+        op: { gate: 'h', q: ['D'] },
         next: null,
         lines: ['Bzzz'],
       }),
@@ -1519,7 +1584,7 @@ export const TUTORIAL_LEVELS = [
     shortest: 0,
     goal: 'Follow the Professor through each stage, out to the right.',
     concept:
-      'One idea per stage. X flips a qubit with certainty: lowered to raised. H puts it in an equal superposition, and a look with the flashlight makes it pick one, at random.',
+      'One idea per stage. X flips a qubit with certainty: lowered to raised, or raised to lowered. H puts it in an equal superposition, and a look with the flashlight makes it pick one, at random.',
     hints: [],
     takeaway: 'X flips a platform for sure; H and a look leave it to chance, so you look again until it comes up the way you need.',
   },

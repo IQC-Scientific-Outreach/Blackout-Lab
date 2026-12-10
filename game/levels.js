@@ -1558,13 +1558,15 @@ export const TUTORIAL_LEVELS = [
       // Stage 2: Hadamard and measurement. A starts in superposition: jumping on it collapses it,
       // at random, and either way it is a step on (raised, 30 up; lowered, 40 down). B is lowered
       // past a gap too wide to jump: H at T1 and a jump onto it, raised (on), or lowered (back up
-      // to T1 for another try). Past B, the flashlight, then H at T2 on C: a look, and raised it is
-      // the step up to the exit; lowered, back up and H again.
+      // to T1 for another try). Past B, the flashlight. C starts raised, out of reach; lowered, it
+      // is the bridge to the exit. H at T2 puts it in superposition: a look with the flashlight
+      // tells you which way it went from safety, while a jump onto it is a gamble (raised, it
+      // leaves you falling). Raised again, H again.
       {
         id: 'h',
         name: 'Stage 2: Hadamard and Measurement',
         title: ['STAGE TWO', 'HADAMARD AND MEASUREMENT'],
-        goal: 'Jump on A, put B in superposition with H and jump on it until it holds, then take the flashlight and raise C with H and a look.',
+        goal: 'Jump on A, put B in superposition with H and jump on it until it holds, then take the flashlight and lower C with H and a look before you cross.',
         gates: ['h'],
         concept:
           'A superposition is neither 0 nor 1 exactly, but has components of each. Touching it, or a look with the flashlight, makes it collapse to one or the other, at random. H puts a definite state into an equal superposition.',
@@ -1572,42 +1574,42 @@ export const TUTORIAL_LEVELS = [
         qubits: [
           { id: 'A', init: '+', role: 'platform' },
           { id: 'B', init: '0', role: 'platform' },
-          { id: 'C', init: '0', role: 'platform' },
+          { id: 'C', init: '1', role: 'platform' },
         ],
         spawn: { x: 16, y: 440 },
         solids: [
-          { kind: 'ground', x: 0, y: 440, w: 150, h: 100 }, // the start: the player and the Professor
-          { kind: 'ground', x: 340, y: 440, w: 180, h: 100 }, // past A: T1
-          { kind: 'ground', x: 710, y: 380, w: 80, h: 160 }, // past B: the flashlight, T2
-          { kind: 'ground', x: 880, y: 260, w: 80, h: 280 }, // the exit, 120 up: only from C, raised
+          { kind: 'ground', x: 0, y: 440, w: 130, h: 100 }, // the start: the player and the Professor
+          { kind: 'ground', x: 300, y: 440, w: 140, h: 100 }, // past A: T1
+          { kind: 'ground', x: 610, y: 380, w: 80, h: 160 }, // past B: the flashlight, T2
+          { kind: 'ground', x: 860, y: 400, w: 100, h: 140 }, // past C: the exit
         ],
         platforms: [
-          // Both gaps either side of A and B are 190 px, past a running jump.
-          { q: 'A', x: 155, w: 180, y0: 480, y1: 410, need: 1 }, // either way a step on to T1
-          { q: 'B', x: 545, w: 140, y0: 490, y1: 380, need: 1 }, // lowered, 50 under T1's floor
-          { q: 'C', x: 795, w: 80, y0: 440, y1: 320, need: 1 }, // raised, 60 under the exit
+          // The three gaps, either side of A, B and C, are 170 px: past a running jump.
+          { q: 'A', x: 135, w: 160, y0: 480, y1: 410, need: 1 }, // either way a step on to T1
+          { q: 'B', x: 465, w: 120, y0: 490, y1: 380, need: 1 }, // lowered, 50 under T1's floor
+          { q: 'C', x: 695, w: 160, y0: 400, y1: 250, need: 0 }, // lowered, the bridge; raised, 130 up
         ],
-        flashlight: { x: 728, y: 380 },
+        flashlight: { x: 628, y: 380 },
         professor: { x: 60, y: 440 },
         terminals: [
-          { id: 'T1', x: 480, y: 440, ops: [{ gate: 'h', q: ['B'] }] },
-          { id: 'T2', x: 772, y: 380, ops: [{ gate: 'h', q: ['C'] }] },
+          { id: 'T1', x: 410, y: 440, ops: [{ gate: 'h', q: ['B'] }] },
+          { id: 'T2', x: 672, y: 380, ops: [{ gate: 'h', q: ['C'] }] },
         ],
         intercoms: [
           {
             id: 'P',
             x: 60,
             y: 440,
-            zone: [0, 120],
+            zone: [0, 100],
             person: true,
             always: true,
             lines: ['This platform starts in a superposition. It’s neither 0 nor 1 exactly, but has components of each. Try jumping on it to see what happens!'],
           },
           {
             id: 'P2',
-            x: 720,
+            x: 620,
             y: 380,
-            zone: [710, 790],
+            zone: [610, 690],
             person: true,
             always: true,
             reach: true,
@@ -1615,7 +1617,7 @@ export const TUTORIAL_LEVELS = [
             lines: ['Good job! Here’s a flashlight. You can use it to measure the platform without risking a fall. Press F to turn it on.'],
           },
         ],
-        // He answers A's collapse (either way), B landing lowered, and C found lowered.
+        // He answers A's collapse (either way), B landing lowered, and C found raised.
         events: [0, 1].map((value) => ({
           on: 'collapse',
           q: 'A',
@@ -1627,10 +1629,10 @@ export const TUTORIAL_LEVELS = [
           ],
         })).concat([
           { on: 'collapse', q: 'B', value: 0, from: 'P', lines: ['That was unlucky! Try putting it back in the superposition and trying again.'] },
-          { on: 'collapse', q: 'C', value: 0, from: 'P', lines: ['Bad luck! Try again.'] }, // the flashlight found C lowered
+          { on: 'collapse', q: 'C', value: 1, from: 'P', lines: ['Bad luck! Try again.'] }, // C found raised (a look, or a fall)
         ]),
         decor: [],
-        door: { x: 925, y: 260, key: null, lock: [] },
+        door: { x: 925, y: 400, key: null, lock: [] },
       },
     ],
   },

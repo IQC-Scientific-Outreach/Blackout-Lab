@@ -1182,19 +1182,24 @@ async function main() {
     await bot.tap('KeyH');
     await bot.until(() => /^Good job! Here’s a flashlight/.test(said()), 2000, 'H to repeat his last line');
     await bot.hush();
+    // C starts raised, out of reach: H at T2 and a look from safety, until it is lowered, the bridge.
     let n = 0;
-    while (bot.platform('C').state !== 1) {
+    while (bot.platform('C').state !== 0) {
       await bot.terminal('T2', [1]);
       n += 1;
       await bot.observe('C');
-      if (n > 15) throw new Error('C never came up raised');
+      if (bot.platform('C').state === 1) {
+        await bot.until(() => /^Bad luck! Try again\./.test(said()), 3000, 'the Professor on C found raised');
+        await bot.hush();
+      }
+      if (n > 15) throw new Error('C never came up lowered');
     }
     await bot.settle('C');
     await bot.hop(bot.slab('C'));
     await bot.hop(bot.solid(3));
     await bot.exit();
     if (g.stats.falls) throw new Error(`the bot should not fall in the tutorial: ${g.stats.falls}`);
-    out.push(`stage 2: A collapsed to ${a} under the player; B held raised on try ${tries}; flashlight taken, H repeated the Professor's last line; C raised after ${n} H`);
+    out.push(`stage 2: A collapsed to ${a} under the player; B held raised on try ${tries}; flashlight taken, H repeated the Professor's last line; C lowered after ${n} H`);
     return `the tutorial: ${out.join('; ')}`;
   });
   const tutorialStars = await page.getAttribute('#complete-stars', 'aria-label');

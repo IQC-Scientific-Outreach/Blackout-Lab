@@ -2310,9 +2310,11 @@ export function startGame() {
     if (g && ic.index === g.at && g.item === 'canister') giveCanister();
   }
 
-  function speak(box, lines, done, who) {
+  // `asked`: the player called it up (H or ↵ at the box), so with Lock In to Text its lines
+  // move on at the next key, without the 1 s wait.
+  function speak(box, lines, done, who, asked) {
     if (!box || !lines || !lines.length) return;
-    G.intercom = { box, lines, index: 0, t: 0, done, who };
+    G.intercom = { box, lines, index: 0, t: 0, done, who, asked: !!asked };
     box.heard = true;
     audio.play('radio');
     sayIntercom();
@@ -2320,11 +2322,11 @@ export function startGame() {
 
   // Calling the Professor at an intercom: all its lines, or (`sequence`) the next one each call,
   // round again after the last.
-  function callIntercom(box) {
-    if (!box.sequence) return speak(box, box.lines);
+  function callIntercom(box, asked) {
+    if (!box.sequence) return speak(box, box.lines, undefined, undefined, asked);
     const k = (box.calls || 0) % box.lines.length;
     box.calls = (box.calls || 0) + 1;
-    speak(box, [box.lines[k]]);
+    speak(box, [box.lines[k]], undefined, undefined, asked);
   }
 
   const REPEAT_SECONDS = 5;
@@ -2388,7 +2390,7 @@ export function startGame() {
       return;
     }
     const near = intercomNear();
-    if (near) callIntercom(near);
+    if (near) callIntercom(near, true);
     else say('Find an intercom (a speaker box on the wall) and press H there to call the Professor.', 'info', true);
   }
 
@@ -3755,7 +3757,7 @@ export function startGame() {
     }
     const any = input.takeAny();
     input.clearPresses(); // nothing else acts while locked
-    if (!any || ic.t < LOCK_READ) return;
+    if (!any || (!ic.asked && ic.t < LOCK_READ)) return;
     advanceIntercom();
     audio.play('click');
     if (!G.intercom) input.releaseAll();
@@ -3818,7 +3820,7 @@ export function startGame() {
         // Lock In to Text: any key, once the line has been up 1 s.
         const any = input.takeAny();
         input.clearPresses();
-        if (any && d && d.t >= LOCK_READ) {
+        if (any && d && (d.asked || d.t >= LOCK_READ)) {
           advanceDialogue(false);
           if (G.mode !== 'dialogue') input.releaseAll();
         }
@@ -3923,14 +3925,18 @@ export function startGame() {
     if (act && G.intercom && (more || !hit || hit.type === 'intercom')) advanceIntercom();
     else if (act && hit) {
       if (hit.type === 'lock') tryDoor();
-      else if (hit.type === 'intercom') callIntercom(hit.obj);
+      else if (hit.type === 'intercom') callIntercom(hit.obj, true);
       else if (hit.type === 'terminal' && hit.obj.quick) quickTerminal(hit.obj);
       else if (hit.type === 'terminal' && G.passive === hit.obj) {
         if (!G.busy) applyOp(G.sel);
       } else if (hit.type === 'terminal') useTerminal(hit.obj);
       else if (hit.type === 'npc') {
         const talk = (story().talk || {})[hit.obj.id];
-        if (talk) talk(storyCtx(hit.obj));
+        if (talk) {
+          talk(storyCtx(hit.obj));
+          // The player started this conversation: no 1 s wait on its lines (Lock In to Text).
+          if (G.dialogue) G.dialogue.asked = true;
+        }
       } else if (hit.type === 'portal') {
         enterRoom(hit.obj);
         return;

@@ -3564,7 +3564,7 @@ export function createRenderer(canvas) {
     // Lock In to Text (developer option): any key, once the line has been up 1 s.
     const locked = G.dev && G.dev.lockText && !ic.reaction; // a one-line reaction does not lock
     const more = ic.index < ic.lines.length - 1;
-    if (locked ? ic.t >= 1 : more) {
+    if (locked ? ic.asked || ic.t >= 1 : more) {
       ctx.textAlign = 'right';
       ctx.fillStyle = '#35607a';
       ctx.fillText(locked ? (more ? 'any key ▸' : 'any key ✓') : '↵ ▸', close.x - 8, by + 11);

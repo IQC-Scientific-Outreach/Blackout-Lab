@@ -99,8 +99,10 @@ export function createInput(canvas, world) {
       return was;
     },
     // Forget the keys held down: they count again from their next press (or key repeat).
-    releaseAll() {
-      for (const key of Object.keys(held)) held[key] = false;
+    // Let go of every held key, except the actions in `keep` (walking: an arrow held down to close
+    // a bubble walks on at once, without waiting for the key to repeat).
+    releaseAll(keep = []) {
+      for (const key of Object.keys(held)) if (!keep.includes(key)) held[key] = false;
     },
     clearPresses() {
       for (const key of Object.keys(pressed)) pressed[key] = false;

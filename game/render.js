@@ -1063,6 +1063,28 @@ export function createRenderer(canvas) {
     c.closePath();
   }
 
+  // The flashlight's beam in a lit room (the tutorial), where there is no darkness to cut it out
+  // of: a warm cone, brightest at the hand, with a faint edge, so you can see where you are looking.
+  function drawLitBeam(G) {
+    const hand = handOf(G.player);
+    const range = G.torch.range;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(hand.x, hand.y, 6, hand.x, hand.y, range);
+    g.addColorStop(0, 'rgba(255,217,138,0.42)');
+    g.addColorStop(0.6, 'rgba(255,217,138,0.2)');
+    g.addColorStop(1, 'rgba(255,217,138,0)');
+    ctx.fillStyle = g;
+    beamPath(ctx, hand, G.torch.angle, range);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = 'rgba(255,217,138,0.35)';
+    ctx.lineWidth = 1.5;
+    beamPath(ctx, hand, G.torch.angle, range);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawDarkness(G) {
     const room = G.room;
     mctx.setTransform(maskScale, 0, 0, maskScale, 0, 0);
@@ -3167,6 +3189,7 @@ export function createRenderer(canvas) {
     const b = G.blackout;
     drawLamps(G, !(b && (b.dark || b.flickerOff)));
     if (!G.level.lit || (b && (b.dark || b.flickerOff))) drawDarkness(G);
+    else if (G.torch.active && G.player.visible) drawLitBeam(G); // with the lights on, the beam drawn over the room
 
     drawWindows(G, true);
     for (const s of room.solids) drawStandGlow(s);

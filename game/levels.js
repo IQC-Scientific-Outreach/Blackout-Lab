@@ -1612,10 +1612,10 @@ export const TUTORIAL_LEVELS = [
             always: true,
             reach: true,
             yell: true,
-            lines: ['Good job! Here’s a flashlight. You can use it to the measure the platform without risking a fall. Press F to turn it on.'],
+            lines: ['Good job! Here’s a flashlight. You can use it to measure the platform without risking a fall. Press F to turn it on.'],
           },
         ],
-        // He answers A's collapse (either way), and B landing lowered.
+        // He answers A's collapse (either way), B landing lowered, and C found lowered.
         events: [0, 1].map((value) => ({
           on: 'collapse',
           q: 'A',
@@ -1623,10 +1623,11 @@ export const TUTORIAL_LEVELS = [
           from: 'P',
           lines: [
             'Interesting! When you interact with a platform in a superposition state, it randomly collapses to one or the other.',
-            'We can use a quantum gate called the Hadamard, or H, to create superposition states. Try creating a superposition to give this platform a chance of being raised so you can make it past.',
+            'We can use a quantum gate called the Hadamard, or H, to create superposition states. Use the terminal to create a superposition so there is some probability you can jump up to the next platform.',
           ],
         })).concat([
           { on: 'collapse', q: 'B', value: 0, from: 'P', lines: ['That was unlucky! Try putting it back in the superposition and trying again.'] },
+          { on: 'collapse', q: 'C', value: 0, from: 'P', lines: ['Bad luck! Try again.'] }, // the flashlight found C lowered
         ]),
         decor: [],
         door: { x: 925, y: 260, key: null, lock: [] },

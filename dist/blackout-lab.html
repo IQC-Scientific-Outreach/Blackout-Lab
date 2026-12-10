@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-VgOS1ryLjoeA1UsY5TK2A5XxUIKyWyydXjC/mTpNsFI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-d1tk8Sp3BYi9QRkSOacY97HfojLlxE5IzmnfkGjxtoo='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -2417,10 +2417,10 @@ const TUTORIAL_LEVELS = [
             always: true,
             reach: true,
             yell: true,
-            lines: ['Good job! Here’s a flashlight. You can use it to the measure the platform without risking a fall. Press F to turn it on.'],
+            lines: ['Good job! Here’s a flashlight. You can use it to measure the platform without risking a fall. Press F to turn it on.'],
           },
         ],
-        // He answers A's collapse (either way), and B landing lowered.
+        // He answers A's collapse (either way), B landing lowered, and C found lowered.
         events: [0, 1].map((value) => ({
           on: 'collapse',
           q: 'A',
@@ -2428,10 +2428,11 @@ const TUTORIAL_LEVELS = [
           from: 'P',
           lines: [
             'Interesting! When you interact with a platform in a superposition state, it randomly collapses to one or the other.',
-            'We can use a quantum gate called the Hadamard, or H, to create superposition states. Try creating a superposition to give this platform a chance of being raised so you can make it past.',
+            'We can use a quantum gate called the Hadamard, or H, to create superposition states. Use the terminal to create a superposition so there is some probability you can jump up to the next platform.',
           ],
         })).concat([
           { on: 'collapse', q: 'B', value: 0, from: 'P', lines: ['That was unlucky! Try putting it back in the superposition and trying again.'] },
+          { on: 'collapse', q: 'C', value: 0, from: 'P', lines: ['Bad luck! Try again.'] }, // the flashlight found C lowered
         ]),
         decor: [],
         door: { x: 925, y: 260, key: null, lock: [] },
@@ -3811,8 +3812,10 @@ function createInput(canvas, world) {
       return was;
     },
     // Forget the keys held down: they count again from their next press (or key repeat).
-    releaseAll() {
-      for (const key of Object.keys(held)) held[key] = false;
+    // Let go of every held key, except the actions in `keep` (walking: an arrow held down to close
+    // a bubble walks on at once, without waiting for the key to repeat).
+    releaseAll(keep = []) {
+      for (const key of Object.keys(held)) if (!keep.includes(key)) held[key] = false;
     },
     clearPresses() {
       for (const key of Object.keys(pressed)) pressed[key] = false;
@@ -5169,6 +5172,28 @@ function createRenderer(canvas) {
     c.moveTo(hand.x, hand.y);
     c.arc(hand.x, hand.y, range, angle - TORCH.half, angle + TORCH.half);
     c.closePath();
+  }
+
+  // The flashlight's beam in a lit room (the tutorial), where there is no darkness to cut it out
+  // of: a warm cone, brightest at the hand, with a faint edge, so you can see where you are looking.
+  function drawLitBeam(G) {
+    const hand = handOf(G.player);
+    const range = G.torch.range;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(hand.x, hand.y, 6, hand.x, hand.y, range);
+    g.addColorStop(0, 'rgba(255,217,138,0.42)');
+    g.addColorStop(0.6, 'rgba(255,217,138,0.2)');
+    g.addColorStop(1, 'rgba(255,217,138,0)');
+    ctx.fillStyle = g;
+    beamPath(ctx, hand, G.torch.angle, range);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = 'rgba(255,217,138,0.35)';
+    ctx.lineWidth = 1.5;
+    beamPath(ctx, hand, G.torch.angle, range);
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawDarkness(G) {
@@ -7275,6 +7300,7 @@ function createRenderer(canvas) {
     const b = G.blackout;
     drawLamps(G, !(b && (b.dark || b.flickerOff)));
     if (!G.level.lit || (b && (b.dark || b.flickerOff))) drawDarkness(G);
+    else if (G.torch.active && G.player.visible) drawLitBeam(G); // with the lights on, the beam drawn over the room
 
     drawWindows(G, true);
     for (const s of room.solids) drawStandGlow(s);
@@ -12639,9 +12665,12 @@ function startGame() {
   // Lock In to Text (developer option): while the Professor's bubble (or a character's) is up, the
   // player cannot move and the floor waits (lights, swaps, broken terminals, the beast's paws); any
   // key moves the bubble on, or closes it after its last line, once it has been up 0.5 s (keys before
-  // then do nothing). Keys held when it closes count again from their next press, so the key that
-  // closed it does not carry the player on. P still pauses, M mutes, T describes.
+  // then do nothing). When it closes, a held arrow (A or D) walks on at once, the one that closed it
+  // included; other held keys count again from their next press, so a jump does not carry over.
+  // P still pauses, M mutes, T describes.
   const LOCK_READ = 0.5;
+  // Held through a bubble closing, so the arrow that closed it (or one already down) walks on at once.
+  const WALK_KEYS = ['left', 'right'];
   function lockedText(dt) {
     const ic = G.intercom;
     ic.t += dt;
@@ -12668,7 +12697,7 @@ function startGame() {
     if (!any || (!ic.asked && ic.t < LOCK_READ)) return;
     advanceIntercom();
     audio.play('click');
-    if (!G.intercom) input.releaseAll();
+    if (!G.intercom) input.releaseAll(WALK_KEYS);
   }
 
   function update(dt) {
@@ -12730,7 +12759,7 @@ function startGame() {
         input.clearPresses();
         if (any && d && (d.asked || d.t >= LOCK_READ)) {
           advanceDialogue(false);
-          if (G.mode !== 'dialogue') input.releaseAll();
+          if (G.mode !== 'dialogue') input.releaseAll(WALK_KEYS);
         }
       } else if (takeUse() || input.take('jump')) advanceDialogue(false);
       updateTorch(dt);

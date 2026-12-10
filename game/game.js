@@ -3752,9 +3752,12 @@ export function startGame() {
   // Lock In to Text (developer option): while the Professor's bubble (or a character's) is up, the
   // player cannot move and the floor waits (lights, swaps, broken terminals, the beast's paws); any
   // key moves the bubble on, or closes it after its last line, once it has been up 0.5 s (keys before
-  // then do nothing). Keys held when it closes count again from their next press, so the key that
-  // closed it does not carry the player on. P still pauses, M mutes, T describes.
+  // then do nothing). When it closes, a held arrow (A or D) walks on at once, the one that closed it
+  // included; other held keys count again from their next press, so a jump does not carry over.
+  // P still pauses, M mutes, T describes.
   const LOCK_READ = 0.5;
+  // Held through a bubble closing, so the arrow that closed it (or one already down) walks on at once.
+  const WALK_KEYS = ['left', 'right'];
   function lockedText(dt) {
     const ic = G.intercom;
     ic.t += dt;
@@ -3781,7 +3784,7 @@ export function startGame() {
     if (!any || (!ic.asked && ic.t < LOCK_READ)) return;
     advanceIntercom();
     audio.play('click');
-    if (!G.intercom) input.releaseAll();
+    if (!G.intercom) input.releaseAll(WALK_KEYS);
   }
 
   function update(dt) {
@@ -3843,7 +3846,7 @@ export function startGame() {
         input.clearPresses();
         if (any && d && (d.asked || d.t >= LOCK_READ)) {
           advanceDialogue(false);
-          if (G.mode !== 'dialogue') input.releaseAll();
+          if (G.mode !== 'dialogue') input.releaseAll(WALK_KEYS);
         }
       } else if (takeUse() || input.take('jump')) advanceDialogue(false);
       updateTorch(dt);

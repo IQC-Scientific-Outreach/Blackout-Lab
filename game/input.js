@@ -41,7 +41,9 @@ export function createInput(canvas, world) {
   function onKey(down, ev) {
     if (down && !ev.repeat && enabled && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !isTyping(ev.target)) {
       const onButton = ev.target && ev.target.closest && ev.target.closest('button, a, summary, [role="button"]');
-      if (!(onButton && (ev.code === 'Enter' || ev.code === 'Space' || ev.code === 'Tab'))) anyKey = true;
+      // Not Tab anywhere (it moves focus: a keyboard user leaving the game, not reading on), nor
+      // Enter or Space on a button (they press it).
+      if (ev.code !== 'Tab' && !(onButton && (ev.code === 'Enter' || ev.code === 'Space'))) anyKey = true;
     }
     const action = ACTION_OF[ev.code];
     if (!action || ev.ctrlKey || ev.metaKey || ev.altKey || isTyping(ev.target)) return;

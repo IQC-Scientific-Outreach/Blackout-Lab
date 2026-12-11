@@ -465,7 +465,7 @@ export function startGame() {
     const key = G.dev.lockText ? 'Any key' : '↵';
     ui.setPrompt(`<b>${esc(d.speaker)}:</b> ${esc(text)} <span class="fine">${key} ${more ? 'Next' : 'Close'}</span>`);
     panel.log(`${d.speaker}: ${text}`, 'info');
-    ui.announce(`${d.speaker}: ${text}`);
+    ui.announce(`${d.speaker}: ${text}${G.dev.lockText ? (more ? ' Press any key for more.' : ' Press any key to go on.') : ''}`);
   }
 
   function advanceDialogue(skip) {
@@ -2315,7 +2315,10 @@ export function startGame() {
     const name = speakerName(ic);
     panel.log(`${name}: ${line}`, 'info');
     const how = name !== 'Professor' || G.room.professor ? '' : ', on the intercom';
-    ui.announce(`${name === 'Professor' ? 'The Professor' : name}${how}: ${line.replace(/R_y/g, 'R y')}`);
+    // With Lock In to Text, say that the game waits for a key (not for a one-line reaction).
+    const more = ic.index < ic.lines.length - 1;
+    const wait = G.dev.lockText && !ic.reaction ? (more ? ' Press any key for more.' : ' Press any key to go on.') : '';
+    ui.announce(`${name === 'Professor' ? 'The Professor' : name}${how}: ${line.replace(/R_y/g, 'R y')}${wait}`);
     // `gives: { at, item: 'canister' }`: he hands something over as he says line `at`.
     const g = ic.box.gives;
     if (g && ic.index === g.at && g.item === 'canister') giveCanister();
@@ -2323,9 +2326,9 @@ export function startGame() {
 
   // `asked`: the player called it up (H or ↵ at the box), so with Lock In to Text its lines
   // move on at the next key, without the 0.5 s wait.
-  function speak(box, lines, done, who, asked) {
+  function speak(box, lines, done, who, asked, reaction) {
     if (!box || !lines || !lines.length) return;
-    G.intercom = { box, lines, index: 0, t: 0, done, who, asked: !!asked };
+    G.intercom = { box, lines, index: 0, t: 0, done, who, asked: !!asked, reaction: !!reaction };
     G.lastSaid = { box, lines, who };
     box.heard = true;
     audio.play('radio');
@@ -2371,9 +2374,8 @@ export function startGame() {
       if (!box) continue;
       if (ev.sets) box.lines = ev.sets;
       G.intercom = null;
-      speak(box, ev.lines);
       // A one-line reaction ("That was lucky!") does not hold the player with Lock In to Text.
-      if (G.intercom && ev.lines.length === 1) G.intercom.reaction = true;
+      speak(box, ev.lines, undefined, undefined, false, ev.lines.length === 1);
     }
   }
 

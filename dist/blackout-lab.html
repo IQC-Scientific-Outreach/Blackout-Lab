@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and the only things fetched from elsewhere are the fonts. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-8haNeeTdSHdLkZIwpvTvgSwGThz6uHhF7eRgw5VuOiE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-6CJxSlkfmnonWbqODHozbHennWi8STE8KV/qE3veWyQ='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Big+Shoulders+Display:wght@700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
@@ -3825,7 +3825,9 @@ function createInput(canvas, world) {
   function onKey(down, ev) {
     if (down && !ev.repeat && enabled && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !isTyping(ev.target)) {
       const onButton = ev.target && ev.target.closest && ev.target.closest('button, a, summary, [role="button"]');
-      if (!(onButton && (ev.code === 'Enter' || ev.code === 'Space' || ev.code === 'Tab'))) anyKey = true;
+      // Not Tab anywhere (it moves focus: a keyboard user leaving the game, not reading on), nor
+      // Enter or Space on a button (they press it).
+      if (ev.code !== 'Tab' && !(onButton && (ev.code === 'Enter' || ev.code === 'Space'))) anyKey = true;
     }
     const action = ACTION_OF[ev.code];
     if (!action || ev.ctrlKey || ev.metaKey || ev.altKey || isTyping(ev.target)) return;
@@ -9449,7 +9451,7 @@ function startGame() {
     const key = G.dev.lockText ? 'Any key' : '↵';
     ui.setPrompt(`<b>${esc(d.speaker)}:</b> ${esc(text)} <span class="fine">${key} ${more ? 'Next' : 'Close'}</span>`);
     panel.log(`${d.speaker}: ${text}`, 'info');
-    ui.announce(`${d.speaker}: ${text}`);
+    ui.announce(`${d.speaker}: ${text}${G.dev.lockText ? (more ? ' Press any key for more.' : ' Press any key to go on.') : ''}`);
   }
 
   function advanceDialogue(skip) {
@@ -11299,7 +11301,10 @@ function startGame() {
     const name = speakerName(ic);
     panel.log(`${name}: ${line}`, 'info');
     const how = name !== 'Professor' || G.room.professor ? '' : ', on the intercom';
-    ui.announce(`${name === 'Professor' ? 'The Professor' : name}${how}: ${line.replace(/R_y/g, 'R y')}`);
+    // With Lock In to Text, say that the game waits for a key (not for a one-line reaction).
+    const more = ic.index < ic.lines.length - 1;
+    const wait = G.dev.lockText && !ic.reaction ? (more ? ' Press any key for more.' : ' Press any key to go on.') : '';
+    ui.announce(`${name === 'Professor' ? 'The Professor' : name}${how}: ${line.replace(/R_y/g, 'R y')}${wait}`);
     // `gives: { at, item: 'canister' }`: he hands something over as he says line `at`.
     const g = ic.box.gives;
     if (g && ic.index === g.at && g.item === 'canister') giveCanister();
@@ -11307,9 +11312,9 @@ function startGame() {
 
   // `asked`: the player called it up (H or ↵ at the box), so with Lock In to Text its lines
   // move on at the next key, without the 0.5 s wait.
-  function speak(box, lines, done, who, asked) {
+  function speak(box, lines, done, who, asked, reaction) {
     if (!box || !lines || !lines.length) return;
-    G.intercom = { box, lines, index: 0, t: 0, done, who, asked: !!asked };
+    G.intercom = { box, lines, index: 0, t: 0, done, who, asked: !!asked, reaction: !!reaction };
     G.lastSaid = { box, lines, who };
     box.heard = true;
     audio.play('radio');
@@ -11355,9 +11360,8 @@ function startGame() {
       if (!box) continue;
       if (ev.sets) box.lines = ev.sets;
       G.intercom = null;
-      speak(box, ev.lines);
       // A one-line reaction ("That was lucky!") does not hold the player with Lock In to Text.
-      if (G.intercom && ev.lines.length === 1) G.intercom.reaction = true;
+      speak(box, ev.lines, undefined, undefined, false, ev.lines.length === 1);
     }
   }
 

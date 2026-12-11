@@ -16,7 +16,7 @@ This effort is supported by Qollab & IonQ.
 Blackout Lab is a static web page: HTML, CSS and plain JavaScript, with no server code, no build step to play it and nothing to install. Use a recent Chrome, Edge, Firefox, Safari, Brave or Opera on a computer with a keyboard.
 
 - **On the web:** publish the repository with GitHub Pages (Settings → Pages → deploy from the branch, root folder) and open the site. `index.html` is the game.
-- **From one file, offline:** download [`dist/blackout-lab.html`](dist/blackout-lab.html) and double-click it. It is the whole game in a single file, and works from disk with no server. (The fonts load from Google Fonts when online; without a connection the page falls back to system fonts.)
+- **From one file, offline:** download [`dist/blackout-lab.html`](dist/blackout-lab.html) and double-click it. It is the whole game in a single file, and works from disk with no server. Its fonts are built in, so it looks the same offline.
 - **From a copy of the repository:** browsers will not run the split-up source files from `file://`, so either open `dist/blackout-lab.html` or serve the folder with any static server, for example `npx serve .` or `python3 -m http.server`, then open the address it prints.
 
 ## How to play
@@ -263,11 +263,11 @@ The target is **WCAG 2.0 Level AA**, the standard AODA's Integrated Accessibilit
 
 ## Security and privacy
 
-The game is a static page: no server, no accounts, no analytics, and nothing the player does leaves the browser. The only things it fetches from elsewhere are its fonts, from Google Fonts (which sees the player's IP address, as with any Google Fonts page; without a connection the page falls back to system fonts). A content security policy in `index.html` lets only the page's own scripts run (the single-file build allows its one inline script by hash) and blocks every other request. The developer options are kept in the browser's `localStorage` and are checked field by field when read back.
+The game is a static page: no server, no accounts, no analytics, and nothing the player does leaves the browser. It fetches nothing from elsewhere: its fonts are bundled in `fonts/` (and embedded in the single-file build). A content security policy in `index.html` lets only the page's own scripts run (the single-file build allows its one inline script by hash) and blocks every other request, fonts from anywhere but the page itself included. The developer options are kept in the browser's `localStorage` and are checked field by field when read back.
 
 ## Disclosures
 
-- **Libraries:** none at runtime. The "This floor as Qiskit code" listing is meant to be run with [Qiskit](https://github.com/Qiskit/qiskit) (Apache 2.0), which the game itself does not need. Fonts, when the network allows them, are Atkinson Hyperlegible, Big Shoulders Display and JetBrains Mono from Google Fonts (SIL Open Font Licence); the page falls back to system fonts.
+- **Libraries:** none at runtime. The "This floor as Qiskit code" listing is meant to be run with [Qiskit](https://github.com/Qiskit/qiskit) (Apache 2.0), which the game itself does not need. Fonts: Atkinson Hyperlegible, Big Shoulders Display and JetBrains Mono, bundled in `fonts/` as Latin subsets from [Fontsource](https://fontsource.org) (SIL Open Font Licence; the licence for each is beside it in `fonts/`). Characters outside the subsets fall back to system fonts.
 - **AI assistance:** Claude (Anthropic) was used in helping design, code, test, and refining documentation text during the build window.
 - **Prior work:** none. No template or earlier project was used, and no code was copied from anywhere.
 - **Where the platform know-how came from** (for the original Qollab version, now kept in a separate repository; none of that platform code remains here): the [Qollab documentation](https://qollab.xyz/learn/docs/runtime-environment) (file layout, `callPromising`, one job per run), and reading three public repositories from this hackathon to see how they talk to Qollab: [tomcode1000/Canary](https://github.com/tomcode1000/Canary), [AGONIXX15/quantum_project_qollab](https://github.com/AGONIXX15/quantum_project_qollab) and [udsy19/Qollab-Hackathon](https://github.com/udsy19/Qollab-Hackathon). Two ideas were taken from the second of these and re-implemented in that version: compiling against the backend with a pinned layout and then dropping idle device qubits (`engine/calibrate.py`), and ending `main.js` with a never-resolving `await` so the run stays alive.

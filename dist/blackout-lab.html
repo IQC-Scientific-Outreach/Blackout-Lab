@@ -6,7 +6,7 @@
 <title>Blackout Lab</title>
 <meta name="description" content="A 2D platformer where the level is a quantum circuit.">
 <!-- Only this page's own scripts run, and nothing is fetched from elsewhere (the fonts are bundled). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-6CJxSlkfmnonWbqODHozbHennWi8STE8KV/qE3veWyQ='; style-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-/+BGjD465mlrvNcJkA0ofxAVn+sJCgMUSiwcrWW61VA='; style-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
 /* ==========================================================================
    main.css
@@ -2350,7 +2350,7 @@ const TUTORIAL_LEVELS = [
     goal: 'Follow the Professor through each stage, out to the right.',
     hints: [],
     shortest: 0,
-    takeaway: 'X flips a platform for sure; H and a look leave it to chance, so you look again until it comes up the way you need.',
+    takeaway: 'X flips a platform for sure; H and a look leave it to chance, so you look again until it comes up the way you need. Gates combine (H then X raised a superposition for sure), and SWAP moves platforms, and states, around.',
     stages: [
       // Stage 1: platforms and X. A is raised (1): a step up to the ledge, too high to jump to from
       // the floor. B is lowered (0), in a gap too wide to jump: X at T1 raises it, a hop up to the
@@ -2511,8 +2511,124 @@ const TUTORIAL_LEVELS = [
           { on: 'collapse', q: 'B', value: 0, from: 'P', lines: ['That was unlucky! Try putting it back in the superposition and trying again.'] },
           { on: 'collapse', q: 'C', value: 1, from: 'P', lines: ['Bad luck! Try again.'] }, // C found raised (a look, or a fall)
         ]),
+        decor: [{ type: 'sign', x: 940, y: 360, lines: ['→'] }],
+        door: null,
+      },
+      // Stage 3: choosing gates. A starts in superposition (+), and has to be raised: a look
+      // could do it, with luck, but H then X does it for sure (H turns + back into 0, X raises
+      // it). Raised, it is a step up to the far side; lowered, a jump back to T1.
+      {
+        id: 'gates',
+        name: 'Stage 3: Choosing Gates',
+        title: ['STAGE THREE', 'CHOOSING GATES'],
+        goal: 'Raise A for sure: H, then X, at T1 (keys 1, then 2). Then cross.',
+        gates: ['h', 'x'],
+        concept:
+          'Gates can be combined. H undoes itself, so on the superposition + it gives back 0, and X then raises it, with certainty. Each gate you apply is drawn in the quantum circuit, one line for each qubit.',
+        qubits: [{ id: 'A', init: '+', role: 'platform' }],
+        spawn: { x: 16, y: 440 },
+        solids: [
+          { kind: 'ground', x: 0, y: 440, w: 300, h: 100 }, // the start: the player, the Professor, T1
+          { kind: 'ground', x: 475, y: 380, w: 485, h: 160 }, // the far side, 60 up
+        ],
+        platforms: [
+          // Fills its 175 px gap; raised, 60 above the start and level with the far side; lowered,
+          // 50 below the start (a jump back) and 110 below the far side (out of reach).
+          { q: 'A', x: 300, w: 175, y0: 490, y1: 380, need: 1 },
+        ],
+        professor: { x: 60, y: 440 },
+        terminals: [{ id: 'T1', x: 250, y: 440, ops: [{ gate: 'h', q: ['A'] }, { gate: 'x', q: ['A'] }] }],
+        intercoms: [
+          {
+            id: 'P',
+            x: 60,
+            y: 440,
+            zone: [0, 120],
+            person: true,
+            always: true,
+            lines: [
+              'This platform is in a superposition, but needs to be in the “1” state. You could use your flashlight and get lucky, but you could also apply H and then X.',
+              'Use the number keys to select different gates. Hit “1” to apply H, then “2” to apply X.',
+            ],
+          },
+          {
+            id: 'P2',
+            x: 500,
+            y: 380,
+            zone: [475, 560],
+            person: true,
+            always: true,
+            reach: true,
+            yell: true,
+            lines: ['In case you didn’t notice, you can see what gates you’ve applied in the quantum circuit at the bottom. Each platform is one quantum bit and represented as a line in the circuit.'],
+          },
+        ],
+        decor: [{ type: 'sign', x: 940, y: 340, lines: ['→'] }],
+        door: null,
+      },
+      // Stage 4: SWAP. A and B are both lowered, either side of a chasm too wide to jump: SWAP at
+      // T1 sends A across in B's place (and B back), carrying whoever stands on it. Then C and D,
+      // both lowered, need to be 0 1: lowered C is the bridge, raised D the step up to the exit.
+      // T2 has only X on C, and SWAP C D: X on C, then SWAP, moves the 1 over to D.
+      {
+        id: 'swap',
+        name: 'Stage 4: SWAP',
+        title: ['STAGE FOUR', 'SWAP'],
+        goal: 'Ride A across the chasm with SWAP at T1. Then set C lowered and D raised with X and SWAP at T2.',
+        gates: ['swap', 'x'],
+        concept:
+          'SWAP exchanges two qubits: the platforms trade places, each carrying its state, and you with it if you are standing on one. It also moves a state to a qubit no other gate can reach.',
+        qubits: [
+          { id: 'A', init: '0', role: 'platform' },
+          { id: 'B', init: '0', role: 'platform' },
+          { id: 'C', init: '0', role: 'platform' },
+          { id: 'D', init: '0', role: 'platform' },
+        ],
+        spawn: { x: 16, y: 440 },
+        solids: [
+          { kind: 'ground', x: 0, y: 440, w: 90, h: 100 }, // the start: the player, the Professor, T1
+          { kind: 'ground', x: 425, y: 440, w: 95, h: 100 }, // across the chasm: T2
+          { kind: 'ground', x: 860, y: 280, w: 100, h: 260 }, // the exit, 160 up: only from D, raised
+        ],
+        platforms: [
+          // A and B: the same size, level with the floor, 175 px apart (past a running jump).
+          { q: 'A', x: 90, w: 80, y0: 440, y1: 360, need: 0 },
+          { q: 'B', x: 345, w: 80, y0: 440, y1: 360, need: 0 },
+          // C and D: the same size, so they can trade places. C's slot: lowered, the bridge;
+          // raised, 140 up and out of reach (and its 170 px gap past a jump). D's slot: raised, 80
+          // up and 80 under the exit; lowered, 160 under it.
+          { q: 'C', x: 520, w: 170, y0: 440, y1: 300, need: 0 },
+          { q: 'D', x: 690, w: 170, y0: 440, y1: 360, need: 1 },
+        ],
+        professor: { x: 30, y: 440 },
+        terminals: [
+          { id: 'T1', x: 70, y: 440, ops: [{ gate: 'swap', q: ['A', 'B'] }] },
+          { id: 'T2', x: 495, y: 440, ops: [{ gate: 'x', q: ['C'] }, { gate: 'swap', q: ['C', 'D'] }] },
+        ],
+        intercoms: [
+          {
+            id: 'P',
+            x: 30,
+            y: 440,
+            zone: [0, 60],
+            person: true,
+            always: true,
+            lines: ['That distance is way too long to jump, but you can use SWAP to move platforms around. Apply a SWAP gate and ride the platform to safety!'],
+          },
+          {
+            id: 'P2',
+            x: 450,
+            y: 440,
+            zone: [425, 520],
+            person: true,
+            always: true,
+            reach: true,
+            yell: true,
+            lines: ['Sometimes, you can only apply certain gates on certain platforms. You need to lift Platform D, but can only apply X on Platform C. What if you SWAP them?'],
+          },
+        ],
         decor: [],
-        door: { x: 925, y: 400, key: null, lock: [] },
+        door: { x: 925, y: 280, key: null, lock: [] },
       },
     ],
   },

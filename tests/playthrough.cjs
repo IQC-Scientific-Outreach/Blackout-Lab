@@ -1232,9 +1232,53 @@ async function main() {
     await bot.settle('C');
     await bot.hop(bot.slab('C'));
     await bot.hop(bot.solid(3));
+    const onward = async (k, title) => {
+      bot.key('ArrowRight', true);
+      await bot.until(() => g.level.stageIndex === k && g.mode === 'play', 6000, `stage ${k + 1}, off the right edge`);
+      bot.key('ArrowRight', false);
+      if (g.player.x > 40 || JSON.stringify(g.titleCard) !== JSON.stringify(title)) throw new Error(`stage ${k + 1} should start on the far left, with its title card: ${g.player.x} ${JSON.stringify(g.titleCard)}`);
+    };
+    await onward(2, ['STAGE THREE', 'CHOOSING GATES']);
+    out.push(`stage 2: A collapsed to ${a} under the player; B held raised on try ${tries}; flashlight taken, H repeated the Professor's last line; C lowered after ${n} H`);
+    // Stage 3: A starts superposed and has to be raised: H then X at T1 does it for sure.
+    await begin('stage 3', /^This platform is in a superposition, but needs/);
+    if (bot.platform('A').state !== null) throw new Error('stage 3: A should start superposed');
+    await bot.terminal('T1', [1, 2]);
+    await bot.settle('A');
+    if (bot.platform('A').state !== 1 || g.q.ops.map((op) => op.gate).join(' ') !== 'h x') throw new Error(`stage 3: H then X should raise A for sure: ${bot.platform('A').state} ${g.q.ops.map((op) => op.gate).join(' ')}`);
+    await bot.hop(bot.slab('A'));
+    await bot.hop(bot.solid(1));
+    await bot.until(() => /^In case you didn’t notice/.test(said()), 3000, 'the Professor on the circuit');
+    await bot.hush();
+    await onward(3, ['STAGE FOUR', 'SWAP']);
+    out.push('stage 3: H then X at T1 raised A for sure, and the Professor pointed out the circuit');
+    // Stage 4: SWAP at T1, aboard A, carries the player across the chasm in B's place. Then X on C
+    // and SWAP C D at T2 make C lowered and D raised, the bridge and the step up to the exit.
+    await begin('stage 4', /^That distance is way too long to jump/);
+    const t1 = g.room.terminals[0];
+    await bot.walkTo(t1.x);
+    await bot.until(() => t1.near && g.passive === t1, 2000, 'stand at T1');
+    document.querySelector('#term-ops button[data-op="0"]').click();
+    await bot.frame();
+    if (!g.swap) throw new Error('stage 4: SWAP at T1 should count down');
+    const ride = bot.platform('A');
+    await bot.walkTo(ride.x + ride.w / 2);
+    if (g.player.standing !== ride || g.swap.travel) throw new Error('stage 4: the player should be aboard A before the swap sets off');
+    await bot.until(() => !g.swap, 8000, 'the swap to finish');
+    if (g.player.standing !== ride || ride.q !== 'B' || g.player.x < 345) throw new Error(`stage 4: A should have carried the player across, to B's place: ${ride.q} ${Math.round(g.player.x)}`);
+    await bot.walkTo(bot.solid(1).x + 30);
+    await bot.until(() => /^Sometimes, you can only apply certain gates/.test(said()), 3000, 'the Professor across the chasm');
+    await bot.hush();
+    await bot.terminal('T2', [1, 2]);
+    await bot.settle('C');
+    await bot.settle('D');
+    if (bot.platform('C').state !== 0 || bot.platform('D').state !== 1) throw new Error(`stage 4: X on C then SWAP C D should make C 0 and D 1: ${bot.platform('C').state}${bot.platform('D').state}`);
+    await bot.walkTo(bot.platform('C').x + 100);
+    await bot.hop(bot.slab('D'));
+    await bot.hop(bot.solid(2));
     await bot.exit();
     if (g.stats.falls) throw new Error(`the bot should not fall in the tutorial: ${g.stats.falls}`);
-    out.push(`stage 2: A collapsed to ${a} under the player; B held raised on try ${tries}; flashlight taken, H repeated the Professor's last line; C lowered after ${n} H`);
+    out.push('stage 4: aboard A, SWAP carried the player over the chasm; X on C then SWAP C D lowered C and raised D, and up to the exit');
     return `the tutorial: ${out.join('; ')}`;
   });
   const tutorialStars = await page.getAttribute('#complete-stars', 'aria-label');

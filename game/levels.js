@@ -1444,7 +1444,74 @@ export const STORY_LEVELS = [
 //              raised outline and the other drops to the lowered one, and both move together
 //   haze       a haze over the screen, clear only around the player
 //   resetOnFall  a fall starts the level over (qubits and all), keeping lives and falls
+//   starList   the level's own stars, in place of the usual ones ({ key, text }): 'battery' (the
+//              battery picked up) and 'entangled3' (all three qubits in one entangled state)
+//   sandbox    no puzzle: the end screen does not count gates against a fewest
 export const LATER_BONUS_LEVELS = [
+  {
+    // A sandbox: three qubits and a terminal with every gate on A, the two-qubit gates on A and B,
+    // and two SWAPs. All three raised make a staircase up to a spare battery in the top right; the
+    // exit, bottom right, is open the whole time.
+    id: 'sandbox',
+    name: 'Three Qubit Sandbox',
+    tag: 'Bonus level 7',
+    gates: ['x', 'z', 'h', 'ry', 'cx', 'cz', 'swap'],
+    sandbox: true,
+    torch: 'dead', // until the battery, at the top of the staircase
+    qubits: [
+      { id: 'A', init: '0', role: 'platform' },
+      { id: 'B', init: '0', role: 'platform' },
+      { id: 'C', init: '0', role: 'platform' },
+    ],
+    spawn: { x: 40, y: 440 },
+    solids: [
+      { kind: 'ground', x: 0, y: 440, w: 520, h: 100 },
+      { kind: 'ground', x: 520, y: 520, w: 240, h: 20 }, // under the platforms: 80 down, a jump back up either side
+      { kind: 'ground', x: 760, y: 440, w: 200, h: 100 }, // the exit, bottom right
+      { kind: 'stand', x: 770, y: 120, w: 190, h: 14 }, // the battery's ledge, top right: only from C, raised
+    ],
+    // Lowered, the three lie flush with the floor; raised, each is 80 above the one before: a
+    // staircase from the floor to the battery's ledge, only with all three raised.
+    platforms: [
+      { q: 'A', x: 520, w: 80, y0: 440, y1: 360, need: 1 },
+      { q: 'B', x: 600, w: 80, y0: 440, y1: 280, need: 1 },
+      { q: 'C', x: 680, w: 80, y0: 440, y1: 200, need: 1 },
+    ],
+    battery: { x: 900, y: 120, where: 'on the ledge in the top right corner' },
+    terminals: [
+      {
+        id: 'T1',
+        x: 300,
+        y: 440,
+        ops: [
+          { gate: 'x', q: ['A'] },
+          { gate: 'z', q: ['A'] },
+          { gate: 'h', q: ['A'] },
+          { gate: 'ry', q: ['A'], angle: Math.PI / 8 },
+          { gate: 'cx', q: ['A', 'B'] },
+          { gate: 'cz', q: ['A', 'B'] },
+          { gate: 'swap', q: ['A', 'B'] },
+          { gate: 'swap', q: ['B', 'C'] },
+        ],
+      },
+    ],
+    door: { x: 925, y: 440, key: null, lock: [] },
+    shortest: 0,
+    starList: [
+      { key: 'battery', text: 'Get the Battery' },
+      { key: 'entangled3', text: 'Make 3 Qubit Entanglement' },
+    ],
+    goal: 'Explore: build any state of A, B and C you like. All three raised make a staircase to the battery; the exit is open the whole time.',
+    concept:
+      'A sandbox for three qubits. Every gate acts on A, CX and CZ join A to B, and the SWAPs move a qubit along the row, so any gate can reach any qubit in the end. Three qubits can share one entangled state that none of them has on its own.',
+    hints: [
+      'X on A, then SWAP A and B, X on A again, SWAP B and C and SWAP A and B: one way to raise all three for the staircase. There are many others.',
+      'To entangle A and B, put A in superposition (H) and then CX A to B.',
+      'For all three at once: H on A, CX A to B, SWAP B and C (C now carries B\'s half), then CX A to B again. A, B and C now always agree: all lowered or all raised.',
+    ],
+    takeaway:
+      'H, CX and SWAPs built a state shared by all three qubits, 000 and 111 at once (a GHZ state). Look at any one of them and the other two follow.',
+  },
 ];
 
 // The tutorial: its own section in the lists, after story mode, open from the start. One level

@@ -299,8 +299,8 @@ async function main() {
   const shown = await page.$$eval('#title-floors button:not(.locked)', (els) => els.map((el) => { const all = el.querySelector('.floor-stars'); const off = all.querySelector('.off'); return all.textContent.length > 0 && !!off && off.textContent.length === all.textContent.length; }));
   if (!shown.length || !shown.every(Boolean)) throw new Error('every level should show its stars, all blank to start');
   if (!/^★ 0 of \d+ stars$/.test((await page.textContent('#star-total')).trim())) throw new Error(`the title should show the star total: ${await page.textContent('#star-total')}`);
-  if (bonusOffered.length !== 6 || !bonusOffered[0].startsWith('Bonus 1.') || bonusOffered[5] !== 'Bonus 6. The Watched Qubit') {
-    throw new Error(`"Choose level" should list the six bonus levels: ${JSON.stringify(bonusOffered)}`);
+  if (bonusOffered.length !== 7 || !bonusOffered[0].startsWith('Bonus 1.') || bonusOffered[5] !== 'Bonus 6. The Watched Qubit' || bonusOffered[6] !== 'Bonus 7. Three Qubit Sandbox') {
+    throw new Error(`"Choose level" should list the seven bonus levels: ${JSON.stringify(bonusOffered)}`);
   }
   const storyOffered = await page.$$eval('#title-floors:not([hidden]) button.story', nameOf);
   if (storyOffered[0] !== '0. The Lobby' || storyOffered[storyOffered.length - 1] !== 'Final: The Beast on the Roof') throw new Error(`"Choose level" should list story mode, from Level 0 to the finale: ${JSON.stringify(storyOffered)}`);
@@ -1099,8 +1099,43 @@ async function main() {
     await bot.hop(bot.slab('B'));
     await bot.hop(bot.solid(2));
     await bot.exit();
-    if (document.getElementById('btn-next').textContent !== 'Back to title') throw new Error('after the last bonus level, Next should lead back to the title');
+    if (document.getElementById('btn-next').textContent !== 'Next bonus level') throw new Error('bonus level 6 should lead on to bonus level 7');
     return `bonus level 6: P swung between ${lo.toFixed(2)} and ${hi.toFixed(2)} unwatched; frozen lowered after ${freezes} flashlight try, held while stood on; A=0, B=1 after ${rounds} shield round(s)`;
+  });
+  await page.click('#btn-next');
+  await page.waitForFunction(() => window.blackoutLab.state.mode === 'play' && window.blackoutLab.state.level.id === 'sandbox');
+
+  // Bonus level 7, the Three Qubit Sandbox: no puzzle. All three raised are a staircase to the
+  // battery; H, CX, SWAP B C, CX entangles all three; the exit is open the whole time.
+  await step('bonus level 7', async () => {
+    const g = bot.G();
+    const states = () => ['A', 'B', 'C'].map((q) => bot.platform(q).state).join('');
+    if (g.torch.battery !== 'dead' || states() !== '000' || g.room.intercoms.length) throw new Error(`the sandbox starts with a dead flashlight, 000 and no intercom: ${g.torch.battery} ${states()}`);
+    await bot.terminal('T1', [1, 7, 1, 8, 7, 1]); // X, SWAP A B, X, SWAP B C, SWAP A B, X
+    for (const q of ['A', 'B', 'C']) await bot.settle(q);
+    if (states() !== '111') throw new Error(`X and the SWAPs should raise all three: ${states()}`);
+    await bot.walkTo(480);
+    await bot.hop(bot.slab('A'));
+    await bot.hop(bot.slab('B'));
+    await bot.hop(bot.slab('C'));
+    await bot.hop(bot.solid(3));
+    await bot.walkTo(g.room.battery.x);
+    await bot.until(() => g.room.battery.taken && g.torch.battery === 'ok', 2000, 'the battery fitted');
+    bot.key('ArrowLeft', true);
+    await bot.until(() => g.player.onGround && g.player.y + 32 === 440, 6000, 'back down to the floor');
+    bot.key('ArrowLeft', false);
+    await bot.terminal('T1', [3, 5, 8, 5]); // H, CX A B, SWAP B C, CX A B
+    if (!g.flags.entangled3 || !g.q.groups.some((gr) => gr.length === 3)) throw new Error(`H, CX, SWAP B C, CX should entangle all three: ${JSON.stringify(g.q.groups)}`);
+    // Out across the slot: a superposed platform underfoot collapses, and raised it leaves a
+    // shallow pit to hop out of.
+    await bot.walkTo(g.door.x).catch(async () => {
+      await bot.hop(bot.solid(2));
+    });
+    await bot.exit();
+    const stars = await (async () => { await new Promise((r) => setTimeout(r, 300)); return [...document.querySelectorAll('#complete-star-list li')].map((li) => li.textContent); })();
+    if (document.getElementById('complete-stars').getAttribute('aria-label') !== '2 of 2 stars') throw new Error(`the sandbox has two stars, both earned here: ${document.getElementById('complete-stars').getAttribute('aria-label')}`);
+    if (document.getElementById('btn-next').textContent !== 'Back to title') throw new Error('after the last bonus level, Next should lead back to the title');
+    return `bonus level 7: X and SWAPs raised all three, climbed to the battery; H, CX, SWAP B C, CX entangled A, B and C; out at the exit with 2 of 2 stars ${stars.join(', ')}`;
   });
   await page.click('#btn-next');
   await page.waitForFunction(() => window.blackoutLab.state.mode === 'title');

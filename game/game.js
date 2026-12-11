@@ -150,6 +150,7 @@ function allUnlocked() {
 function starsOf(level) {
   // The tutorial: one star, for finishing it.
   if (level.tutorial) return [{ key: 'cleared', text: level.firstStar || 'Finished the tutorial' }];
+  if (level.starList) return level.starList; // a level with stars of its own (the sandbox)
   const stars = [
     { key: 'cleared', text: level.firstStar || 'Reached the exit' },
     { key: 'noFalls', text: 'No falls' },
@@ -753,6 +754,11 @@ export function startGame() {
   function applySnapshot(snap, quiet) {
     const prev = G.q;
     G.q = snap;
+    // Three or more qubits in one entangled state (the sandbox's star), the first time.
+    if (G.level && G.level.starList && !G.flags.entangled3 && (snap.groups || []).some((g) => g.length >= 3)) {
+      G.flags.entangled3 = true;
+      say(`Three-qubit entanglement: ${snap.groups.find((g) => g.length >= 3).map((qi) => snap.labels[qi]).join(', ')} share one state that none has on its own.`, 'good', true);
+    }
     // New measurements, for the Professor to answer (story mode).
     if (G.level && G.level.events && prev && snap.ops.length > prev.ops.length) {
       for (const op of snap.ops.slice(prev.ops.length)) {
@@ -3242,6 +3248,8 @@ export function startGame() {
       dark: !s.lightHits,
       cat: !!(G.catPet && G.catPet.state === 'home'),
       rider: !!s.rode,
+      battery: !!(G.room.battery && G.room.battery.taken),
+      entangled3: !!G.flags.entangled3,
     };
     const earned = starsOf(level).map((star) => ({ key: star.key, got: got[star.key], text: star.text }));
     const stars = earned.filter((e) => e.got).length;
@@ -3253,7 +3261,9 @@ export function startGame() {
     setMode('complete');
     audio.play(last ? 'win' : 'unlock');
     const parts = [
-      level.fewestPerTry
+      level.sandbox
+        ? count(s.gates, 'gate', 'gates')
+        : level.fewestPerTry
         ? `${count(s.gates, 'gate', 'gates')} (no wasted gates: ${level.fewestPerTry.base + level.fewestPerTry.each * Math.max(1, s.chance)} for ${count(Math.max(1, s.chance), 'try', 'tries')})`
         : `${count(s.gates, 'gate', 'gates')} (fewest possible: ${level.shortest})`,
       count(s.looks, 'observation', 'observations'),

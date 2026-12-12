@@ -1276,9 +1276,40 @@ async function main() {
     await bot.walkTo(bot.platform('C').x + 100);
     await bot.hop(bot.slab('D'));
     await bot.hop(bot.solid(2));
+    await onward(4, ['STAGE FIVE', 'PHASE']);
+    out.push('stage 4: aboard A, SWAP carried the player over the chasm; X on C then SWAP C D lowered C and raised D, and up and on');
+    // Stage 5: A starts in +, B in −; H on each makes them 0 1, the bridge and the step up. Then C
+    // starts in + and needs to be 1: Z, then H.
+    await begin('stage 5', /^Bzzz$/);
+    const states = () => ['A', 'B', 'C'].map((q) => bot.platform(q).state).join('');
+    await bot.terminal('T1', [1, 2]);
+    await bot.settle('A');
+    await bot.settle('B');
+    if (bot.platform('A').state !== 0 || bot.platform('B').state !== 1) throw new Error(`stage 5: H on + and on − should give 0 and 1: ${states()}`);
+    await bot.walkTo(bot.platform('A').x + 100);
+    await bot.hop(bot.slab('B'));
+    await bot.hop(bot.solid(1));
+    await bot.until(() => said() === 'Bzzz', 3000, 'the Professor past B');
+    await bot.hush();
+    await bot.terminal('T2', [2, 1]);
+    await bot.settle('C');
+    if (bot.platform('C').state !== 1 || g.q.ops.map((op) => op.gate).join(' ') !== 'h h z h') throw new Error(`stage 5: Z then H should raise C for sure: ${states()} ${g.q.ops.map((op) => op.gate).join(' ')}`);
+    await bot.hop(bot.slab('C'));
+    await bot.hop(bot.solid(2));
+    await onward(5, ['STAGE SIX', 'ROTATION']);
+    out.push('stage 5: H on + and − made A and B 0 1; Z then H raised C');
+    // Stage 6: eight R_y(π/8) turn A from 0 to 1 for sure, through 50/50 after four.
+    await begin('stage 6', /^Bzzz$/);
+    await bot.terminal('T1', [1, 1, 1, 1]);
+    if (bot.platform('A').state !== null) throw new Error('stage 6: four R_y(π/8) should leave A in superposition');
+    await bot.terminal('T1', [1, 1, 1, 1]);
+    await bot.settle('A');
+    if (bot.platform('A').state !== 1) throw new Error(`stage 6: eight R_y(π/8) should raise A for sure: ${bot.platform('A').state}`);
+    await bot.hop(bot.slab('A'));
+    await bot.hop(bot.solid(1));
     await bot.exit();
     if (g.stats.falls) throw new Error(`the bot should not fall in the tutorial: ${g.stats.falls}`);
-    out.push('stage 4: aboard A, SWAP carried the player over the chasm; X on C then SWAP C D lowered C and raised D, and up to the exit');
+    out.push('stage 6: four R_y(π/8) left A in superposition, eight raised it, and out the exit');
     return `the tutorial: ${out.join('; ')}`;
   });
   const tutorialStars = await page.getAttribute('#complete-stars', 'aria-label');

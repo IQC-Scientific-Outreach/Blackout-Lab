@@ -1307,9 +1307,62 @@ async function main() {
     if (bot.platform('A').state !== 1) throw new Error(`stage 6: eight R_y(π/8) should raise A for sure: ${bot.platform('A').state}`);
     await bot.hop(bot.slab('A'));
     await bot.hop(bot.solid(1));
+    await onward(6, ['STAGE SEVEN', 'CONTROLLED GATES']);
+    out.push('stage 6: four R_y(π/8) left A in superposition, eight raised it');
+    // Stage 7: X on A, then CX from A to B, makes 1 1, a staircase. Then X on C, and H, CZ, H on
+    // D: with C at 1, CZ flips D's phase, and the second H turns it into 1.
+    await begin('stage 7', /^Bzzz$/);
+    const bits = (qs) => qs.map((q) => bot.platform(q).state).join('');
+    await bot.terminal('T1', [1, 2]);
+    await bot.settle('A');
+    await bot.settle('B');
+    if (bits(['A', 'B']) !== '11') throw new Error(`stage 7: X then CX should make A B 1 1: ${bits(['A', 'B'])}`);
+    await bot.hop(bot.slab('A'));
+    await bot.hop(bot.slab('B'));
+    await bot.hop(bot.solid(1));
+    await bot.until(() => said() === 'Bzzz', 3000, 'the Professor past B');
+    await bot.hush();
+    await bot.terminal('T2', [1, 2, 3, 2]);
+    await bot.settle('C');
+    await bot.settle('D');
+    if (bits(['C', 'D']) !== '11') throw new Error(`stage 7: X on C, then H CZ H on D, should make C D 1 1: ${bits(['C', 'D'])}`);
+    await bot.hop(bot.slab('C'));
+    await bot.hop(bot.slab('D'));
+    await bot.hop(bot.solid(2));
+    await onward(7, ['STAGE EIGHT', 'ENTANGLEMENT']);
+    out.push('stage 7: X then CX made A B 1 1; X on C and H CZ H on D made C D 1 1');
+    // Stage 8: A and B start in Φ+. A look at A settles both, the same way: lowered, walk across;
+    // raised, up the step and across. Then H and CX at T1 make C D Φ+ again, and a look, until 1 1.
+    await begin('stage 8', /^Bzzz$/);
+    if (bot.platform('A').state !== null || bot.platform('B').state !== null || !g.q.groups.some((grp) => grp.length === 2)) throw new Error('stage 8: A and B should start entangled');
+    await bot.observe('A');
+    const ab = bits(['A', 'B']);
+    if (ab !== '00' && ab !== '11') throw new Error(`stage 8: entangled A and B should agree: ${ab}`);
+    await bot.settle('A');
+    await bot.settle('B');
+    await bot.hop(bot.slab('A'));
+    await bot.hop(bot.slab('B'));
+    await bot.hop(bot.solid(1));
+    await bot.until(() => said() === 'Bzzz', 3000, 'the Professor past B');
+    await bot.hush();
+    let looks = 0;
+    for (;;) {
+      await bot.terminal('T1', [1, 2]);
+      looks += 1;
+      await bot.observe('C');
+      const cd = bits(['C', 'D']);
+      if (cd !== '00' && cd !== '11') throw new Error(`stage 8: entangled C and D should agree: ${cd}`);
+      if (cd === '11') break;
+      if (looks > 15) throw new Error('C and D never came up 1 1');
+    }
+    await bot.settle('C');
+    await bot.settle('D');
+    await bot.hop(bot.slab('C'));
+    await bot.hop(bot.slab('D'));
+    await bot.hop(bot.solid(2));
     await bot.exit();
     if (g.stats.falls) throw new Error(`the bot should not fall in the tutorial: ${g.stats.falls}`);
-    out.push('stage 6: four R_y(π/8) left A in superposition, eight raised it, and out the exit');
+    out.push(`stage 8: A and B, entangled, settled together at ${ab} and the bot crossed either way; H and CX made C D 1 1 on look ${looks}, and out the exit`);
     return `the tutorial: ${out.join('; ')}`;
   });
   const tutorialStars = await page.getAttribute('#complete-stars', 'aria-label');

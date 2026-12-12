@@ -1539,7 +1539,7 @@ export const TUTORIAL_LEVELS = [
     goal: 'Follow the Professor through each stage, out to the right.',
     hints: [],
     shortest: 0,
-    takeaway: 'X flips a platform for sure; H and a look leave it to chance, so you look again until it comes up the way you need. Gates combine (H then X raised a superposition for sure), and SWAP moves platforms, and states, around. H tells + from −, Z flips between them, and R_y turns a qubit a little at a time.',
+    takeaway: 'X flips a platform for sure; H and a look leave it to chance, so you look again until it comes up the way you need. Gates combine (H then X raised a superposition for sure), and SWAP moves platforms, and states, around. H tells + from −, Z flips between them, and R_y turns a qubit a little at a time. Controlled gates act only when their control is 1, and entangled platforms always agree.',
     stages: [
       // Stage 1: platforms and X. A is raised (1): a step up to the ledge, too high to jump to from
       // the floor. B is lowered (0), in a gap too wide to jump: X at T1 raises it, a hop up to the
@@ -1888,8 +1888,104 @@ export const TUTORIAL_LEVELS = [
         professor: { x: 60, y: 440 },
         terminals: [{ id: 'T1', x: 250, y: 440, ops: [{ gate: 'ry', q: ['A'], angle: Math.PI / 8 }] }],
         intercoms: [{ id: 'P', x: 60, y: 440, zone: [0, 120], person: true, always: true, lines: ['Bzzz'] }],
+        decor: [{ type: 'sign', x: 940, y: 340, lines: ['→'] }],
+        door: null,
+      },
+      // Stage 7: controlled gates. A and B start 0 0 and need to be 1 1, a staircase: X on A, then
+      // CX from A to B (B flips because A is 1). Then C and D start 0 0 and need to be 1 1 too,
+      // with X on C, H on D and CZ: X on C, then H, CZ, H on D (with C at 1, CZ turns D's + into
+      // −, and H turns that into 1). (The Professor's lines are placeholders for now.)
+      {
+        id: 'controlled',
+        name: 'Stage 7: Controlled Gates',
+        title: ['STAGE SEVEN', 'CONTROLLED GATES'],
+        goal: 'Raise A and B with X and CX at T1. Then raise C and D with X, H and CZ at T2.',
+        gates: ['x', 'cx', 'h', 'cz'],
+        concept:
+          'A controlled gate acts on its target only when its control is 1. CX flips the target; CZ flips the target’s phase, which H turns into a flip you can see.',
+        qubits: [
+          { id: 'A', init: '0', role: 'platform' },
+          { id: 'B', init: '0', role: 'platform' },
+          { id: 'C', init: '0', role: 'platform' },
+          { id: 'D', init: '0', role: 'platform' },
+        ],
+        spawn: { x: 16, y: 480 },
+        solids: [
+          { kind: 'ground', x: 0, y: 480, w: 130, h: 60 }, // the start: the player, the Professor, T1
+          { kind: 'ground', x: 350, y: 240, w: 150, h: 300 }, // past B: T2
+          { kind: 'ground', x: 800, y: 160, w: 160, h: 380 }, // past D: out to the right
+        ],
+        platforms: [
+          // A staircase, 80 a step: start 480, A raised 400, B raised 320, T2's ground 240. Lowered,
+          // each is level with the start, and two steps (160) under the next.
+          { q: 'A', x: 130, w: 110, y0: 480, y1: 400, need: 1 },
+          { q: 'B', x: 240, w: 110, y0: 480, y1: 320, need: 1 },
+          // Raised C is level with T2's ground, raised D 80 above it, and the way out 80 above that.
+          // Lowered, each is 80 under T2's ground (a jump back) and 160 under the next step.
+          { q: 'C', x: 500, w: 150, y0: 320, y1: 240, need: 1 },
+          { q: 'D', x: 650, w: 150, y0: 320, y1: 160, need: 1 },
+        ],
+        professor: { x: 40, y: 480 },
+        terminals: [
+          { id: 'T1', x: 100, y: 480, ops: [{ gate: 'x', q: ['A'] }, { gate: 'cx', q: ['A', 'B'] }] },
+          {
+            id: 'T2',
+            x: 470,
+            y: 240,
+            ops: [{ gate: 'x', q: ['C'] }, { gate: 'h', q: ['D'] }, { gate: 'cz', q: ['C', 'D'] }],
+          },
+        ],
+        intercoms: [
+          { id: 'P', x: 40, y: 480, zone: [0, 90], person: true, always: true, lines: ['Bzzz'] },
+          { id: 'P2', x: 380, y: 240, zone: [350, 440], person: true, always: true, reach: true, yell: true, lines: ['Bzzz'] },
+        ],
+        decor: [{ type: 'sign', x: 940, y: 120, lines: ['→'] }],
+        door: null,
+      },
+      // Stage 8: entanglement. A and B start in the Bell state Φ+, (00 + 11)/√2: a look at either,
+      // or a step onto either, settles both the same way, lowered (a bridge) or raised (a step
+      // up). Either way is a way on. Then C and D start 0 0 and need to be 1 1, with only H on C
+      // and CX from C to D: that makes Φ+ again, and a look shows 1 1 half the time (0 0: try
+      // again). (The Professor's lines are placeholders for now.)
+      {
+        id: 'entanglement',
+        name: 'Stage 8: Entanglement',
+        title: ['STAGE EIGHT', 'ENTANGLEMENT'],
+        goal: 'A and B are entangled: either way they settle, cross. Then raise C and D with H and CX at T1, and a look.',
+        gates: ['h', 'cx'],
+        concept:
+          'Entangled qubits have no state of their own, only a shared one. In the Bell state Φ+ each is 50/50, but they always agree: measure one, and the other settles the same way at once.',
+        qubits: [
+          { id: 'A', init: '0', role: 'platform' },
+          { id: 'B', init: '0', role: 'platform' },
+          { id: 'C', init: '0', role: 'platform' },
+          { id: 'D', init: '0', role: 'platform' },
+        ],
+        prep: [{ gate: 'h', q: ['A'] }, { gate: 'cx', q: ['A', 'B'] }],
+        spawn: { x: 16, y: 370 },
+        solids: [
+          { kind: 'ground', x: 0, y: 370, w: 150, h: 170 }, // the start
+          { kind: 'ground', x: 450, y: 370, w: 110, h: 170 }, // past B, 70 up from lowered and down from raised: T1
+          { kind: 'ground', x: 800, y: 130, w: 160, h: 410 }, // past D: the exit
+        ],
+        platforms: [
+          // Lowered, 70 under the start and T1's ground; raised, 70 above them. Both lowered or both
+          // raised is a way across.
+          { q: 'A', x: 150, w: 150, y0: 440, y1: 300, need: 0 },
+          { q: 'B', x: 300, w: 150, y0: 440, y1: 300, need: 0 },
+          // A staircase, 80 a step: T1's ground 370, C raised 290, D raised 210, the exit 130.
+          // Lowered, each is 80 under T1's ground (a jump back) and 160 under the next step.
+          { q: 'C', x: 560, w: 120, y0: 450, y1: 290, need: 1 },
+          { q: 'D', x: 680, w: 120, y0: 450, y1: 210, need: 1 },
+        ],
+        professor: { x: 50, y: 370 },
+        terminals: [{ id: 'T1', x: 530, y: 370, ops: [{ gate: 'h', q: ['C'] }, { gate: 'cx', q: ['C', 'D'] }] }],
+        intercoms: [
+          { id: 'P', x: 50, y: 370, zone: [0, 100], person: true, always: true, lines: ['Bzzz'] },
+          { id: 'P2', x: 480, y: 370, zone: [450, 520], person: true, always: true, reach: true, yell: true, lines: ['Bzzz'] },
+        ],
         decor: [],
-        door: { x: 925, y: 380, key: null, lock: [] },
+        door: { x: 925, y: 130, key: null, lock: [] },
       },
     ],
   },

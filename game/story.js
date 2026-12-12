@@ -7,7 +7,7 @@
 //   ctx.p1(id)             probability that the qubit reads 1
 //   ctx.carrying           true while the player holds the canister
 //   ctx.doorOpen           true once the exit is unlocked
-//   ctx.say(who, lines, then)   a conversation the player steps through with E
+//   ctx.say(who, lines, then)   a conversation the player steps through with Enter
 //   ctx.remark(text)       a short thought bubble over the player
 //   ctx.bubble(at, text)   a short bubble over something in the room
 //   ctx.measure(ids, by)   measure qubits; resolves to their results
@@ -114,12 +114,12 @@ export const STORY = {
           ctx.say('Bob', [
             'The exit needs a key, and the key is a qubit locked in Alice’s teleporter next door.',
             'She can teleport it into my receiver, but only if she and I share an entangled pair.',
-            'Take the canister. At my terminal apply H to Q, then CNOT Q to B. That ties it to my receiver.',
+            'Take the canister. At my terminal apply H to Q, then CX Q to B. That ties it to my receiver.',
             'Then carry it to Alice. I cannot go myself: the platform on the way has to be observed, and you have the only flashlight.',
           ]);
           return;
         }
-        ctx.say('Bob', ['H on Q, then CNOT Q to B, at my terminal. Then take the canister through the door marked TO ALICE. Terminal T2 and your flashlight will get you across.']);
+        ctx.say('Bob', ['H on Q, then CX Q to B, at my terminal. Then take the canister through the door marked TO ALICE. Terminal T2 and your flashlight will get you across.']);
       },
       alice(ctx) {
         const f = ctx.flags;
@@ -137,7 +137,7 @@ export const STORY = {
         }
         ctx.say('Alice', [
           'Bob sent you? Good, and you brought the canister.',
-          'Plug it into my teleporter: CNOT M to Q, then H on M, then Measure.',
+          'Plug it into my teleporter: CX M to Q, then H on M, then Measure.',
           'It will print two bits. Bob needs them.',
         ]);
       },
